@@ -18,6 +18,8 @@ async function main(): Promise<void> {
     enableGm: env.enableGm,
     paymentChannelsEnabled: env.paymentChannelsEnabled,
     redisUrl: env.redisUrl,
+    logDir: env.logDir,
+    logLevel: env.logLevel,
   });
 
   await ensureDevWelcomeCdk(app.context);

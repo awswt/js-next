@@ -22,6 +22,10 @@ export interface ServerEnv {
   paymentChannelsEnabled: boolean;
   /** 可选 Redis 连接串：REDIS_URL 去空白，空串/未设置视为 null（不连接）；非法 URL 抛错。 */
   redisUrl: string | null;
+  /** 可选服务端日志落盘目录（容器内默认 /app/logs 挂载到宿主机 logs/server）。 */
+  logDir: string | null;
+  /** 日志级别（fatal|error|warn|info|debug|trace|silent，默认 info）。 */
+  logLevel: string;
 }
 
 const DEV_FALLBACK_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
@@ -61,5 +65,7 @@ export function readServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
       env.PAYMENT_CHANNELS_ENABLED === 'true' || env.PAYMENT_CHANNELS_ENABLED === '1',
     // 空白/未设置 → null（零连接）；非 redis(s):// 或无法解析 → 抛错。
     redisUrl: normalizeRedisUrl(env.REDIS_URL),
+    logDir: env.LOG_DIR && env.LOG_DIR.trim().length > 0 ? env.LOG_DIR.trim() : null,
+    logLevel: (env.LOG_LEVEL ?? 'info').trim() || 'info',
   };
 }

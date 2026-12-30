@@ -1,12 +1,20 @@
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { HeavenLayerView, HeavenView, Wave6bHeavenStateResponse } from '@js/shared';
 import { apiRequest } from '../net/http';
 import { heavenApi } from '../net/heaven-api';
 import { HeavenExpeditionBoard, type HeavenExpeditionBoardProps } from '../ui/panels/p7/HeavenExpeditionPanel';
+import { ModalHost } from '../ui/overlays/ModalHost';
+import { useUiStore } from '../stores/ui-store';
 
-vi.mock('../net/http', () => ({ apiRequest: vi.fn(async () => ({})) }));
+vi.mock('../net/http', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../net/http')>();
+  return {
+    ...actual,
+    apiRequest: vi.fn(async () => ({})),
+  };
+});
 
 const BASE_NOW = Date.UTC(2026, 11, 28, 8, 0, 0);
 const NEXT_MIDNIGHT = Date.UTC(2026, 11, 29, 0, 0, 0);
@@ -260,5 +268,34 @@ describe('heaven-api 客户端（T6B-8）', () => {
 
     expect(calls[3]?.[0]).toBe('/heaven/2/reset');
     expect(calls[3]?.[1]).toMatchObject({ method: 'POST', body: { mode: 'gold' }, silentError: true });
+  });
+});
+
+describe('ModalHost 独立全屏弹窗外壳回归（天界征战 / 试炼迷宫 / 外传战役）', () => {
+  async function renderHost(): Promise<string> {
+    Object.assign(useUiStore.getInitialState(), useUiStore.getState());
+    const stream = await renderToReadableStream(<ModalHost />);
+    await stream.allReady;
+    return new Response(stream).text();
+  }
+
+  it.each([
+    { type: 'heaven-expedition' as const, title: '天界征战 · 无限幻境', panelTestId: 'heaven-expedition-panel' },
+    { type: 'trial-maze' as const, title: '试炼迷宫', panelTestId: 'trial-maze-panel' },
+    { type: 'anecdote' as const, title: '外传战役', panelTestId: 'anecdote-panel' },
+  ])('打开 $type 时包裹不透明 StageShell 底壳、提供关闭按钮并渲染面板内容', async ({ type, title, panelTestId }) => {
+    const ui = useUiStore.getState();
+    ui.closeAllModals();
+    ui.openModal({ type });
+    try {
+      const html = await renderHost();
+      expect(html).toContain(`aria-label="${title}"`);
+      expect(html).toContain(`aria-label="关闭${title}"`);
+      expect(html).toContain('rgba(10,16,28,0.95)');
+      expect(html).toContain(`data-testid="${panelTestId}"`);
+    } finally {
+      ui.closeAllModals();
+      Object.assign(useUiStore.getInitialState(), useUiStore.getState());
+    }
   });
 });

@@ -13,6 +13,7 @@ import { loadTables, SERVER_ROOT } from './config/table-loader.js';
 import type { AppContext } from './context.js';
 import { createDatabase, migrateDatabase, type DbDialect } from './db/client.js';
 import { AppError } from './lib/errors.js';
+import { createServerLogger } from './lib/logger.js';
 import { createOptionalRedis, normalizeRedisUrl, type RedisHandle } from './lib/redis.js';
 import { apiRoutes } from './routes/index.js';
 import { adminPageRoutes } from './routes/admin-vip.js';
@@ -23,6 +24,10 @@ import { createWsHub } from './ws/hub.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
+  /** 可选服务端日志落盘目录；未传时读取环境变量 LOG_DIR，传 null 显式禁用落盘。 */
+  logDir?: string | null;
+  /** 可选日志级别；未传时读取环境变量 LOG_LEVEL（默认 info）。 */
+  logLevel?: string;
   databaseUrl?: string;
   dialect?: DbDialect;
   jwtSecret?: string;
@@ -175,6 +180,17 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const redisHandle: RedisHandle | null = createOptionalRedis(redisUrl);
 
   let app: FastifyInstance | null = null;
+  const loggerHandle = createServerLogger({
+    enabled: options.logger ?? true,
+    logDir: options.logDir !== undefined ? options.logDir : (process.env.LOG_DIR ?? null),
+    logLevel: options.logLevel ?? process.env.LOG_LEVEL,
+  });
+  let loggerClosed = false;
+  const closeLogger = async (): Promise<void> => {
+    if (loggerClosed) return;
+    loggerClosed = true;
+    await loggerHandle.close();
+  };
   const hub = createWsHub({ maxConnectionsPerPlayer: wsMaxConnectionsPerPlayer });
   let handleClosed = false;
   const closeHandle = async (): Promise<void> => {
@@ -231,7 +247,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     // 先按已加载的后台配置归一到成长值派生等级，再对外提供请求处理。
     await reconcileVipLevels(ctx);
 
-    app = Fastify({ logger: options.logger ?? true, bodyLimit: 512 * 1024 });
+    app = Fastify({ logger: loggerHandle.logger, bodyLimit: 512 * 1024 });
 
     // 可选 Redis 连通性探测：失败不阻断启动（fail-soft），仅记录警告；/health 会如实报告 up/down。
     if (redisHandle) {
@@ -357,7 +373,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       try {
         await closeRedis();
       } finally {
-        await closeHandle();
+        try {
+          await closeHandle();
+        } finally {
+          await closeLogger();
+        }
       }
     });
 
@@ -377,6 +397,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       // 关闭 Redis 失败不覆盖原始启动错误
     }
     await closeHandle();
+    await closeLogger();
     throw error;
   }
 }

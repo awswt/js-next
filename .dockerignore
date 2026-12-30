@@ -32,4 +32,6 @@ apps/client/.gradle
 # 临时/探索文件与原始资产
 _scratch_*
 raw_assets
+logs
+config/server
 *.log

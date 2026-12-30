@@ -1,28 +1,31 @@
 ﻿<#
 .SYNOPSIS
-  js-next P6 一键容器部署脚本（Windows PowerShell 5.1+ / PowerShell 7 均可）。
+  js-next 容器化部署脚本（Windows PowerShell 5.1+ / PowerShell 7 均可）。
 
 .DESCRIPTION
   统一管理 docker compose 项目 js-next-p6（容器/网络/卷均带 js-next-p6 前缀，不触碰本机其它容器与卷）。
-  - SQLite 模式（默认）：server + nginx（SQLite 数据持久化到命名卷 js-next-p6_sqlite-data，Web 入口 http://localhost:8080）。
-  - postgres 模式（-Mode postgres）：额外启用 postgres:16-alpine + redis:7-alpine，server 以 DB_DIALECT=postgres 与 REDIS_URL 运行。
+  - 服务端镜像固定命名为 js-next-p6-server:local，有改动直接重建覆盖本地镜像并替换容器。
+  - 服务端日志自动挂载到本机 logs/server/（server.log 全量日志 + error.log 错误堆栈），同时保留 docker logs。
+  - SQLite 模式（默认）：server + nginx（-ServerOnly 可仅启动 server）。
+  - postgres 模式（-Mode postgres）：启用 postgres:16-alpine + redis:7-alpine，server 连接 PG + Redis。
 
 .EXAMPLE
-  .\scripts\deploy.ps1 -Action up
-  .\scripts\deploy.ps1 -Action up -Mode postgres
-  .\scripts\deploy.ps1 -Action status
-  .\scripts\deploy.ps1 -Action logs -Service server
-  .\scripts\deploy.ps1 -Action down
-  .\scripts\deploy.ps1 -Action down -Purge   # 连同 js-next-p6 自己的命名卷一起删除（数据不可恢复）
+  .\scripts\deploy.ps1 -Action deploy-server -Mode postgres   # 后端改完后：直接重建覆盖本地镜像并重启容器（推荐）
+  .\scripts\deploy.ps1 -Action up -Mode postgres -ServerOnly  # 启动 PG + Redis + 容器化服务端（不编前端 nginx）
+  .\scripts\deploy.ps1 -Action up -Mode postgres              # 全栈启动 PG + Redis + server + nginx
+  .\scripts\deploy.ps1 -Action status                         # 查看容器状态
+  .\scripts\deploy.ps1 -Action logs -Service server           # 查看服务端实时日志
+  .\scripts\deploy.ps1 -Action logs -ErrorLog                 # 直接读取本机挂载的 logs/server/error.log
+  .\scripts\deploy.ps1 -Action down                           # 停止并移除容器（保留数据库卷）
+  .\scripts\deploy.ps1 -Action down -Purge                    # 彻底清除容器与命名卷（数据不可恢复）
 
 .NOTES
   端口默认：server 3001、nginx 8080、PG 仅本机 55432、Redis 仅本机 56379。
-  若本机 3001/8080 已被占用，可先用环境变量覆盖，例如：
-    $env:SERVER_PORT = '13001'; $env:WEB_PORT = '18080'; .\scripts\deploy.ps1 -Action up
+  宿主机日志目录：<repo>\logs\server\server.log 与 <repo>\logs\server\error.log。
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet('up', 'down', 'status', 'logs', 'restart', 'config', 'health')]
+  [ValidateSet('up', 'deploy-server', 'down', 'status', 'logs', 'restart', 'config', 'health')]
   [string]$Action = 'up',
 
   [ValidateSet('sqlite', 'postgres')]
@@ -30,7 +33,11 @@ param(
 
   [string]$Service = '',
 
+  [switch]$ServerOnly,
+
   [switch]$NoBuild,
+
+  [switch]$ErrorLog,
 
   [switch]$Purge
 )
@@ -41,10 +48,70 @@ $projectName = 'js-next-p6'
 $composeFile = Join-Path $repoRoot 'docker-compose.yml'
 $pgOverride = Join-Path $repoRoot 'docker-compose.postgres.yml'
 $envFile = Join-Path $repoRoot '.env'
+$hostLogDir = Join-Path $repoRoot 'logs\server'
+$hostConfigDir = Join-Path $repoRoot 'config\server'
+$hostTablesDir = Join-Path $repoRoot 'data\tables\seed'
 
 function Fail([string]$Message) {
   Write-Host "[js-next deploy] 错误: $Message" -ForegroundColor Red
   exit 1
+}
+
+function Invoke-Docker {
+  param([string[]]$Arguments)
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    & docker @Arguments | Out-Host
+    return $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+}
+
+function Ensure-HostLogDir {
+  if (-not (Test-Path $hostLogDir)) {
+    New-Item -ItemType Directory -Path $hostLogDir -Force | Out-Null
+  }
+  if (-not (Test-Path $hostConfigDir)) {
+    New-Item -ItemType Directory -Path $hostConfigDir -Force | Out-Null
+  }
+}
+
+function Wait-ServerHealth([string]$ServerPort) {
+  Write-Host ''
+  Write-Host '[js-next deploy] 等待服务端容器健康检查...' -ForegroundColor Cyan
+  $ok = $false
+  for ($i = 0; $i -lt 90; $i += 1) {
+    try {
+      $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$ServerPort/health" -TimeoutSec 3
+      if ($resp.StatusCode -eq 200) { $ok = $true; break }
+    } catch { Start-Sleep -Seconds 2 }
+  }
+  if ($ok) {
+    $health = (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$ServerPort/health" -TimeoutSec 3).Content
+    Write-Host "[js-next deploy] /health 正常: $health" -ForegroundColor Green
+    Write-Host "[js-next deploy] 服务端地址:  http://127.0.0.1:$ServerPort/health"
+    Write-Host "[js-next deploy] 环境配置:    $envFile"
+    Write-Host "[js-next deploy] 游戏配置表:  $hostTablesDir  (挂载至 /app/data/tables/seed)"
+    Write-Host "[js-next deploy] 运营配置目录: $hostConfigDir  (挂载至 /app/config)"
+    Write-Host "[js-next deploy] 本机全量日志: $(Join-Path $hostLogDir 'server.log')"
+    Write-Host "[js-next deploy] 本机错误日志: $(Join-Path $hostLogDir 'error.log')"
+    if (-not $ServerOnly -and $Action -ne 'deploy-server') {
+      $webPort = if ($env:WEB_PORT) { $env:WEB_PORT } else { '8080' }
+      Write-Host "[js-next deploy] Web 入口:    http://localhost:$webPort  （nginx 静态站 + /api + /ws 反代）"
+    }
+    if ($Mode -eq 'postgres') {
+      Write-Host '[js-next deploy] 模式: PostgreSQL + Redis（容器化 server，本地镜像 js-next-p6-server:local）'
+    } else {
+      Write-Host '[js-next deploy] 模式: SQLite 持久卷（容器化 server，本地镜像 js-next-p6-server:local）'
+    }
+  } else {
+    Write-Host "[js-next deploy] 警告: 等待 http://127.0.0.1:$ServerPort/health 超时，请查看日志：" -ForegroundColor Yellow
+    Write-Host "  .\scripts\deploy.ps1 -Action logs -Service server" -ForegroundColor Yellow
+    Write-Host "  或直接查看 $(Join-Path $hostLogDir 'error.log')" -ForegroundColor Yellow
+    exit 1
+  }
 }
 
 # ---------- 前置检查 ----------
@@ -52,8 +119,6 @@ $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCmd) {
   Fail '未找到 docker 命令。请先安装 Docker Desktop（含 Docker Compose v2）并确保其可执行文件在 PATH 中。'
 }
-# 注意：Windows PowerShell 5.1 在 ErrorActionPreference=Stop 时会把原生命令写到 stderr 的提示（如更新通知）当作终止错误，
-# 因此这里临时切回 Continue，只以退出码判断。
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
@@ -70,14 +135,13 @@ try {
 }
 
 # ---------- 密钥准备：绝不在仓库硬编码真实密钥 ----------
-# 生成高熵随机串（两个 GUID 拼接 = 64 位十六进制，约 128 bit 随机性）
 function New-RandomSecret {
   return ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
 }
 
 $envContent = if (Test-Path $envFile) { [System.IO.File]::ReadAllText($envFile, [System.Text.Encoding]::UTF8) } else { '' }
 
-if ($Action -in @('up', 'restart')) {
+if ($Action -in @('up', 'deploy-server', 'restart')) {
   $generated = @()
   if (-not $env:JWT_SECRET -and ($envContent -notmatch '(?m)^\s*JWT_SECRET\s*=\s*\S')) {
     $secret = New-RandomSecret
@@ -85,102 +149,108 @@ if ($Action -in @('up', 'restart')) {
     $generated += "JWT_SECRET=$secret"
   }
   if ($Mode -eq 'postgres' -and -not $env:POSTGRES_PASSWORD -and ($envContent -notmatch '(?m)^\s*POSTGRES_PASSWORD\s*=\s*\S')) {
-    $pgPassword = New-RandomSecret.Substring(0, 32)
+    $pgPassword = (New-RandomSecret).Substring(0, 32)
     $env:POSTGRES_PASSWORD = $pgPassword
-    # 同时写入 .env，保证下次 up 仍使用同一口令（否则已有 pg 数据卷会因为口令变化而鉴权失败）
     $generated += "POSTGRES_PASSWORD=$pgPassword"
   }
   if ($generated.Count -gt 0) {
     $prefix = if ($envContent.Length -gt 0 -and -not $envContent.EndsWith("`n")) { "`n" } else { '' }
     $addition = ($generated -join "`n") + "`n"
-    # .env 已被 .gitignore 排除；仅追加缺失项，不覆盖用户已有配置
     [System.IO.File]::AppendAllText($envFile, $prefix + $addition, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "[js-next deploy] 已在 .env 中生成缺失的随机密钥项（$($generated.Count) 项，已 gitignore）。请妥善保管，勿提交到仓库。" -ForegroundColor Yellow
+    Write-Host "[js-next deploy] 已在 .env 中生成缺失的随机密钥项（$($generated.Count) 项，已 gitignore）。" -ForegroundColor Yellow
   }
 }
 
 # ---------- 组装 compose 参数 ----------
 $composeBase = @('compose', '-p', $projectName, '--project-directory', $repoRoot, '-f', $composeFile)
 if ($Mode -eq 'postgres') {
-  # PG 模式：始终加载覆盖文件并启用 pg profile（同时带起 redis）
   $composeArgs = $composeBase + @('-f', $pgOverride, '--profile', 'pg')
 } elseif ($Action -in @('down', 'status', 'logs', 'config', 'health')) {
-  # SQLite 模式下这些动作也加载覆盖文件 + 全部 profile，确保能查看/停止本项目此前以 PG 模式创建的容器
   $composeArgs = $composeBase + @('-f', $pgOverride, '--profile', 'pg', '--profile', 'redis')
 } else {
   $composeArgs = $composeBase
 }
 
+$serverPort = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { '3001' }
+
 Push-Location $repoRoot
 try {
   switch ($Action) {
     'config' {
-      & docker @composeArgs config
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      $code = Invoke-Docker ($composeArgs + @('config'))
+      if ($code -ne 0) { exit $code }
+    }
+    'deploy-server' {
+      Ensure-HostLogDir
+      Write-Host '[js-next deploy] 正在重建并覆盖本地服务端镜像 js-next-p6-server:local ...' -ForegroundColor Cyan
+      $buildCode = Invoke-Docker ($composeArgs + @('build', 'server'))
+      if ($buildCode -ne 0) { Fail "server 镜像构建失败（exit $buildCode）。请查看上方编译日志。" }
+
+      $upServices = if ($Mode -eq 'postgres') { @('postgres', 'redis', 'server') } else { @('server') }
+      $upCode = Invoke-Docker ($composeArgs + @('up', '-d', '--force-recreate', '--no-build') + $upServices)
+      if ($upCode -ne 0) { Fail "server 容器启动失败（exit $upCode）。" }
+      Wait-ServerHealth $serverPort
     }
     'up' {
-      if ($NoBuild) {
-        & docker @composeArgs up -d --remove-orphans
-      } else {
-        & docker @composeArgs up -d --build --remove-orphans
+      Ensure-HostLogDir
+      $targets = @()
+      if ($ServerOnly) {
+        $targets = if ($Mode -eq 'postgres') { @('postgres', 'redis', 'server') } else { @('server') }
       }
-      if ($LASTEXITCODE -ne 0) { Fail "docker compose up 失败（exit $LASTEXITCODE）。请查看上方构建/启动日志。" }
+      $upArgs = $composeArgs + @('up', '-d')
+      if (-not $ServerOnly) { $upArgs += '--remove-orphans' }
+      if (-not $NoBuild) { $upArgs += '--build' }
+      $upArgs += $targets
 
-      $webPort = if ($env:WEB_PORT) { $env:WEB_PORT } else { '8080' }
-      $serverPort = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { '3001' }
-      Write-Host ''
-      Write-Host '[js-next deploy] 已启动，等待健康检查...' -ForegroundColor Cyan
-      $ok = $false
-      for ($i = 0; $i -lt 90; $i += 1) {
-        try {
-          $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$serverPort/health" -TimeoutSec 3
-          if ($resp.StatusCode -eq 200) { $ok = $true; break }
-        } catch { Start-Sleep -Seconds 2 }
-      }
-      if ($ok) {
-        $health = (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$serverPort/health" -TimeoutSec 3).Content
-        Write-Host "[js-next deploy] /health 正常: $health" -ForegroundColor Green
-        Write-Host "[js-next deploy] Web 入口:    http://localhost:$webPort  （nginx 静态站 + /api + /ws 反代）"
-        Write-Host "[js-next deploy] 服务端直连:  http://localhost:$serverPort/health"
-        if ($Mode -eq 'postgres') {
-          Write-Host '[js-next deploy] 模式: PostgreSQL + Redis（/health 应显示 db=postgres、redis=up）'
-        } else {
-          Write-Host '[js-next deploy] 模式: SQLite 持久卷（/health 应显示 db=sqlite、redis=disabled）'
-        }
-        Write-Host '[js-next deploy] 常用命令: .\scripts\deploy.ps1 -Action status | logs | down [-Purge]'
-      } else {
-        Write-Host "[js-next deploy] 警告: 等待 http://127.0.0.1:$serverPort/health 超时，请执行 .\scripts\deploy.ps1 -Action logs 查看容器日志。" -ForegroundColor Yellow
-        exit 1
-      }
+      $code = Invoke-Docker $upArgs
+      if ($code -ne 0) { Fail "docker compose up 失败（exit $code）。请查看上方构建/启动日志。" }
+      Wait-ServerHealth $serverPort
     }
     'down' {
       $downArgs = $composeArgs + @('down', '--remove-orphans')
       if ($Purge) { $downArgs += '--volumes' }
-      & docker @downArgs
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      $code = Invoke-Docker $downArgs
+      if ($code -ne 0) { exit $code }
       if ($Purge) {
         Write-Host "[js-next deploy] 已停止并删除项目 $projectName 的容器、网络与命名卷（数据不可恢复）。" -ForegroundColor Yellow
       } else {
-        Write-Host "[js-next deploy] 已停止并移除项目 $projectName 的容器与网络；命名卷保留（下次 up 数据仍在）。彻底清除请加 -Purge。" -ForegroundColor Green
+        Write-Host "[js-next deploy] 已停止并移除项目 $projectName 的容器与网络；数据库命名卷与本机日志目录已保留。" -ForegroundColor Green
       }
     }
     'restart' {
-      & docker @composeArgs restart
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      Ensure-HostLogDir
+      $restartArgs = $composeArgs + @('restart')
+      if ($Service) { $restartArgs += $Service } elseif ($ServerOnly) { $restartArgs += 'server' }
+      $code = Invoke-Docker $restartArgs
+      if ($code -ne 0) { exit $code }
+      Wait-ServerHealth $serverPort
     }
     'status' {
-      & docker @composeArgs ps -a
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      $code = Invoke-Docker ($composeArgs + @('ps', '-a'))
+      if ($code -ne 0) { exit $code }
     }
     'logs' {
-      if ($Service) { & docker @composeArgs logs -f --tail 120 $Service } else { & docker @composeArgs logs --tail 120 }
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      if ($ErrorLog) {
+        $errFile = Join-Path $hostLogDir 'error.log'
+        if (-not (Test-Path $errFile)) {
+          Write-Host "[js-next deploy] 尚未产生错误日志：$errFile" -ForegroundColor Green
+          exit 0
+        }
+        Get-Content -Path $errFile -Tail 120 -Wait
+        exit 0
+      }
+      if ($Service) {
+        $code = Invoke-Docker ($composeArgs + @('logs', '-f', '--tail', '120', $Service))
+      } else {
+        $code = Invoke-Docker ($composeArgs + @('logs', '--tail', '120'))
+      }
+      if ($code -ne 0) { exit $code }
     }
     'health' {
-      $serverPort = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { '3001' }
       try {
         $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$serverPort/health" -TimeoutSec 5
         Write-Host "[js-next deploy] /health ($($resp.StatusCode)): $($resp.Content)" -ForegroundColor Green
+        Write-Host "[js-next deploy] 本机日志目录: $hostLogDir"
       } catch {
         Fail "无法访问 http://127.0.0.1:$serverPort/health ：$($_.Exception.Message)"
       }

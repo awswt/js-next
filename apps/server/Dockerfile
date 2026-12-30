@@ -37,7 +37,10 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     DB_DIALECT=sqlite \
     DATABASE_URL=file:/app/data/db/jiangshen.db \
-    TABLES_DIR=/app/data/tables/seed
+    TABLES_DIR=/app/data/tables/seed \
+    VIP_CONFIG_PATH=/app/config/vip-config.json \
+    LOG_DIR=/app/logs \
+    LOG_LEVEL=info
 WORKDIR /app
 
 # 生产依赖（含 pnpm 的 .pnpm 存储与 workspace 软链，保持相对路径不变）
@@ -59,8 +62,8 @@ COPY --from=build --chown=node:node /app/apps/server/drizzle-pg ./apps/server/dr
 # 配置表（TABLES_DIR=/app/data/tables/seed）；SQLite 持久卷挂载在 /app/data/db，不遮蔽配置表
 COPY --from=build --chown=node:node /app/data/tables/seed ./data/tables/seed
 
-# SQLite 持久目录预先归属 node 用户（uid 1000）；PostgreSQL 模式不使用该目录
-RUN mkdir -p /app/data/db && chown -R node:node /app/data/db
+# SQLite 持久目录、外部配置目录与日志落盘目录预先归属 node 用户（uid 1000）
+RUN mkdir -p /app/data/db /app/config /app/logs && chown -R node:node /app/data/db /app/config /app/logs
 
 USER node
 WORKDIR /app/apps/server

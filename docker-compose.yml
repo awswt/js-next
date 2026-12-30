@@ -35,11 +35,17 @@ services:
       PAYMENT_CALLBACK_SECRET: ${PAYMENT_CALLBACK_SECRET:-}
       ADMIN_CONSOLE_KEY: ${ADMIN_CONSOLE_KEY:-}
       TABLES_DIR: /app/data/tables/seed
+      VIP_CONFIG_PATH: /app/config/vip-config.json
+      LOG_DIR: /app/logs
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # 可选 Redis；默认空串 = 不创建任何连接（/health 显示 redis: disabled）
       REDIS_URL: ${REDIS_URL:-}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
     volumes:
       - sqlite-data:/app/data/db
+      - ./data/tables/seed:/app/data/tables/seed
+      - ./config/server:/app/config
+      - ./logs/server:/app/logs
     ports:
       - "${SERVER_PORT:-3001}:3001"
     healthcheck:

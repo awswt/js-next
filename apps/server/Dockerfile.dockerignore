@@ -1,0 +1,32 @@
+# 服务端镜像专属构建上下文白名单（BuildKit 自动优先读取 apps/server/Dockerfile.dockerignore）
+# 仅发送 monorepo 根配置、packages/shared、apps/server、apps/client/package.json 与 data/tables/seed，
+# 避免将数百 MB 前端 3D 资产及客户端源码带入服务端镜像构建。
+*
+
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!turbo.json
+
+!apps/client/package.json
+!packages/shared
+!packages/shared/**
+!apps/server
+!apps/server/**
+!data/tables/seed
+!data/tables/seed/**
+
+# 排除白名单目录内的依赖、缓存与本地运行数据
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+apps/server/data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log

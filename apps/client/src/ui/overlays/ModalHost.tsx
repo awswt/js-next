@@ -12,6 +12,7 @@ import { BuildingModal } from '../panels/BuildingModal';
 import { CheckinModal } from '../panels/CheckinModal';
 import { EventResultModal } from '../panels/EventResultModal';
 import { QualityModal } from '../panels/QualityModal';
+import { StageShell } from '../kit';
 
 // 重量级全屏面板按需拆包：首屏只加载入籍/城建等轻量弹窗，点击入口时再拉取对应 chunk。
 const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
@@ -342,66 +343,93 @@ function renderModalContent(entry: HostModalEntry) {
       );
     case 'heaven-expedition':
       return (
-        <HeavenExpeditionPanel
-          onLaunchBattle={(report) => {
-            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
-            useSpectateStore.getState().open({
-              source: 'arena',
-              title: '天界征战 · 战报',
-              chapterName: '无限幻境',
-              stageName: '天界试炼',
-              difficulty: 'ELITE',
-              won: report.summary.winnerSide === 'PLAYER',
-              rewards: [],
-              opponentName: '天界守军',
-              report,
-              authoritativeReport: report,
-              templateByUnitId: buildSpectateTemplateMap(report, heroes),
-            });
-          }}
-        />
+        <StageShell
+          title="天界征战 · 无限幻境"
+          subtitle="无限幻境 · 天界试炼"
+          onClose={() => useUiStore.getState().closeModal()}
+          contentClassName="flex flex-col"
+        >
+          <Suspense fallback={<ModalLazyFallback />}>
+            <HeavenExpeditionPanel
+              onLaunchBattle={(report) => {
+                const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+                useSpectateStore.getState().open({
+                  source: 'arena',
+                  title: '天界征战 · 战报',
+                  chapterName: '无限幻境',
+                  stageName: '天界试炼',
+                  difficulty: 'ELITE',
+                  won: report.summary.winnerSide === 'PLAYER',
+                  rewards: [],
+                  opponentName: '天界守军',
+                  report,
+                  authoritativeReport: report,
+                  templateByUnitId: buildSpectateTemplateMap(report, heroes),
+                });
+              }}
+            />
+          </Suspense>
+        </StageShell>
       );
     case 'trial-maze':
       return (
-        <TrialMazePanel
-          onLaunchBattle={(report) => {
-            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
-            useSpectateStore.getState().open({
-              source: 'arena',
-              title: '试炼迷宫 · 战报',
-              chapterName: '试炼迷宫',
-              stageName: '迷宫守卫',
-              difficulty: 'ELITE',
-              won: report.summary.winnerSide === 'PLAYER',
-              rewards: [],
-              opponentName: '迷宫守卫',
-              report,
-              authoritativeReport: report,
-              templateByUnitId: buildSpectateTemplateMap(report, heroes),
-            });
-          }}
-        />
+        <StageShell
+          title="试炼迷宫"
+          subtitle="寻游探索 · 遥控骰子"
+          onClose={() => useUiStore.getState().closeModal()}
+          contentClassName="flex flex-col"
+        >
+          <Suspense fallback={<ModalLazyFallback />}>
+            <TrialMazePanel
+              onLaunchBattle={(report) => {
+                const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+                useSpectateStore.getState().open({
+                  source: 'arena',
+                  title: '试炼迷宫 · 战报',
+                  chapterName: '试炼迷宫',
+                  stageName: '迷宫守卫',
+                  difficulty: 'ELITE',
+                  won: report.summary.winnerSide === 'PLAYER',
+                  rewards: [],
+                  opponentName: '迷宫守卫',
+                  report,
+                  authoritativeReport: report,
+                  templateByUnitId: buildSpectateTemplateMap(report, heroes),
+                });
+              }}
+            />
+          </Suspense>
+        </StageShell>
       );
     case 'anecdote':
       return (
-        <AnecdotePanel
-          onLaunchBattle={(report) => {
-            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
-            useSpectateStore.getState().open({
-              source: 'arena',
-              title: '外传战役 · 战报',
-              chapterName: '外传战役',
-              stageName: '外传守军',
-              difficulty: 'ELITE',
-              won: report.summary.winnerSide === 'PLAYER',
-              rewards: [],
-              opponentName: '外传守军',
-              report,
-              authoritativeReport: report,
-              templateByUnitId: buildSpectateTemplateMap(report, heroes),
-            });
-          }}
-        />
+        <StageShell
+          title="外传战役"
+          subtitle="英雄外传 · 精英战役"
+          onClose={() => useUiStore.getState().closeModal()}
+          contentClassName="flex flex-col"
+        >
+          <Suspense fallback={<ModalLazyFallback />}>
+            <AnecdotePanel
+              onLaunchBattle={(report) => {
+                const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+                useSpectateStore.getState().open({
+                  source: 'arena',
+                  title: '外传战役 · 战报',
+                  chapterName: '外传战役',
+                  stageName: '外传守军',
+                  difficulty: 'ELITE',
+                  won: report.summary.winnerSide === 'PLAYER',
+                  rewards: [],
+                  opponentName: '外传守军',
+                  report,
+                  authoritativeReport: report,
+                  templateByUnitId: buildSpectateTemplateMap(report, heroes),
+                });
+              }}
+            />
+          </Suspense>
+        </StageShell>
       );
     case 'mail':
       return <MailModal />;
