@@ -1,0 +1,175 @@
+import type { HeroTreasureItemState } from '../schemas/hero-treasure.schema.js';
+
+export const HERO_TREASURE_EXPECTED_COUNT = 100;
+export const HERO_TREASURE_TREASURE_TYPE = 54;
+export const HERO_TREASURE_GEM_SLOT_BASE_MAX = 16;
+export const HERO_TREASURE_HERO_TOKEN = 'hero_token';
+export const HERO_TREASURE_MSG_NO_TOKEN = '所需英雄帖不足，是否前往获取';
+export const HERO_TREASURE_MSG_SLOT_FULL = '宝石背包已满！无法进行兑换';
+
+const MS_PER_DAY = 86_400_000;
+
+export interface HeroTreasureShopRow {
+  id: number;
+  treasureType: number;
+  param0: number;
+  param1: number;
+  openTime: number;
+  cost: number;
+  quality: number;
+  twomonthTime?: number;
+}
+
+export interface HeroTreasureItemView {
+  id: number;
+  quality: number;
+  gemType: number;
+  gemTemplate: number;
+  cost: number;
+  openTime: number;
+  twomonthTime?: number;
+  param0: number;
+  param1: number;
+  treasureType: number;
+  unlocked: boolean;
+  purchased: boolean;
+  affordable: boolean;
+  slotAvailable: boolean;
+  rewardLabel: string;
+  state: HeroTreasureItemState;
+}
+
+export type HeroTreasureAvailabilityReason = 'OK' | 'CRAFT_LOCKED' | 'SERVER_DAYS_LOCKED' | 'PURCHASED';
+
+export interface HeroTreasureAvailability {
+  unlocked: boolean;
+  reason: HeroTreasureAvailabilityReason;
+  state: 'PURCHASED' | 'LOCKED_CRAFT' | 'LOCKED_SERVER_DAYS' | 'BUYABLE';
+}
+
+export interface HeroTreasureAvailabilityOptions {
+  craftMatch: number;
+  serverOpenDays: number;
+  serverOpenTimeSec: number | null;
+  purchasedIds: ReadonlySet<number> | readonly number[];
+}
+
+/** 原表 param0/param1 在 seed 中为 ZigZag 编码态；解码还原为 device 真值（如 14→7、526→263）。 */
+export function decodeHeroTreasureZigZag(value: number): number {
+  return (value >>> 1) ^ -(value & 1);
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** 将 seed 的 hero_shops 原始行解码并统一为 camelCase 视图。 */
+export function decodeHeroTreasureShopRow(raw: Record<string, unknown>): HeroTreasureShopRow {
+  const row: HeroTreasureShopRow = {
+    id: toNumber(raw.id),
+    treasureType: toNumber(raw.treasure_type),
+    param0: decodeHeroTreasureZigZag(toNumber(raw.param0)),
+    param1: decodeHeroTreasureZigZag(toNumber(raw.param1)),
+    openTime: toNumber(raw.open_time),
+    cost: toNumber(raw.cost),
+    quality: toNumber(raw.quality),
+  };
+  if (raw.twomonth_time !== undefined && raw.twomonth_time !== null) {
+    const tw = toNumber(raw.twomonth_time);
+    if (tw > 0) row.twomonthTime = tw;
+  }
+  return row;
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * 对齐原版 ChestRoomUI.Getdays(seconds)（Assembly-CSharp-firstpass/ChestRoomUI.cs:145-155）：
+ * 取下个月天数 + 下下个月天数；month+2 超过 12 时同样只取次年 1 月（原版 if 链的固有行为，11/12 月均为 62）。
+ */
+export function heroTreasureGetDays(serverOpenTimeSec: number): number {
+  const seconds = Math.max(0, Math.floor(Number.isFinite(serverOpenTimeSec) ? serverOpenTimeSec : 0));
+  const date = new Date(seconds * 1000);
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 1;
+  let y1 = year;
+  let m1 = month + 1;
+  if (m1 > 12) { m1 -= 12; y1 += 1; }
+  const first = daysInMonth(y1, m1);
+  let y2 = year;
+  let m2 = month + 2;
+  if (m2 > 12) { y2 += 1; m2 = 1; }
+  const second = daysInMonth(y2, m2);
+  return first + second;
+}
+
+/** 对齐原版 Global.CalcServerOpenDays()：开服至今的天数。 */
+export function heroTreasureServerOpenDays(nowMs: number, serverOpenTimeSec: number): number {
+  const openMs = Math.max(0, serverOpenTimeSec) * 1000;
+  return Math.max(0, Math.floor((nowMs - openMs) / MS_PER_DAY));
+}
+
+function hasPurchased(purchasedIds: ReadonlySet<number> | readonly number[], id: number): boolean {
+  if (typeof (purchasedIds as ReadonlySet<number>).has === 'function') {
+    return (purchasedIds as ReadonlySet<number>).has(id);
+  }
+  return (purchasedIds as readonly number[]).includes(id);
+}
+
+/** 对齐 ChestRoomUI.cs:175 的解锁条件：craft_match >= open_time && 开服天数 >= Getdays && 未兑换过。 */
+export function resolveHeroTreasureAvailability(
+  row: HeroTreasureShopRow,
+  options: HeroTreasureAvailabilityOptions,
+): HeroTreasureAvailability {
+  if (hasPurchased(options.purchasedIds, row.id)) {
+    return { unlocked: false, reason: 'PURCHASED', state: 'PURCHASED' };
+  }
+  if (Math.floor(options.craftMatch) < row.openTime) {
+    return { unlocked: false, reason: 'CRAFT_LOCKED', state: 'LOCKED_CRAFT' };
+  }
+  if (options.serverOpenTimeSec !== null && options.serverOpenDays < heroTreasureGetDays(options.serverOpenTimeSec)) {
+    return { unlocked: false, reason: 'SERVER_DAYS_LOCKED', state: 'LOCKED_SERVER_DAYS' };
+  }
+  return { unlocked: true, reason: 'OK', state: 'BUYABLE' };
+}
+
+export interface HeroTreasureBuyInput {
+  heroToken: number;
+  gemSlotUsed: number;
+  gemSlotMax: number;
+  purchased: boolean;
+}
+
+export type HeroTreasureBuyDecision =
+  | { ok: true; cost: number }
+  | { ok: false; errorCode: 'CONFLICT' | 'INSUFFICIENT_RESOURCES'; messageId: number; message: string };
+
+/** 对齐 ChestRoomUI.cs:299-313：已购/英雄帖不足（texts#21067）/宝石槽位已满（texts#21068）。 */
+export function resolveHeroTreasureBuy(row: HeroTreasureShopRow, input: HeroTreasureBuyInput): HeroTreasureBuyDecision {
+  if (input.purchased) {
+    return { ok: false, errorCode: 'CONFLICT', messageId: 0, message: '该秘宝已兑换' };
+  }
+  const cost = Math.max(0, Math.floor(row.cost));
+  if (input.heroToken < cost) {
+    return { ok: false, errorCode: 'INSUFFICIENT_RESOURCES', messageId: 21067, message: HERO_TREASURE_MSG_NO_TOKEN };
+  }
+  if (input.gemSlotUsed >= input.gemSlotMax) {
+    return { ok: false, errorCode: 'CONFLICT', messageId: 21068, message: HERO_TREASURE_MSG_SLOT_FULL };
+  }
+  return { ok: true, cost };
+}
+
+export interface HeroTreasureReward {
+  type: 'CURRENCY';
+  currencyId: 'instance:gem';
+  currencyLabel: string;
+  amount: number;
+}
+
+/** treasure_type=54（special_gem 特殊宝石），param1 为固定宝石模板 id，发放 1 件实例。 */
+export function heroTreasureReward(row: HeroTreasureShopRow): HeroTreasureReward {
+  return { type: 'CURRENCY', currencyId: 'instance:gem', currencyLabel: '宝石', amount: 1 };
+}
