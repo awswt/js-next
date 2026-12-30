@@ -3,8 +3,10 @@ import { ensureWave7ModuleSchema } from './wave7-ddl.js';
 
 /**
  * PARITY-F01 名将试炼独立 DDL（不改动 drizzle 静态迁移 / _journal.json / schema.sqlite.ts / schema.pg.ts）。
- * 双栈幂等建表：p9_trial_profiles（长期档案+当日状态+开服嘉奖日集合）、
- * p9_trial_enemy_state（每个 troop 战损兵力持久化，战败不回复）。
+ * 双栈幂等建表：p9_trial_profiles（长期档案+当日状态+开服嘉奖资格日集合）、
+ * p9_trial_enemy_state（每个 troop 战损兵力持久化，战败不回复）、
+ * p9_trial_server_open_claims（开服嘉奖实际领取记录）、
+ * p9_trial_requests（写操作请求级幂等响应）。
  */
 export function ensureTrialSchema(handle: DatabaseHandle): Promise<void> {
   return ensureWave7ModuleSchema(handle, 'parity-f01-trial', ({ big }) => {
@@ -35,6 +37,20 @@ export function ensureTrialSchema(handle: DatabaseHandle): Promise<void> {
         PRIMARY KEY (player_id, campaign_id, category_id, idtroop)
       )`,
       `CREATE INDEX IF NOT EXISTS idx_p9_trial_enemy_player_date ON p9_trial_enemy_state (player_id, date_key)`,
+      `CREATE TABLE IF NOT EXISTS p9_trial_server_open_claims (
+        player_id TEXT NOT NULL,
+        day ${big} NOT NULL,
+        exp ${big} NOT NULL,
+        claimed_at ${big} NOT NULL DEFAULT 0,
+        PRIMARY KEY (player_id, day)
+      )`,
+      `CREATE TABLE IF NOT EXISTS p9_trial_requests (
+        player_id TEXT NOT NULL,
+        request_id TEXT NOT NULL,
+        response_json TEXT NOT NULL,
+        created_at ${big} NOT NULL DEFAULT 0,
+        PRIMARY KEY (player_id, request_id)
+      )`,
     ];
   });
 }

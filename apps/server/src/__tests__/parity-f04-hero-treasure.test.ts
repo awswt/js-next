@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
+import { getCraftState } from '../services/wp13-guild-nation.js';
 
 const TEST_SECRET = 'parity-f04-hero-treasure-secret-0123456789abcdef';
 // 开服时间：2013-05-01 00:00:00 UTC（Getdays=6月30天+7月31天=61天）
@@ -129,6 +130,29 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     expect(res.json().code).toBe('PREREQUISITE_NOT_MET');
     expect(await getHeroToken(app, playerId)).toBe(5);
     expect(await listGems(app, playerId)).toHaveLength(0);
+  });
+
+  it('真实跨服赛季入口累计三届后解锁最低门槛商品（craftMatch 不再永久为 1）', async () => {
+    const { app, playerId: seedPlayerId, setNow } = await makeApp({ nowMs: Date.UTC(2013, 5, 15, 12, 0, 0) });
+    for (const month of [5, 6, 7]) {
+      const now = Date.UTC(2013, month, 15, 12, 0, 0);
+      setNow(now);
+      await getCraftState(app.context, seedPlayerId);
+    }
+    const authRes = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+    expect(authRes.statusCode).toBe(201);
+    const auth = authRes.json() as { playerId: string; token: string };
+    const headers = { authorization: `Bearer ${auth.token}` };
+    await setHeroToken(app, auth.playerId, 5, Date.UTC(2013, 7, 15, 12, 0, 0));
+    // ref: hero_shops id=1 open_time=3（js-origin device/hero_shops.json）
+    const stateRes = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
+    expect(stateRes.statusCode).toBe(200);
+    expect(stateRes.json().craftMatch).toBe(3);
+    expect(stateRes.json().items[0]).toMatchObject({ id: 1, openTime: 3, unlocked: true, state: 'BUYABLE' });
+    const bought = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload: { id: 1 } });
+    expect(bought.statusCode).toBe(200);
+    expect(await getHeroToken(app, auth.playerId)).toBe(4);
+    expect(await listGems(app, auth.playerId)).toHaveLength(1);
   });
 
   it('开服天数未达 Getdays 窗口拒绝（PREREQUISITE_NOT_MET）且不扣英雄帖', async () => {

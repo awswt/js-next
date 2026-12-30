@@ -48,9 +48,9 @@ const CAMPAIGN: TrialCampaignResponse = {
   name: '26~35',
   finish: false,
   troops: [
-    { idtroop: 0, name: '前军', difficulty: 0, ratio: 1, finished: false, armys: [{ location: 1, captain: false, armyName: '弓卫', heroId: 'hero_1', currentSoldiers: 200 }] },
-    { idtroop: 1, name: '中军', difficulty: 0, ratio: 1, finished: false, armys: [{ location: 2, captain: false, armyName: '枪卫', heroId: 'hero_2', currentSoldiers: 120 }] },
-    { idtroop: 8, name: '主将', difficulty: 5, ratio: 1, finished: true, armys: [{ location: 3, captain: true, armyName: '骁将', heroId: 'hero_3', currentSoldiers: 0 }] },
+    { idtroop: 1, name: '前军', difficulty: 0, ratio: 1, finished: false, armys: [{ location: 1, captain: false, armyName: '弓卫', heroId: 'hero_1', currentSoldiers: 200 }] },
+    { idtroop: 2, name: '中军', difficulty: 0, ratio: 1, finished: false, armys: [{ location: 2, captain: false, armyName: '枪卫', heroId: 'hero_2', currentSoldiers: 120 }] },
+    { idtroop: 3, name: '主将', difficulty: 5, ratio: 1, finished: true, armys: [{ location: 3, captain: true, armyName: '骁将', heroId: 'hero_3', currentSoldiers: 0 }] },
   ],
 };
 
@@ -78,6 +78,9 @@ function renderPanel(overrides: Partial<Parameters<typeof TrialPanelView>[0]> = 
       onBattle: () => undefined,
       onChest: () => undefined,
       onRapid: () => undefined,
+      onBoss: () => undefined,
+      onClaimServerOpen: () => undefined,
+      vipLevel: 0,
       onBack: () => undefined,
       onClose: () => undefined,
       ...overrides,
@@ -129,10 +132,16 @@ describe('PARITY-F01 名将试炼面板', () => {
     expect(html).toContain('剩余 200');
     expect(html).toContain('剩余 120');
     expect(html).toContain('已击败');
-    const btn0 = tagOf(html, 'trial-battle-0');
-    const btn8 = tagOf(html, 'trial-battle-8');
-    expect(hasDisabledAttr(btn0)).toBe(false);
-    expect(hasDisabledAttr(btn8)).toBe(true);
+    expect(hasDisabledAttr(tagOf(html, 'trial-battle-1'))).toBe(false);
+    // ref: TrialLevelUI.cs:231 仅允许按顺序挑战下一支未击败 troop，第二支在第一支未击败时禁用
+    expect(hasDisabledAttr(tagOf(html, 'trial-battle-2'))).toBe(true);
+    expect(hasDisabledAttr(tagOf(html, 'trial-battle-3'))).toBe(true);
+    const afterFirst = renderPanel({
+      campaign: { ...CAMPAIGN, troops: CAMPAIGN.troops.map((troop, index) => (index === 0 ? { ...troop, finished: true } : troop)) },
+    });
+    expect(hasDisabledAttr(tagOf(afterFirst, 'trial-battle-1'))).toBe(true);
+    expect(hasDisabledAttr(tagOf(afterFirst, 'trial-battle-2'))).toBe(false);
+    expect(hasDisabledAttr(tagOf(afterFirst, 'trial-battle-3'))).toBe(true);
   });
 
   it('5 档宝箱领满后宝箱与快速通关按钮禁用（原版 chest_got 上限 5）', () => {
@@ -142,6 +151,47 @@ describe('PARITY-F01 名将试炼面板', () => {
     const rapidBtn = tagOf(html, 'trial-rapid-button');
     expect(hasDisabledAttr(chestBtn)).toBe(true);
     expect(hasDisabledAttr(rapidBtn)).toBe(true);
+  });
+
+  it('当前层未通关时领箱禁用；VIP<4 快速通关禁用，VIP4 且当前层可通关时启用', () => {
+    // ref: TrialUI.cs:396 仅 chest_got < cur_level - 1 可领箱
+    const lockedChest = renderPanel({ state: makeState({ curLevel: 1, chestGot: 0 }), vipLevel: 4 });
+    expect(hasDisabledAttr(tagOf(lockedChest, 'trial-chest-button'))).toBe(true);
+    expect(hasDisabledAttr(tagOf(lockedChest, 'trial-rapid-button'))).toBe(false);
+    // ref: TrialUI.cs:140-165 VIPLEVEL < 4 不显示快速通关
+    const lowVip = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 3 });
+    expect(hasDisabledAttr(tagOf(lowVip, 'trial-chest-button'))).toBe(false);
+    expect(hasDisabledAttr(tagOf(lowVip, 'trial-rapid-button'))).toBe(true);
+    // ref: TrialUI.cs:149-158 VIP4 扣 40 元宝、VIP5 免费
+    const vip4 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 4 });
+    expect(vip4).toContain('40 元宝');
+    expect(hasDisabledAttr(tagOf(vip4, 'trial-rapid-button'))).toBe(false);
+    const vip5 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 5 });
+    expect(vip5).toContain('快速通关（免费）');
+    expect(hasDisabledAttr(tagOf(vip5, 'trial-rapid-button'))).toBe(false);
+    const claimed = renderPanel({ state: makeState({ curLevel: 2, chestGot: 2 }), vipLevel: 5 });
+    expect(hasDisabledAttr(tagOf(claimed, 'trial-chest-button'))).toBe(true);
+    expect(hasDisabledAttr(tagOf(claimed, 'trial-rapid-button'))).toBe(true);
+  });
+
+  it('第 5 层通关后显示 BOSS 面板（冷却/已击杀禁用），开服嘉奖资格可独立领取', () => {
+    // ref: TrialUI.cs:225-247 cur_level > 5 显示 BOSS 面板
+    const ready = renderPanel({
+      state: makeState({ curLevel: 6, chestGot: 5, serverOpen: { day: 1, exp: 100000, claimable: true } }),
+    });
+    expect(ready).toContain('data-testid="trial-boss-panel"');
+    expect(hasDisabledAttr(tagOf(ready, 'trial-boss-button'))).toBe(false);
+    expect(hasDisabledAttr(tagOf(ready, 'trial-server-open-claim'))).toBe(false);
+    const cooling = renderPanel({
+      state: makeState({ curLevel: 6, chestGot: 5, boss: { id: 125, killed: false, cd: 60, loseTimes: 1 } }),
+    });
+    expect(cooling).toContain('冷却 60 秒');
+    expect(hasDisabledAttr(tagOf(cooling, 'trial-boss-button'))).toBe(true);
+    const killed = renderPanel({
+      state: makeState({ curLevel: 6, chestGot: 5, boss: { id: 125, killed: true, cd: 0, loseTimes: 0 } }),
+    });
+    expect(killed).toContain('今日已击杀');
+    expect(hasDisabledAttr(tagOf(killed, 'trial-boss-button'))).toBe(true);
   });
 
   it('加载失败/未就绪时给出中文提示不渲染假数据', () => {

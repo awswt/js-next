@@ -39,8 +39,10 @@ import {
   type TrialChestResponse,
   type TrialRapidResponse,
   type TrialSeed,
+  type TrialServerOpenClaimResponse,
   type TrialSlotView,
   type TrialStateResponse,
+  TRIAL_RAPID_VIP_MIN_LEVEL,
 } from '@js/shared';
 import { DEFAULT_TABLES_DIR, SERVER_ROOT, type LoadedTables } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
@@ -70,7 +72,15 @@ export function loadTrialSeed(tables: LoadedTables): Promise<TrialSeed> {
   if (!cached) {
     cached = (async () => {
       const raw = await readFile(path.join(dir, 'trial.json'), 'utf8');
-      return validateTrialSeed(JSON.parse(raw), { heroesById: tables.heroesById });
+      const seed = validateTrialSeed(JSON.parse(raw), { heroesById: tables.heroesById });
+      // ref: TrialCampaign.cs:45-47 客户端把收到的三支部队依次编号为 1/2/3；
+      // 种子中的 idtroop 是原表被选中的三个行号，HTTP 契约与持久化统一使用原版本地编号。
+      for (const stage of seed.stages) {
+        stage.troops.forEach((troop, index) => {
+          troop.idtroop = index + 1;
+        });
+      }
+      return seed;
     })().catch((err) => {
       seedCache.delete(dir);
       throw err;
@@ -148,6 +158,36 @@ async function qRows(exec: DbExecutor, query: SQL): Promise<Array<Record<string,
 
 async function rw(exec: DbExecutor, query: SQL): Promise<void> {
   return runRaw(exec, query as unknown as ReturnType<typeof sql.raw>);
+}
+
+async function readTrialRequest<T>(
+  exec: DbExecutor,
+  playerId: string,
+  scope: string,
+  requestId?: string,
+): Promise<T | null> {
+  if (!requestId) return null;
+  const rows = await qRows(
+    exec,
+    sql`SELECT response_json FROM p9_trial_requests WHERE player_id = ${playerId} AND request_id = ${`${scope}:${requestId}`}`,
+  );
+  if (!rows[0]) return null;
+  return JSON.parse(String(rows[0].response_json)) as T;
+}
+
+async function saveTrialRequest(
+  exec: DbExecutor,
+  playerId: string,
+  scope: string,
+  requestId: string | undefined,
+  response: unknown,
+  now: number,
+): Promise<void> {
+  if (!requestId) return;
+  await rw(
+    exec,
+    sql`INSERT INTO p9_trial_requests (player_id, request_id, response_json, created_at) VALUES (${playerId}, ${`${scope}:${requestId}`}, ${JSON.stringify(response)}, ${now}) ON CONFLICT (player_id, request_id) DO NOTHING`,
+  );
 }
 
 function mapProfile(r: Record<string, unknown>): ProfileRow {
@@ -312,6 +352,10 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
     const cats = dailySlotCategories(seed, playerId, p.refreshDateKey);
     const openDay = trialServerOpenRefreshDay(deps.serverOpenTime && deps.serverOpenTime > 0 ? deps.serverOpenTime : now, now);
     const exp = resolveServerOpenTrialExp(seed.serverOpenAwards, openDay);
+    const claimRows = await qRows(
+      tx,
+      sql`SELECT 1 AS claimed FROM p9_trial_server_open_claims WHERE player_id = ${playerId} AND day = ${openDay}`,
+    );
     const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.curLevel);
     const bossId = p.bossId || 125; // ref: campaigns 125 晋级挑战 (task list §4.1 campaigns[2])
     return {
@@ -323,7 +367,14 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
       boss: { id: bossId, killed: p.bossKilled > 0, cd: Math.max(0, p.bossCd - Math.floor(now / 1000)), loseTimes: p.bossLoseTimes },
       slots: computeDailySlots(p, cats, seed),
       bonus: bonusPreviewFor(seed.bonusLevels[bonusLevel - 1]!),
-      serverOpen: exp !== null ? { day: openDay, exp, claimable: p.chestGot >= TRIAL_CHEST_COUNT && !p.serverOpenAwardDays.includes(openDay) } : null,
+      serverOpen:
+        exp !== null
+          ? {
+              day: openDay,
+              exp,
+              claimable: p.serverOpenAwardDays.includes(openDay) && !claimRows[0],
+            }
+          : null,
     };
   });
 }
@@ -386,6 +437,7 @@ export async function trialBattle(
   input: { campaignId: number; categoryId: number; idtroop: number },
   seedVal: number,
   now: number,
+  requestId?: string,
 ): Promise<TrialBattleResponse> {
   await ensureTrialSchema(deps.db);
   const seed = await loadTrialSeed(deps.tables);
@@ -394,6 +446,8 @@ export async function trialBattle(
     await settlePlayerState(repos, deps.tables, playerId, now);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readTrialRequest<TrialBattleResponse>(tx, playerId, 'battle', requestId);
+    if (cached) return cached;
     const p = await loadDailyProfile(tx, playerId, now);
     const cats = dailySlotCategories(seed, playerId, p.refreshDateKey);
     const slotIdx = slotIndexFor(cats, input.campaignId, input.categoryId);
@@ -401,12 +455,15 @@ export async function trialBattle(
       throw appError('PREREQUISITE_NOT_MET', '该关卡尚未解锁', { slotIndex: slotIdx, curLevel: p.curLevel });
     }
     if (p.stamina < 1) throw appError('CONFLICT', '试炼体力不足，请稍后再试或快速通关');
+    if (player.stamina < 1) throw appError('STAMINA_INSUFFICIENT', '体力不足，请先补充体力');
 
     // 扣 1 点试炼体力（texts 454「每次攻击敌人消耗1点体力」）
     p.stamina -= 1;
     // 敌方等级 TrialCampaign.cs:58 trial_rank + cur_level * 2 - 2；再叠加分类序号偏移以体现层内梯度
     const level = Math.max(1, p.trialRank + p.curLevel * 2 - 2);
     const outcome = await runBattleForStage(tx, repos, deps, playerId, input, level, seedVal, now);
+    // ref: TrialLevelUI.cs:329 原版每次试炼战斗结算后扣减玩家大体力 1 点
+    await repos.players.update(playerId, { stamina: player.stamina - 1, updatedAt: now });
     const expReward = outcome.won ? Math.max(1, Math.round(Math.floor(evalTrialFormula('4*l*5*l', Math.min(TRIAL_CHEST_COUNT, p.curLevel)) / 10))) : 0;
     if (outcome.won) {
       await applyRewards(repos, deps.tables, playerId, [{ type: 'PLAYER_EXP', amount: expReward }], now);
@@ -418,7 +475,7 @@ export async function trialBattle(
     p.curLevel = newCurLevel;
     await saveProfile(tx, playerId, p, now);
 
-    return {
+    const response: TrialBattleResponse = {
       result: 0,
       idtroop: input.idtroop,
       iswin: outcome.won,
@@ -429,6 +486,8 @@ export async function trialBattle(
       soldiers: outcome.soldiersLeft,
       stamina: p.stamina,
     };
+    await saveTrialRequest(tx, playerId, 'battle', requestId, response, now);
+    return response;
   });
 }
 
@@ -449,9 +508,19 @@ async function runBattleForStage(
 ) {
   const seed = await loadTrialSeed(deps.tables);
   const { cat, stage } = findCategory(seed, input.campaignId, input.categoryId);
-  const troop = stage.troops.find((t) => t.idtroop === input.idtroop);
-  if (!troop) throw appError('NOT_FOUND', '试炼目标部队不存在', input);
   const dateKey = trialDayKey(now);
+  const troopIndex = stage.troops.findIndex((t) => t.idtroop === input.idtroop);
+  if (troopIndex < 0) throw appError('NOT_FOUND', '试炼目标部队不存在', input);
+  // ref: TrialLevelUI.cs:231 只能挑战 idtroop == finish + 1 的下一支部队；TrialCampaign.cs 按 1..3 顺序编号。
+  for (const previousTroop of stage.troops.slice(0, troopIndex)) {
+    const previous = await readEnemyRow(exec, playerId, input.campaignId, input.categoryId, previousTroop.idtroop, dateKey);
+    if (!previous?.finished) {
+      throw appError('PREREQUISITE_NOT_MET', '请按原版顺序依次挑战试炼部队', {
+        expectedTroop: stage.troops[troopIndex - 1]?.idtroop,
+      });
+    }
+  }
+  const troop = stage.troops[troopIndex]!;
   const saved = await readEnemyRow(exec, playerId, input.campaignId, input.categoryId, input.idtroop, dateKey);
   if (saved?.finished) throw appError('CONFLICT', '该部队已被击败');
   const player = await repos.players.findById(playerId);
@@ -548,12 +617,9 @@ async function recordServerOpenAwardIfReady(tx: DbExecutor, seed: TrialSeed, pla
   const openDay = trialServerOpenRefreshDay(deps.serverOpenTime && deps.serverOpenTime > 0 ? deps.serverOpenTime : now, now);
   if (p.serverOpenAwardDays.includes(openDay)) return;
   const exp = resolveServerOpenTrialExp(seed.serverOpenAwards, openDay);
+  if (exp === null) return;
+  // ref: TrialUI.cs:494-502 第 5 箱仅记录 trialawards[day]={finished:1,day} 资格，不发经验；实际领取走独立领取接口。
   p.serverOpenAwardDays.push(openDay);
-  // 开服嘉奖记录到 server_open_award_days_json；同时立即按原表发放经验奖励（Task §4.3）。
-  if (exp !== null) {
-    const repos = createRepositories(tx);
-    await applyRewards(repos, deps.tables, playerId, [{ type: 'PLAYER_EXP', amount: exp }], now);
-  }
 }
 
 export async function claimTrialChest(
@@ -561,14 +627,21 @@ export async function claimTrialChest(
   playerId: string,
   seedVal: number,
   now: number,
+  requestId?: string,
 ): Promise<TrialChestResponse> {
   await ensureTrialSchema(deps.db);
   const seed = await loadTrialSeed(deps.tables);
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
+    const cached = await readTrialRequest<TrialChestResponse>(tx, playerId, 'chest', requestId);
+    if (cached) return cached;
     const p = await loadDailyProfile(tx, playerId, now);
     if (p.chestGot >= TRIAL_CHEST_COUNT) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
+    // ref: TrialUI.cs:396 仅在 chest_got < cur_level - 1 时可领取当前层宝箱。
+    if (p.chestGot >= p.curLevel - 1) {
+      throw appError('PREREQUISITE_NOT_MET', '请先完成当前试炼层再领取宝箱', { curLevel: p.curLevel, chestGot: p.chestGot });
+    }
     const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.chestGot + 1);
     const row = seed.bonusLevels[bonusLevel - 1]!;
     // ref: trial_battle_bonuss 第 chest_got+1 行；l = 当前试炼层/宝箱档位（拍板默认 l = row.level）
@@ -578,7 +651,7 @@ export async function claimTrialChest(
     p.chestGot += 1;
     await recordServerOpenAwardIfReady(tx, seed, playerId, p, deps, now);
     await saveProfile(tx, playerId, p, now);
-    return {
+    const response: TrialChestResponse = {
       exp: b.exp,
       stone: b.stone,
       enchantpick: b.enchantpick,
@@ -588,6 +661,8 @@ export async function claimTrialChest(
       chestGot: p.chestGot,
       rewards: granted,
     };
+    await saveTrialRequest(tx, playerId, 'chest', requestId, response, now);
+    return response;
   });
 }
 
@@ -597,6 +672,7 @@ export async function trialRapid(
   _input: { campaignId?: number; categoryId?: number } | undefined,
   seedVal: number,
   now: number,
+  requestId?: string,
 ): Promise<TrialRapidResponse> {
   await ensureTrialSchema(deps.db);
   const seed = await loadTrialSeed(deps.tables);
@@ -605,8 +681,16 @@ export async function trialRapid(
     await settlePlayerState(repos, deps.tables, playerId, now);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readTrialRequest<TrialRapidResponse>(tx, playerId, 'rapid', requestId);
+    if (cached) return cached;
     const p = await loadDailyProfile(tx, playerId, now);
     if (p.chestGot >= TRIAL_CHEST_COUNT) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
+    // ref: TrialUI.cs:140-165 快速通关只出现在当前待挑战槽（i == cur_level - 1）且仅 VIPLEVEL >= 4 可见。
+    if (player.vipLevel < TRIAL_RAPID_VIP_MIN_LEVEL) {
+      throw appError('PREREQUISITE_NOT_MET', `VIP${TRIAL_RAPID_VIP_MIN_LEVEL} 可解锁快速通关`, { vipLevel: player.vipLevel });
+    }
+    if (p.curLevel > TRIAL_CHEST_COUNT) throw appError('CONFLICT', '今日试炼 5 层已全部完成');
+    if (p.chestGot >= p.curLevel) throw appError('CONFLICT', '当前层宝箱已领取');
 
     // TrialUI.cs:563-568：VIP<5 扣 40 金币（金币=GOLD, treasure_type 7）；VIP>=5 免费
     const costGold = player.vipLevel < TRIAL_RAPID_VIP_FREE_LEVEL ? TRIAL_RAPID_GOLD_COST : 0;
@@ -644,7 +728,7 @@ export async function trialRapid(
     await saveProfile(tx, playerId, p, now);
     await recordTrialActivity(repos, deps.tables, playerId, now);
 
-    return {
+    const response: TrialRapidResponse = {
       exp: b.exp,
       stone: b.stone,
       enchantpick: b.enchantpick,
@@ -654,6 +738,8 @@ export async function trialRapid(
       chestGot: p.chestGot,
       rewards: granted,
     };
+    await saveTrialRequest(tx, playerId, 'rapid', requestId, response, now);
+    return response;
   });
 }
 
@@ -662,6 +748,7 @@ export async function trialBossBattle(
   playerId: string,
   seedVal: number,
   now: number,
+  requestId?: string,
 ): Promise<TrialBossBattleResponse> {
   await ensureTrialSchema(deps.db);
   const seed = await loadTrialSeed(deps.tables);
@@ -670,14 +757,25 @@ export async function trialBossBattle(
     await settlePlayerState(repos, deps.tables, playerId, now);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readTrialRequest<TrialBossBattleResponse>(tx, playerId, 'boss', requestId);
+    if (cached) return cached;
     const p = await loadDailyProfile(tx, playerId, now);
     if (p.curLevel < TRIAL_MAX_LEVEL) throw appError('PREREQUISITE_NOT_MET', '完成今日 5 层试炼后才能挑战 BOSS 试炼', { curLevel: p.curLevel });
+    // ref: TrialUI.cs:400 当日 BOSS 已击杀则结束试炼；TrialUI.cs:239-242 段位高于主公等级 +5 时拒绝。
+    if (p.bossKilled > 0) throw appError('CONFLICT', '今日 BOSS 试炼已完成');
+    if (p.trialRank > player.level + 5) {
+      throw appError('PREREQUISITE_NOT_MET', '试炼段位高于主公等级 5 级，暂不可挑战 BOSS 试炼', {
+        trialRank: p.trialRank,
+        playerLevel: player.level,
+      });
+    }
     const nowSec = Math.floor(now / 1000);
     if (p.bossCd > nowSec) throw appError('CONFLICT', 'BOSS 试炼冷却中', { cooldown: p.bossCd - nowSec });
 
     // BOSS 试炼使用晋级挑战战役 125 的名将分类（若 125 无分类则回退到当日最高槽分类的 difficulty=5 主将）
     const cats = dailySlotCategories(seed, playerId, p.refreshDateKey);
-    const c = cats[4] ?? cats[0]!;
+    const bossId = p.bossId || 125;
+    const c = cats.find((x) => x.campaignId === bossId) ?? cats[4] ?? cats[0]!;
     const { stage } = findCategory(seed, c.campaignId, c.categoryId);
     const bossTroop = stage.troops.find((t) => t.difficulty === 5) ?? stage.troops[stage.troops.length - 1]!;
 
@@ -698,7 +796,7 @@ export async function trialBossBattle(
       ...(battleContext.spiritBeast ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } } : {}),
     });
     const won = report.summary.winnerSide === 'PLAYER';
-    p.bossId = 125; // ref: campaigns[2] id=125 晋级挑战
+    p.bossId = bossId; // ref: campaigns[2] id=125 晋级挑战
     if (won) {
       p.bossKilled = 1; // TrialUI.cs:345
     } else {
@@ -706,6 +804,43 @@ export async function trialBossBattle(
       p.bossCd = nowSec + 60; // 冷却（inferred 默认 60s，静态客户端未给出常量）
     }
     await saveProfile(tx, playerId, p, now);
-    return { result: 0, idtroop: stage.troops[0]!.idtroop, iswin: won, report, cooldown: p.bossCd };
+    const response: TrialBossBattleResponse = { result: 0, idtroop: stage.troops[0]!.idtroop, iswin: won, report, cooldown: p.bossCd };
+    await saveTrialRequest(tx, playerId, 'boss', requestId, response, now);
+    return response;
+  });
+}
+
+export async function claimTrialServerOpenAward(
+  deps: TrialServiceDeps,
+  playerId: string,
+  now: number,
+  requestId?: string,
+): Promise<TrialServerOpenClaimResponse> {
+  await ensureTrialSchema(deps.db);
+  const seed = await loadTrialSeed(deps.tables);
+  return deps.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readTrialRequest<TrialServerOpenClaimResponse>(tx, playerId, 'server-open', requestId);
+    if (cached) return cached;
+    const p = await loadDailyProfile(tx, playerId, now);
+    const openDay = trialServerOpenRefreshDay(deps.serverOpenTime && deps.serverOpenTime > 0 ? deps.serverOpenTime : now, now);
+    const exp = resolveServerOpenTrialExp(seed.serverOpenAwards, openDay);
+    if (exp === null) throw appError('NOT_FOUND', '当前开服天数没有试炼嘉奖');
+    if (!p.serverOpenAwardDays.includes(openDay)) throw appError('PREREQUISITE_NOT_MET', '尚未获得当前开服试炼嘉奖资格');
+    const existing = await qRows(
+      tx,
+      sql`SELECT 1 AS claimed FROM p9_trial_server_open_claims WHERE player_id = ${playerId} AND day = ${openDay}`,
+    );
+    if (existing[0]) throw appError('CONFLICT', '当前开服试炼嘉奖已领取');
+    await applyRewards(repos, deps.tables, playerId, [{ type: 'PLAYER_EXP', amount: exp }], now);
+    await rw(
+      tx,
+      sql`INSERT INTO p9_trial_server_open_claims (player_id, day, exp, claimed_at) VALUES (${playerId}, ${openDay}, ${exp}, ${now})`,
+    );
+    const response: TrialServerOpenClaimResponse = { operate: 0, day: openDay, exp, claimed: true };
+    await saveTrialRequest(tx, playerId, 'server-open', requestId, response, now);
+    return response;
   });
 }

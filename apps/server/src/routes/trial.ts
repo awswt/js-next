@@ -2,12 +2,19 @@
  * PARITY-F01 名将试炼路由（挂载于 /api/v1/trial/*）。
  */
 import type { FastifyPluginAsync } from 'fastify';
-import { TrialBattleRequestSchema } from '@js/shared';
+import {
+  TrialBattleRequestSchema,
+  TrialBossBattleRequestSchema,
+  TrialChestRequestSchema,
+  TrialRapidRequestSchema,
+  TrialServerOpenClaimRequestSchema,
+} from '@js/shared';
 import { getAuth } from '../lib/auth.js';
 import { requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import {
   claimTrialChest,
+  claimTrialServerOpenAward,
   getTrialCampaign,
   getTrialState,
   trialBattle,
@@ -43,21 +50,30 @@ export const trialRoutes: FastifyPluginAsync = async (app) => {
   app.post('/trial/battle', { preHandler: authGuard }, async (request) => {
     const playerId = getAuth(request).playerId;
     const body = parseInput(TrialBattleRequestSchema, request.body ?? {});
-    return trialBattle(deps(), playerId, body, ctx.nextSeed(), ctx.now());
+    return trialBattle(deps(), playerId, body, ctx.nextSeed(), ctx.now(), body.requestId);
   });
 
   app.post('/trial/chest', { preHandler: authGuard }, async (request) => {
     const playerId = getAuth(request).playerId;
-    return claimTrialChest(deps(), playerId, ctx.nextSeed(), ctx.now());
+    const body = parseInput(TrialChestRequestSchema, request.body ?? {});
+    return claimTrialChest(deps(), playerId, ctx.nextSeed(), ctx.now(), body.requestId);
   });
 
   app.post('/trial/boss-battle', { preHandler: authGuard }, async (request) => {
     const playerId = getAuth(request).playerId;
-    return trialBossBattle(deps(), playerId, ctx.nextSeed(), ctx.now());
+    const body = parseInput(TrialBossBattleRequestSchema, request.body ?? {});
+    return trialBossBattle(deps(), playerId, ctx.nextSeed(), ctx.now(), body.requestId);
   });
 
   app.post('/trial/rapid', { preHandler: authGuard }, async (request) => {
     const playerId = getAuth(request).playerId;
-    return trialRapid(deps(), playerId, undefined, ctx.nextSeed(), ctx.now());
+    const body = parseInput(TrialRapidRequestSchema, request.body ?? {});
+    return trialRapid(deps(), playerId, undefined, ctx.nextSeed(), ctx.now(), body.requestId);
+  });
+
+  app.post('/trial/server-open/claim', { preHandler: authGuard }, async (request) => {
+    const playerId = getAuth(request).playerId;
+    const body = parseInput(TrialServerOpenClaimRequestSchema, request.body ?? {});
+    return claimTrialServerOpenAward(deps(), playerId, ctx.now(), body.requestId);
   });
 };

@@ -470,8 +470,8 @@ export async function upgradeMainHeroStarTech(
     );
     const sync = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
     const after = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
-    // 青龙心宿共 28 宿 × 7 层，心宿五对应星灵节点 33（青龙心宿 5 层）。
-    if (nextRow.id >= 33) {
+    // 青龙任务按逻辑节点进度（value=33 心宿五）判定；seed 行的 id 为编码值，不能作为阈值。
+    if (nextRow.value >= 33) {
       const tables = await loadTables({ tablesDir });
       await recordActivityQuestEvent(repos, tables, playerId, {
         specialEvent: 'spirit_qinglong_5',

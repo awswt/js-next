@@ -15,6 +15,8 @@ export const TRIAL_RAPID_VIP_FREE_LEVEL = 5;
 export const TRIAL_CHEST_COUNT = 5;
 /** 每日试炼层数上限（1..6 层；通关第 5 层后进入 BOSS 层）。 */
 export const TRIAL_MAX_LEVEL = 6;
+/** ref: TrialUI.cs:147 快速通关按钮仅在 VIPLEVEL >= 4 时显示。 */
+export const TRIAL_RAPID_VIP_MIN_LEVEL = 4;
 
 const FormulaString = z.string().min(1).superRefine((value, ctx) => {
   try {
@@ -166,12 +168,15 @@ export const TrialBattleRequestSchema = z.object({
   campaignId: z.number().int().positive(),
   categoryId: z.number().int().min(0),
   idtroop: z.number().int().min(0).max(9),
+  requestId: z.string().min(1).max(64).optional(),
 });
 export type TrialBattleRequest = z.infer<typeof TrialBattleRequestSchema>;
 
-export const TrialChestRequestSchema = z.object({}).strict();
-export const TrialBossBattleRequestSchema = z.object({}).strict();
-export const TrialRapidRequestSchema = z.object({}).strict();
+const TrialRequestIdSchema = z.string().min(1).max(64).optional();
+export const TrialChestRequestSchema = z.object({ requestId: TrialRequestIdSchema }).strict();
+export const TrialBossBattleRequestSchema = z.object({ requestId: TrialRequestIdSchema }).strict();
+export const TrialRapidRequestSchema = z.object({ requestId: TrialRequestIdSchema }).strict();
+export const TrialServerOpenClaimRequestSchema = z.object({ requestId: TrialRequestIdSchema }).strict();
 
 export const TrialSlotViewSchema = z.object({
   campaignId: z.number().int(),
@@ -275,3 +280,11 @@ export const TrialBossBattleResponseSchema = z.object({
   cooldown: z.number().int(),
 });
 export type TrialBossBattleResponse = z.infer<typeof TrialBossBattleResponseSchema>;
+
+export const TrialServerOpenClaimResponseSchema = z.object({
+  operate: z.number().int(),
+  day: z.number().int(),
+  exp: z.number().int(),
+  claimed: z.boolean(),
+});
+export type TrialServerOpenClaimResponse = z.infer<typeof TrialServerOpenClaimResponseSchema>;

@@ -112,8 +112,19 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
   const gemSlotUsed = Math.max(0, Math.floor(num(gemRows[0], 'c', 0)));
   let craftMatch = 1;
   try {
-    const craftRows = await dbQuery(exec, 'SELECT MAX(idcraft) AS m FROM p9_wp13_craft_contexts', []);
-    craftMatch = Math.max(1, Math.floor(num(craftRows[0], 'm', 1)));
+    // ref: ChestRoomUI.cs:175 使用 character.craft_match 与 hero_shop.open_time 比较；
+    // SCPlayerInfo.craft_match 是跨服争霸届次。wp13 的 idcraft 由 ensureCraftSeasonTx 固定初始化为 1，
+    // 因此同时以已记录的不同 season_key 数作为真实届次回退，避免最低门槛 3 永久锁死全部商品。
+    const craftRows = await dbQuery(
+      exec,
+      'SELECT COALESCE(MAX(idcraft), 1) AS m, COUNT(DISTINCT season_key) AS seasons FROM p9_wp13_craft_contexts',
+      [],
+    );
+    craftMatch = Math.max(
+      1,
+      Math.floor(num(craftRows[0], 'm', 1)),
+      Math.floor(num(craftRows[0], 'seasons', 0)),
+    );
   } catch {
     craftMatch = 1;
   }

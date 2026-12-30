@@ -63,24 +63,6 @@ async function claimTemplate(app: FastifyInstance, token: string, id: number) {
   });
 }
 
-async function emitSpecial(
-  app: FastifyInstance,
-  playerId: string,
-  event: string,
-  delta = 1,
-  targetBatchDayIndex?: 1 | 2 | 3,
-) {
-  await app.context.db.withTransaction(async (tx) => {
-    const repos = createRepositories(tx);
-    await recordActivityQuestEvent(repos, app.context.tables, playerId, {
-      specialEvent: event as never,
-      delta,
-      now: app.context.now(),
-      ...(targetBatchDayIndex ? { targetBatchDayIndex } : {}),
-    });
-  });
-}
-
 describe('PARITY-F02 activity_quest_templates', () => {
   it('初始加载 21 条原表字面值、奖励与 2/4/7 天截止时间', async () => {
     const clock = { now: BASE_NOW };
@@ -167,29 +149,106 @@ describe('PARITY-F02 activity_quest_templates', () => {
     }
   });
 
-  it('送花 99 朵口径：98 朵未达成，99 朵达成可领真实声望钱包', async () => {
+  it('真实送花入口 99 朵：达人任务达成可领声望，未互为好友拒绝', async () => {
     const clock = { now: BASE_NOW };
     const app = await createTestApp(clock);
     try {
-      const auth = await registerPlayer(app, 'f02_flower');
-      await emitSpecial(app, auth.playerId, 'unused_flower_98').catch(() => {});
-      await app.context.db.withTransaction(async (tx) => {
-        await recordActivityQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { templateIds: [5], delta: 98, now: clock.now });
+      const sender = await registerPlayer(app, 'f02_flower_sender');
+      const target = await registerPlayer(app, 'f02_flower_target');
+      const blocked = await app.inject({
+        method: 'POST', url: '/api/v1/social/gifts/flower', headers: authHeaders(sender.token),
+        payload: { targetPlayerId: target.playerId, count: 99 },
       });
-      const v98 = await fetchActivity(app, auth.token);
+      expect(blocked.statusCode).toBe(403);
+      for (const [from, to] of [[sender.token, target.playerId], [target.token, sender.playerId]] as const) {
+        const follow = await app.inject({
+          method: 'POST', url: '/api/v1/social/friends/follow', headers: authHeaders(from),
+          payload: { targetPlayerId: to },
+        });
+        expect(follow.statusCode).toBe(200);
+      }
+      const sent = await app.inject({
+        method: 'POST', url: '/api/v1/social/gifts/flower', headers: authHeaders(sender.token),
+        payload: { targetPlayerId: target.playerId, count: 99 },
+      });
+      expect(sent.statusCode).toBe(200);
+      const v99 = await fetchActivity(app, sender.token);
       // ref: js-origin device/activity_quest_templates.json id=5 tips='送鲜花99朵' need_clear_times=1 award_type=18 param=100
-      expect(v98.items.find((i) => i.id === 5)!.progress).toBe(98);
-      expect(v98.items.find((i) => i.id === 5)!.finished).toBe(false);
-      await app.context.db.withTransaction(async (tx) => {
-        await recordActivityQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { templateIds: [5], delta: 1, now: clock.now });
-      });
-      const v99 = await fetchActivity(app, auth.token);
       expect(v99.items.find((i) => i.id === 5)!.progress).toBe(99);
       expect(v99.items.find((i) => i.id === 5)!.claimable).toBe(true);
-      const c = await claimTemplate(app, auth.token, 5);
+      const c = await claimTemplate(app, sender.token, 5);
       expect(c.statusCode).toBe(200);
       // ref: js-origin device/activity_quest_templates.json id=5 award_type=18 reputation 100
       expect(c.json().rewards).toEqual([{ type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 100 }]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('真实入口：好友关注、星灵升级达到逻辑节点 33、乱斗开赛均推进对应任务并可领奖', async () => {
+    const clock = { now: BASE_NOW };
+    const app = await createTestApp(clock);
+    try {
+      const player = await registerPlayer(app, 'f02_real_entry');
+      const target = await registerPlayer(app, 'f02_real_target');
+
+      // ref: js-origin ActivityQuestManager.cs id1 好友任务按 friend_add 累计；服务端仅在关系变更时埋点
+      for (let n = 0; n < 5; n += 1) {
+        const follow = await app.inject({
+          method: 'POST', url: '/api/v1/social/friends/follow', headers: authHeaders(player.token),
+          payload: { targetPlayerId: target.playerId },
+        });
+        expect(follow.statusCode).toBe(200);
+        const unfollow = await app.inject({
+          method: 'POST', url: '/api/v1/social/friends/unfollow', headers: authHeaders(player.token),
+          payload: { targetPlayerId: target.playerId },
+        });
+        expect(unfollow.statusCode).toBe(200);
+      }
+      const afterFollow = await fetchActivity(app, player.token);
+      expect(afterFollow.items.find((i) => i.id === 1)!.progress).toBe(5);
+      expect(afterFollow.items.find((i) => i.id === 1)!.claimable).toBe(true);
+      expect((await claimTemplate(app, player.token, 1)).statusCode).toBe(200);
+
+      // ref: main-hero-progression seed：id=62/value=31 心宿三，id=64/value=32 心宿四，id=66/value=33 心宿五
+      // 持久化的是原版节点 id；先升到 64（心宿四）不得触发，再升到 66（心宿五）才触发 id3。
+      await app.context.db.client.execute({
+        sql: 'INSERT INTO player_main_hero_currencies (player_id, practice, divine_soul, star_tech_level, updated_at) VALUES (?, 10000, 50, 62, ?)',
+        args: [player.playerId, clock.now],
+      });
+      const first = await app.inject({
+        method: 'POST', url: '/api/v1/main-hero/star-tech/upgrade', headers: authHeaders(player.token), payload: {},
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({ nodeId: 64, nodeName: '心宿四', nodeValue: 32 });
+      const v32 = await fetchActivity(app, player.token);
+      expect(v32.items.find((i) => i.id === 3)!.progress).toBe(0);
+      expect(v32.items.find((i) => i.id === 3)!.claimable).toBe(false);
+
+      const second = await app.inject({
+        method: 'POST', url: '/api/v1/main-hero/star-tech/upgrade', headers: authHeaders(player.token), payload: {},
+      });
+      expect(second.statusCode).toBe(200);
+      expect(second.json()).toMatchObject({ nodeId: 66, nodeName: '心宿五', nodeValue: 33 });
+      const v33 = await fetchActivity(app, player.token);
+      expect(v33.items.find((i) => i.id === 3)!.progress).toBe(1);
+      expect(v33.items.find((i) => i.id === 3)!.claimable).toBe(true);
+      expect((await claimTemplate(app, player.token, 3)).statusCode).toBe(200);
+      const third = await app.inject({
+        method: 'POST', url: '/api/v1/main-hero/star-tech/upgrade', headers: authHeaders(player.token), payload: {},
+      });
+      expect(third.statusCode).toBe(200);
+      expect((await fetchActivity(app, player.token)).items.find((i) => i.id === 3)!.progress).toBe(1);
+
+      // ref: ActivityQuestManager.cs id6 乱斗（activityId=13）真实开赛入口
+      const join = await app.inject({ method: 'POST', url: '/api/v1/wp13/brawl/join', headers: authHeaders(player.token), payload: {} });
+      expect(join.statusCode).toBe(200);
+      const fight = await app.inject({ method: 'POST', url: '/api/v1/wp13/brawl/fight', headers: authHeaders(player.token), payload: {} });
+      expect(fight.statusCode).toBe(200);
+      const afterBrawl = await fetchActivity(app, player.token);
+      expect(afterBrawl.items.find((i) => i.id === 6)!.progress).toBe(1);
+      expect(afterBrawl.items.find((i) => i.id === 6)!.claimable).toBe(true);
+      expect((await claimTemplate(app, player.token, 6)).statusCode).toBe(200);
     } finally {
       await app.close();
     }

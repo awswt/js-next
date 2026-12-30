@@ -10,11 +10,14 @@ import {
   TRIAL_CHEST_COUNT,
   TRIAL_MAX_LEVEL,
   TRIAL_RAPID_GOLD_COST,
+  TRIAL_RAPID_VIP_FREE_LEVEL,
+  TRIAL_RAPID_VIP_MIN_LEVEL,
   TRIAL_SLOT_COUNT,
   type TrialCampaignResponse,
   type TrialStateResponse,
 } from '@js/shared';
 import { trialApi } from '../../../net/trial-api';
+import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { FOCUS_RING } from '../../lib/styles';
 
@@ -80,6 +83,9 @@ export interface TrialPanelViewProps {
   onBattle: (campaignId: number, categoryId: number, idtroop: number) => void;
   onChest: () => void;
   onRapid: () => void;
+  onBoss: () => void;
+  onClaimServerOpen: () => void;
+  vipLevel: number;
   onBack: () => void;
   onClose: () => void;
 }
@@ -101,6 +107,9 @@ export function TrialPanelView({
   onBattle,
   onChest,
   onRapid,
+  onBoss,
+  onClaimServerOpen,
+  vipLevel,
   onBack,
   onClose,
 }: TrialPanelViewProps) {
@@ -127,6 +136,15 @@ export function TrialPanelView({
     );
   }
   const chestFull = state.chestGot >= TRIAL_CHEST_COUNT;
+  // ref: TrialUI.cs:396 仅 chest_got < cur_level - 1 时可领取当前层宝箱。
+  const chestAvailable = !chestFull && state.chestGot < state.curLevel - 1;
+  // ref: TrialUI.cs:140-165 快速通关只在当前层未通关且 VIPLEVEL >= 4 时可见；VIP < 5 扣 40 元宝。
+  const rapidAvailable =
+    !chestFull &&
+    state.curLevel <= TRIAL_CHEST_COUNT &&
+    state.chestGot < state.curLevel &&
+    vipLevel >= TRIAL_RAPID_VIP_MIN_LEVEL;
+  const firstPendingTroop = campaign?.troops.findIndex((troop) => !troop.finished) ?? -1;
   return (
     <div data-testid="trial-panel" className="flex h-full flex-col gap-3 p-4 text-mist-100">
       <header className="flex flex-wrap items-center gap-3">
@@ -135,8 +153,23 @@ export function TrialPanelView({
         <span data-testid="trial-stamina" className="text-[13px]">试炼体力 {state.stamina}/{state.staminaMax}</span>
         <span data-testid="trial-chest-count" className="text-[13px]">经验宝箱 {state.chestGot}/{TRIAL_CHEST_COUNT}</span>
         {state.serverOpen ? (
-          <span data-testid="trial-server-open" className="text-[12px] text-mist-300">
-            开服嘉奖 第{state.serverOpen.day}天 {state.serverOpen.exp} 经验 · {state.serverOpen.claimable ? '可领取' : '已领取'}
+          <span className="flex items-center gap-2 text-[12px] text-mist-300">
+            <span data-testid="trial-server-open">
+              开服嘉奖 第{state.serverOpen.day}天 {state.serverOpen.exp} 经验
+            </span>
+            {state.serverOpen.claimable ? (
+              <button
+                type="button"
+                data-testid="trial-server-open-claim"
+                disabled={busy}
+                onClick={onClaimServerOpen}
+                className={`rounded border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-[11px] disabled:opacity-50 ${FOCUS_RING}`}
+              >
+                领取开服嘉奖
+              </button>
+            ) : (
+              <span>已领取</span>
+            )}
           </span>
         ) : null}
         {closeButton}
@@ -169,7 +202,7 @@ export function TrialPanelView({
         <button
           type="button"
           data-testid="trial-chest-button"
-          disabled={busy || chestFull}
+          disabled={busy || !chestAvailable}
           onClick={onChest}
           className={`flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
         >
@@ -179,14 +212,33 @@ export function TrialPanelView({
         <button
           type="button"
           data-testid="trial-rapid-button"
-          disabled={busy || chestFull}
+          disabled={busy || !rapidAvailable}
           onClick={onRapid}
           className={`flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
         >
           <Swords className="h-4 w-4" aria-hidden />
-          <span>快速通关（{TRIAL_RAPID_GOLD_COST} 元宝）</span>
+          <span>
+            快速通关（{vipLevel >= TRIAL_RAPID_VIP_FREE_LEVEL ? '免费' : `${TRIAL_RAPID_GOLD_COST} 元宝`}）
+          </span>
         </button>
       </div>
+
+      {state.boss && state.curLevel >= TRIAL_MAX_LEVEL ? (
+        <section data-testid="trial-boss-panel" className="flex flex-wrap items-center gap-2 rounded-lg border border-purple-400/40 bg-purple-500/10 p-2 text-[12px]">
+          <span>
+            BOSS 试炼 · 第 {TRIAL_CHEST_COUNT} 层后开启 · {state.boss.killed ? '今日已击杀' : state.boss.cd > 0 ? `冷却 ${state.boss.cd} 秒` : '可挑战'}
+          </span>
+          <button
+            type="button"
+            data-testid="trial-boss-button"
+            disabled={busy || state.boss.killed || state.boss.cd > 0}
+            onClick={onBoss}
+            className={`rounded-lg border border-purple-400/40 bg-purple-500/15 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
+          >
+            挑战 BOSS
+          </button>
+        </section>
+      ) : null}
 
       {state.bonus ? (
         <div data-testid="trial-bonus-preview" className="text-[12px] text-mist-300">
@@ -210,7 +262,7 @@ export function TrialPanelView({
               {campaign.name} {campaign.finish ? '（已全部击杀）' : ''}
             </span>
           </div>
-          {campaign.troops.map((troop) => (
+          {campaign.troops.map((troop, index) => (
             <div key={troop.idtroop} data-testid={`trial-troop-${troop.idtroop}`} className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px]">
@@ -219,7 +271,7 @@ export function TrialPanelView({
                 <button
                   type="button"
                   data-testid={`trial-battle-${troop.idtroop}`}
-                  disabled={busy || troop.finished}
+                  disabled={busy || troop.finished || index !== firstPendingTroop}
                   onClick={() => onBattle(campaign.campaignId, campaign.categoryId, troop.idtroop)}
                   className={`rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
                 >
@@ -247,6 +299,7 @@ export function TrialPanel() {
   const [campaign, setCampaign] = useState<TrialCampaignResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const vipLevel = usePlayerStore((store) => store.snapshot?.player.vipLevel ?? 0);
 
   const refreshState = useCallback(async () => {
     const next = await trialApi.getState();
@@ -317,6 +370,23 @@ export function TrialPanel() {
     });
   }, [refreshState, run, state]);
 
+  const onBoss = useCallback(() => {
+    void run(async () => {
+      const result = await trialApi.bossBattle();
+      setMessage(result.iswin ? 'BOSS 试炼胜利，获得试炼奖励' : 'BOSS 试炼失败，请等待冷却结束再挑战');
+      setCampaign(null);
+      await refreshState();
+    });
+  }, [refreshState, run]);
+
+  const onClaimServerOpen = useCallback(() => {
+    void run(async () => {
+      const result = await trialApi.claimServerOpen();
+      setMessage(`领取开服试炼嘉奖第 ${result.day} 天，经验 +${result.exp}`);
+      await refreshState();
+    });
+  }, [refreshState, run]);
+
   return (
     <TrialPanelView
       state={state}
@@ -327,6 +397,9 @@ export function TrialPanel() {
       onBattle={onBattle}
       onChest={onChest}
       onRapid={onRapid}
+      onBoss={onBoss}
+      onClaimServerOpen={onClaimServerOpen}
+      vipLevel={vipLevel}
       onBack={() => setCampaign(null)}
       onClose={() => useUiStore.getState().closeModal()}
     />
