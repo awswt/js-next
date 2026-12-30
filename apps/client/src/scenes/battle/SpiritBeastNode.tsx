@@ -183,7 +183,7 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
           model.alignPos.copy(center).applyQuaternion(model.alignQuat).negate();
         }
       }
-      // 保留原画黑金鳞片细节，只加轻微暖金边缘泛光（避免过曝烧成奶油白）；
+      // 保留原画黑金鳞片层次，仅留极克制的暗金边缘反光（避免过曝发白）；
       // 10 条真龙贴图均含 7.6%~10.9% 的 alpha==0 龙须/鬃毛空白区，启用 alphaTest 走不透明队列裁掉白边。
       model.root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
@@ -196,7 +196,7 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
           if (!std.isMeshStandardMaterial) return mat;
           const clone = std.clone();
           clone.emissive = new THREE.Color(0xffb84d);
-          clone.emissiveIntensity = 0.08;
+          clone.emissiveIntensity = 0.02;
           if (splineBones.length >= 2) {
             clone.alphaTest = Math.max(clone.alphaTest, 0.45);
             clone.transparent = false;
@@ -253,7 +253,7 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
     castBlendRef.current += (targetBlend - castBlendRef.current) * Math.min(1, dt * (targetBlend > 0 ? 7.5 : 4.2));
     const glowMaterials = glowMaterialsRef.current;
     if (glowMaterials.length > 0) {
-      const glow = 0.08 + castBlendRef.current * 0.24 + pulseRef.current * 0.22;
+      const glow = 0.02 + castBlendRef.current * 0.1 + pulseRef.current * 0.12;
       for (let i = 0; i < glowMaterials.length; i += 1) {
         const mat = glowMaterials[i];
         if (mat) mat.emissiveIntensity = glow;

@@ -687,6 +687,28 @@ export function analyzeHeroGlbSkeleton(
   };
 }
 
+/**
+ * 复用战场英雄轻量轮廓光注入与程序缓存键（供真实英雄材质与休眠期着色器预热共用，避免键漂移）。
+ */
+export function applyHeroReadabilityShader(mat: THREE.MeshStandardMaterial): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+          float bNLen = length(vNormal);
+          vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
+          float bVLen = length(vViewPosition);
+          vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
+          float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
+          gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
+          #include <dithering_fragment>
+          `,
+    );
+  };
+  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
+  mat.needsUpdate = true;
+}
+
 function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
   // 保留 PBR 贴图通道：仅在无 roughnessMap 时设保守默认，不压平哑光布料与皮肤；兼容可选 morphTargetInfluences
   // 战场使用假底座阴影不启用 shadowMap，显式关闭 castShadow/receiveShadow 避免保留多余阴影着色器变体
@@ -720,22 +742,7 @@ function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
         mat.forceSinglePass = true;
       }
       // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
-      mat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <dithering_fragment>',
-          `
-          float bNLen = length(vNormal);
-          vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
-          float bVLen = length(vViewPosition);
-          vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
-          float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
-          gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
-          #include <dithering_fragment>
-          `,
-        );
-      };
-      mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
-      mat.needsUpdate = true;
+      applyHeroReadabilityShader(mat);
     }
   });
 }

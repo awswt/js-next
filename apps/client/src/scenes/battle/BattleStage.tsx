@@ -3,18 +3,32 @@ import { Canvas, useFrame, useThree, type GLProps, type RootState } from '@react
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  Bone,
+  BufferAttribute,
   BufferGeometry,
   Color,
   CylinderGeometry,
+  DataTexture,
   DoubleSide,
   InstancedMesh,
+  Material,
+  Matrix4,
+  Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Object3D,
   OctahedronGeometry,
   PerspectiveCamera,
+  RGBAFormat,
   RingGeometry,
+  Skeleton,
+  SkinnedMesh,
+  SRGBColorSpace,
   TorusGeometry,
   Vector3,
+  Vector4,
+  WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BattleReport } from '@js/shared';
@@ -33,7 +47,7 @@ import {
   type BattleUnitFrameState,
 } from './battle-timeline';
 import { BattleArena } from './BattleArena';
-import { clearHeroGlbCache, trimHeroGlbCache } from './hero3d/HeroGlbCache';
+import { applyHeroReadabilityShader, clearHeroGlbCache, trimHeroGlbCache } from './hero3d/HeroGlbCache';
 import { BattleSceneBackdrop } from './BattleSceneBackdrop';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { SpiritBeastNode } from './SpiritBeastNode';
@@ -478,31 +492,323 @@ function FirstFrameNotifier({
   return null;
 }
 
+interface WarmupDummyBundle {
+  geometry: BufferGeometry;
+  texture: DataTexture;
+  skeletons: Skeleton[];
+  materials: Material[];
+  objects: Object3D[];
+  dispose: () => void;
+}
+
+function createWarmupDummyBundle(unitBaseMaterials: {
+  shadowMaterial: Material;
+  pedestalMaterial: Material;
+  haloMaterial: Material;
+  auraMaterial: Material;
+}): WarmupDummyBundle {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0]), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1]), 2));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array([1, 1, 1, 1, 1, 1, 1, 1, 1]), 3));
+  geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 4));
+  geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+
+  const texture = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+
+  const skeletons: Skeleton[] = [];
+  const identity = new Matrix4();
+  const white = new Color('#ffffff');
+  const materials: Material[] = [];
+  const objects: Object3D[] = [];
+
+  const pushStatic = (mat: Material, name: string): void => {
+    materials.push(mat);
+    const mesh = new Mesh(geometry, mat);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    objects.push(mesh);
+  };
+  const pushSkinned = (mat: Material, name: string): void => {
+    materials.push(mat);
+    const bone = new Bone();
+    const skeleton = new Skeleton([bone]);
+    skeletons.push(skeleton);
+    const mesh = new SkinnedMesh(geometry, mat);
+    mesh.name = name;
+    mesh.add(bone);
+    mesh.bind(skeleton, identity);
+    mesh.frustumCulled = false;
+    objects.push(mesh);
+  };
+  const pushInstanced = (mat: Material, name: string, withColor: boolean): void => {
+    const inst = new InstancedMesh(geometry, mat, 1);
+    inst.name = name;
+    inst.setMatrixAt(0, identity);
+    if (withColor) inst.setColorAt(0, white);
+    inst.frustumCulled = false;
+    objects.push(inst);
+  };
+
+  // 真实战斗共享实例化材质（补齐 count=0 或尚未写入 instanceColor 的变体）
+  pushInstanced(unitBaseMaterials.shadowMaterial, 'warmup-shadow', false);
+  pushInstanced(unitBaseMaterials.pedestalMaterial, 'warmup-pedestal', true);
+  pushInstanced(unitBaseMaterials.haloMaterial, 'warmup-halo', true);
+  pushInstanced(unitBaseMaterials.auraMaterial, 'warmup-aura', true);
+
+  // 灵兽龙（alphaTest + DoubleSide + emissive 蒙皮标准材质）
+  pushSkinned(
+    new MeshStandardMaterial({
+      map: texture,
+      emissive: new Color(0xffb84d),
+      emissiveIntensity: 0.02,
+      alphaTest: 0.45,
+      transparent: false,
+      depthWrite: true,
+      side: DoubleSide,
+    }),
+    'warmup-spirit-dragon',
+  );
+
+  // 英雄共享骨架（MeshStandardMaterial + MeshPhysicalMaterial 双变体 + alphaTest 变体）
+  const heroStd = new MeshStandardMaterial({ map: texture, metalness: 0.08, roughness: 0.68 });
+  applyHeroReadabilityShader(heroStd);
+  pushSkinned(heroStd, 'warmup-hero-std');
+
+  const heroPhys = new MeshPhysicalMaterial({ map: texture, metalness: 0.08, roughness: 0.68, side: DoubleSide });
+  applyHeroReadabilityShader(heroPhys);
+  pushSkinned(heroPhys, 'warmup-hero-phys');
+
+  const heroPhysCutout = new MeshPhysicalMaterial({
+    map: texture,
+    metalness: 0.08,
+    roughness: 0.68,
+    side: DoubleSide,
+    alphaTest: 0.5,
+  });
+  applyHeroReadabilityShader(heroPhysCutout);
+  pushSkinned(heroPhysCutout, 'warmup-hero-phys-cutout');
+
+  // 章节远景 GLB（MeshPhysicalMaterial 静态网格：常规 / 顶点色 / 自发光贴图）
+  pushStatic(new MeshPhysicalMaterial({ map: texture, side: DoubleSide }), 'warmup-backdrop-plain');
+  pushStatic(
+    new MeshPhysicalMaterial({ map: texture, side: DoubleSide, vertexColors: true }),
+    'warmup-backdrop-vcolor',
+  );
+  pushStatic(
+    new MeshPhysicalMaterial({ map: texture, side: DoubleSide, emissiveMap: texture, emissive: new Color('#ffffff') }),
+    'warmup-backdrop-emissive',
+  );
+
+  // 常见 VFX 贴图基础面片（双面透明）与基础纯色 / 碎片实例化变体
+  pushStatic(
+    new MeshBasicMaterial({ map: texture, side: DoubleSide, transparent: true, depthWrite: false }),
+    'warmup-vfx-basic',
+  );
+  pushStatic(new MeshBasicMaterial({ color: '#ffffff' }), 'warmup-vfx-basic-plain');
+  const shardBasicMat = new MeshBasicMaterial({ color: '#ffffff' });
+  materials.push(shardBasicMat);
+  pushInstanced(shardBasicMat, 'warmup-vfx-shard-basic', true);
+
+  return {
+    geometry,
+    texture,
+    skeletons,
+    materials,
+    objects,
+    dispose: () => {
+      for (const obj of objects) {
+        if (obj instanceof InstancedMesh) obj.dispose();
+      }
+      for (const skeleton of skeletons) skeleton.dispose();
+      geometry.dispose();
+      texture.dispose();
+      for (const mat of materials) mat.dispose();
+    },
+  };
+}
+
 /**
- * 着色器异步预编译驱动：
- * - 首次挂载或切换新战报时调用 WebGLRenderer.compileAsync（支持 KHR_parallel_shader_compile 时零主线程卡顿），
- *   把 Arena / Pedestal / Halo / VFX / 灵兽材质编译移出首帧与第 1 回合灵兽降临帧。
+ * 渲染单个对象的 1×1 裁剪像素，强制驱动 GPU 完成 linkProgram + ACTIVE_UNIFORMS 解析，
+ * 避免无 KHR_parallel_shader_compile 的设备（如 Adreno 640 / MuMu）在进战首帧一次性同步阻塞。
  */
-function BattleShaderWarmup({ resetKey, paused }: { resetKey: unknown; paused: boolean }) {
+function warmSingleObjectInScene(
+  gl: WebGLRenderer,
+  scene: Object3D,
+  camera: PerspectiveCamera,
+  target: Object3D,
+  sceneRenderables: readonly Object3D[],
+): void {
+  const prevVisible = sceneRenderables.map((obj) => obj.visible);
+  const prevAutoClear = gl.autoClear;
+  const prevScissorTest = gl.getScissorTest();
+  const prevViewport = new Vector4();
+  const prevScissor = new Vector4();
+  gl.getViewport(prevViewport);
+  gl.getScissor(prevScissor);
+
+  const attachedTemp = target.parent === null;
+  if (attachedTemp) scene.add(target);
+  try {
+    for (let i = 0; i < sceneRenderables.length; i += 1) {
+      sceneRenderables[i]!.visible = false;
+    }
+    target.visible = true;
+    gl.autoClear = false;
+    gl.setScissorTest(true);
+    gl.setScissor(0, 0, 1, 1);
+    gl.setViewport(0, 0, 1, 1);
+    gl.render(scene as Parameters<WebGLRenderer['render']>[0], camera);
+  } finally {
+    if (attachedTemp) scene.remove(target);
+    for (let i = 0; i < sceneRenderables.length; i += 1) {
+      sceneRenderables[i]!.visible = prevVisible[i]!;
+    }
+    gl.setScissor(prevScissor.x, prevScissor.y, prevScissor.z, prevScissor.w);
+    gl.setViewport(prevViewport.x, prevViewport.y, prevViewport.z, prevViewport.w);
+    gl.setScissorTest(prevScissorTest);
+    gl.autoClear = prevAutoClear;
+  }
+}
+
+/**
+ * 着色器异步/分片预编译驱动：
+ * - 主城休眠期间（visibility: hidden）：等待 Environment PMREM 就绪后，按 1 个对象/宏任务（35ms 间隔）
+ *   渲染 1×1 裁剪像素，强制完成 linkProgram + ACTIVE_UNIFORMS 解析并覆盖英雄/灵兽/远景变体；
+ * - 进入真实战报后：仅在支持 KHR_parallel_shader_compile 的设备上调用 compileAsync 异步补编，
+ *   避免无并行编译扩展的移动端 WebView 在首秒触发主线程同步链接长任务。
+ */
+function BattleShaderWarmup({
+  resetKey,
+  paused,
+  unitBaseMaterials,
+}: {
+  resetKey: unknown;
+  paused: boolean;
+  unitBaseMaterials: {
+    shadowMaterial: Material;
+    pedestalMaterial: Material;
+    haloMaterial: Material;
+    auraMaterial: Material;
+  };
+}) {
   const { gl, scene, camera } = useThree();
-  const warmedOnceRef = useRef(false);
+  const warmedIdleRef = useRef(false);
+  const dummyBundleRef = useRef<WarmupDummyBundle | null>(null);
+  const aliveRef = useRef(false);
+
+  // 常驻持有预热桩材质直至舞台彻底卸载：避免 material.dispose() 把 program.usedTimes 归零，
+  // 导致 Three.js 立刻销毁刚在主城休眠期编译好的 WebGLProgram，进战首帧又全部重编。
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      window.setTimeout(() => {
+        if (aliveRef.current) return;
+        dummyBundleRef.current?.dispose();
+        dummyBundleRef.current = null;
+      }, 0);
+    };
+  }, []);
 
   useEffect(() => {
-    const compileAsync = (gl as unknown as {
-      compileAsync?: (s: typeof scene, c: typeof camera) => Promise<typeof scene>;
-    }).compileAsync;
-    if (typeof compileAsync !== 'function') return;
-    // 休眠壳首次挂载时做一次基础 Arena/VFX 着色器预编译；进入真实战报时延后 550ms 再补编，
-    // 避免在进战首帧 16ms 抢跑触发 ANGLE/WebView 同步 getProgramParameter 长任务。
-    if (paused && warmedOnceRef.current) return;
-    warmedOnceRef.current = true;
-    const timer = window.setTimeout(() => {
-      void compileAsync.call(gl, scene, camera).catch(() => {
-        // 浏览器不支持或上下文切换时静默回退正常按需编译
+    const rawGl = gl.getContext();
+    const hasParallel = Boolean(rawGl?.getExtension('KHR_parallel_shader_compile'));
+
+    if (!paused) {
+      if (!hasParallel) return;
+      const compileAsync = (gl as unknown as {
+        compileAsync?: (s: typeof scene, c: typeof camera) => Promise<typeof scene>;
+      }).compileAsync;
+      if (typeof compileAsync !== 'function') return;
+      const timer = window.setTimeout(() => {
+        void compileAsync.call(gl, scene, camera).catch(() => {
+          // 浏览器不支持或上下文切换时静默回退正常按需编译
+        });
+      }, 550);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (warmedIdleRef.current) return;
+    let cancelled = false;
+    let timerId = 0;
+    let envRetries = 0;
+    const queue: Object3D[] = [];
+    let sceneRenderables: Object3D[] = [];
+    let index = 0;
+
+    const clearTimer = (): void => {
+      if (timerId) {
+        window.clearTimeout(timerId);
+        timerId = 0;
+      }
+    };
+
+    const runStep = (): void => {
+      if (cancelled) return;
+      if (index >= queue.length) {
+        warmedIdleRef.current = true;
+        clearTimer();
+        return;
+      }
+      const target = queue[index]!;
+      index += 1;
+      try {
+        warmSingleObjectInScene(gl, scene, camera as PerspectiveCamera, target, sceneRenderables);
+      } catch {
+        // 预热失败静默回退正常按需编译，不影响战斗流程
+      }
+      timerId = window.setTimeout(runStep, 35);
+    };
+
+    const beginWarmup = (): void => {
+      if (cancelled) return;
+      if (!scene.environment && envRetries < 12) {
+        envRetries += 1;
+        timerId = window.setTimeout(beginWarmup, 60);
+        return;
+      }
+      sceneRenderables = [];
+      // 按「材质 UUID + 网格变体（静态/蒙皮/实例化/实例色/粒子）」去重，确保同材质的静态与实例化网格都被预热。
+      const seenKeys = new Set<string>();
+      scene.traverse((obj) => {
+        const renderable = obj as Object3D & { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; material?: Material | Material[] };
+        if (!renderable.isMesh && !renderable.isPoints && !renderable.isLine) return;
+        sceneRenderables.push(obj);
+        if (obj instanceof InstancedMesh && obj.count === 0) return;
+        if (!obj.visible) return;
+        const firstMat = Array.isArray(renderable.material) ? renderable.material[0] : renderable.material;
+        if (!firstMat) return;
+        const kind = obj instanceof InstancedMesh
+          ? (obj.instanceColor ? 'ic' : 'i')
+          : obj instanceof SkinnedMesh
+            ? 's'
+            : renderable.isPoints
+              ? 'p'
+              : 'm';
+        const key = `${firstMat.uuid}|${kind}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        queue.push(obj);
       });
-    }, paused ? 80 : 550);
-    return () => window.clearTimeout(timer);
-  }, [gl, scene, camera, resetKey, paused]);
+      if (!dummyBundleRef.current) {
+        dummyBundleRef.current = createWarmupDummyBundle(unitBaseMaterials);
+      }
+      for (const dummy of dummyBundleRef.current.objects) {
+        queue.push(dummy);
+      }
+      runStep();
+    };
+
+    timerId = window.setTimeout(beginWarmup, 120);
+    return () => {
+      cancelled = true;
+      clearTimer();
+    };
+  }, [gl, scene, camera, resetKey, paused, unitBaseMaterials]);
 
   return null;
 }
@@ -860,13 +1166,30 @@ export const BattleStage = memo(function BattleStage({
     return { slots, redCount, godCount };
   }, [orderedUnits, templateByUnitId]);
 
+  const warmupBaseMaterials = useMemo(
+    () => ({
+      shadowMaterial: unitBaseAssets.shadowMaterial,
+      pedestalMaterial: unitBaseAssets.pedestalMaterial,
+      haloMaterial: unitBaseAssets.haloMaterial,
+      auraMaterial,
+    }),
+    [unitBaseAssets, auraMaterial],
+  );
+
   // 神环颜色只取角色 3D 蓝图光色，入场时写入一次实例色；同时同步阴影/底座/光环实例数，避免空战报在原点残留幽灵网格。
   useLayoutEffect(() => {
-    if (shadowMeshRef.current) shadowMeshRef.current.count = orderedUnits.length;
-    if (pedestalMeshRef.current) pedestalMeshRef.current.count = orderedUnits.length;
-    if (auraMeshRef.current) auraMeshRef.current.count = orderedUnits.length;
+    const pedestalMesh = pedestalMeshRef.current;
+    const auraMesh = auraMeshRef.current;
     const redMesh = haloRedMeshRef.current;
     const godMesh = haloGodMeshRef.current;
+    const white = new Color('#ffffff');
+    if (pedestalMesh && !pedestalMesh.instanceColor) pedestalMesh.setColorAt(0, white);
+    if (auraMesh && !auraMesh.instanceColor) auraMesh.setColorAt(0, white);
+    if (redMesh && !redMesh.instanceColor) redMesh.setColorAt(0, white);
+    if (godMesh && !godMesh.instanceColor) godMesh.setColorAt(0, white);
+    if (shadowMeshRef.current) shadowMeshRef.current.count = orderedUnits.length;
+    if (pedestalMesh) pedestalMesh.count = orderedUnits.length;
+    if (auraMesh) auraMesh.count = orderedUnits.length;
     if (redMesh) redMesh.count = haloSlots.redCount;
     if (godMesh) godMesh.count = haloSlots.godCount;
     const color = new Color();
@@ -945,7 +1268,7 @@ export const BattleStage = memo(function BattleStage({
         onCreated={handleCreated}
       >
         <BattleSceneDisposal geometries={sharedGeometries} textureManager={textureManager} />
-        <BattleShaderWarmup resetKey={report} paused={paused} />
+        <BattleShaderWarmup resetKey={report} paused={paused} unitBaseMaterials={warmupBaseMaterials} />
         <FirstFrameNotifier onReady={onReady} resetKey={report} paused={paused} />
         <ActionClockDriver clockRef={clockRef} />
         <BattleCameraController traumaRef={traumaRef} clockRef={clockRef} />
