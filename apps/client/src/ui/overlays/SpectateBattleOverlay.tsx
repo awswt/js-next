@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 import { FileText, RotateCcw, X } from 'lucide-react';
 import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
+import { useBattleStageSharedReady } from '../../scenes/battle/BattleStageHost';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
 import { useSpectateStore } from '../../stores/spectate-store';
@@ -36,13 +37,20 @@ const SOURCE_LABEL: Record<string, string> = {
   replay: '权威战报回放',
 };
 
-export function SpectateBattleOverlay(): ReactElement | null {
+export interface SpectateBattleOverlayProps {
+  /** 由 App 共享单舞台 BattleStageHost 托管 3D 画布：本组件只渲染 HUD / 工具条 / 结果 / 战报抽屉。 */
+  externalStage?: boolean;
+}
+
+export function SpectateBattleOverlay({ externalStage = false }: SpectateBattleOverlayProps = {}): ReactElement | null {
   const session = useSpectateStore((state) => state.session);
   const report = useBattleStore((state) => state.report);
   const director = useBattleStore((state) => state.director);
   const frame = useBattleStore(selectCurrentFrame);
   const quality = useUiStore((state) => state.quality);
-  const [ready, setReady] = useState(false);
+  const [localReady, setLocalReady] = useState(false);
+  const sharedReady = useBattleStageSharedReady(report);
+  const ready = externalStage ? sharedReady : localReady;
   const [showResult, setShowResult] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [spiritBanner, setSpiritBanner] = useState<{ key: string; actions: SpiritActionFrame[] } | null>(null);
@@ -53,7 +61,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
 
   // 新观战会话：重置舞台就绪、结算与详情状态
   useEffect(() => {
-    setReady(false);
+    setLocalReady(false);
     setShowResult(false);
     setShowDetail(false);
     setSpiritBanner(null);
@@ -131,7 +139,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [session, showDetail, showResult, closeDetail]);
 
-  const handleReady = useCallback(() => setReady(true), []);
+  const handleReady = useCallback(() => setLocalReady(true), []);
   const handleSpeed = useCallback((next: DirectorSpeed) => useBattleStore.getState().setSpeed(next), []);
   const handleTogglePause = useCallback(() => useBattleStore.getState().togglePlay(), []);
   const handleSkip = useCallback(() => {
@@ -154,21 +162,24 @@ export function SpectateBattleOverlay(): ReactElement | null {
 
   return (
     <div
-      className="fixed inset-0 z-[70] overflow-hidden bg-[#0b1220] font-sans text-amber-50"
+      className={`fixed inset-0 z-[70] overflow-hidden font-sans text-amber-50 ${
+        externalStage ? 'pointer-events-none' : 'bg-[#0b1220]'
+      }`}
       data-testid="spectate-battle-overlay"
       data-source={session.source}
       data-opponent={session.opponentName}
     >
-      <BattleStage
-        key={`${session.source}:${report.seed}:${report.summary.roundsPlayed}`}
-        report={report}
-        templateByUnitId={session.templateByUnitId}
-        actionIndex={frame.actionIndex}
-        quality={quality}
-        playbackSpeed={speed}
-        sceneChapter={session.sceneChapter ?? null}
-        onReady={handleReady}
-      />
+      {externalStage ? null : (
+        <BattleStage
+          report={report}
+          templateByUnitId={session.templateByUnitId}
+          actionIndex={frame.actionIndex}
+          quality={quality}
+          playbackSpeed={speed}
+          sceneChapter={session.sceneChapter ?? null}
+          onReady={handleReady}
+        />
+      )}
       {spiritBanner && !showResult ? (
         <SpiritCastBanner key={spiritBanner.key} actions={spiritBanner.actions} speed={speed} />
       ) : null}
@@ -208,7 +219,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
       {/* 观战结算面板 */}
       {showResult && !showDetail ? (
         <div
-          className="absolute inset-0 z-40 flex items-center justify-center bg-[#050912]/70 p-3 backdrop-blur-[3px]"
+          className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[#050912]/70 p-3 backdrop-blur-[3px]"
           data-testid="spectate-result"
         >
           <div className="battle-result-enter w-full max-w-md rounded-2xl border border-gold-300/35 bg-gradient-to-b from-ink-900 to-ink-950 p-4 shadow-2xl sm:p-5">
@@ -245,7 +256,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
       {/* DOM 文本战报抽屉（兜底与逐手详情） */}
       {showDetail ? (
         <div
-          className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm sm:p-4"
+          className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm sm:p-4"
           data-testid="spectate-detail"
         >
           <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gold-300/35 bg-ink-950 shadow-2xl">

@@ -142,21 +142,19 @@ export interface HeroRigBinding {
 
 /**
  * 原版男女主角四形态（1001 乱世 / 1002 不败 / 1003 神翎 / 1004 灵法）高骨数共享骨架映射：
- * - 1003 神翎：男 hero02（54骨9动作）/ 女 heroine02（31骨9动作），100% 原版完整动作；
- * - 1004 灵法：男 hero04（54骨8动作）/ 女 heroine04（30骨8动作），100% 原版完整动作；
- * - 1002 不败：男 hero03（48骨9动作，Wave R4-Art-6 已从 hero02 移植真实 damage 动作）；女 heroine03 原包 0 动作暂由 heroine02 承接；
- * - 1001 乱世：男 hero1 / 女 heroine01 原包仅 dead 无 stand/attack，运行时分别由 hero02 / heroine02 完整动作高模承接，避免退回无五官低模或站立躺尸。
+ * - batch_14_all_heroes_cel_pro 已为 hero1（8动作）、heroine01（8动作）、heroine03（9动作）补齐完整动作与净边赛璐璐贴图，
+ *   男女主角四形态现全部绑定各自独立高模骨架，不再借用 hero02 / heroine02。
  */
 const PROTAGONIST_FORM_RIG_MAP: Readonly<Record<'MALE' | 'FEMALE', Readonly<Record<string, { stem: string; bones: number }>>>> = {
   MALE: {
-    '1001': { stem: 'hero02', bones: 54 },
+    '1001': { stem: 'hero1', bones: 54 },
     '1002': { stem: 'hero03', bones: 48 },
     '1003': { stem: 'hero02', bones: 54 },
     '1004': { stem: 'hero04', bones: 54 },
   },
   FEMALE: {
-    '1001': { stem: 'heroine02', bones: 31 },
-    '1002': { stem: 'heroine02', bones: 31 },
+    '1001': { stem: 'heroine01', bones: 31 },
+    '1002': { stem: 'heroine03', bones: 31 },
     '1003': { stem: 'heroine02', bones: 31 },
     '1004': { stem: 'heroine04', bones: 30 },
   },
@@ -384,21 +382,57 @@ export interface NormalizeHeroGlbOptions {
   idleClip?: THREE.AnimationClip | null;
 }
 
-/**
- * 将原始 Unity 导出骨架（含 0.01cm 缩放节点或 12.87m 巨型偏移根节点的 beastrider01b）
- * 包裹进统一归一化 Group，缩放至目标身高、居中 X/Z 并把脚底精确贴合 Y=0。
- */
-export function normalizeHeroGlbInstance(
+interface HeroNormalizationSpec {
+  applied: boolean;
+  rawSize: [number, number, number];
+  scaleFactor: number;
+  pivotPosition: [number, number, number];
+  hiddenNodePaths: string[];
+}
+
+// 同一 entry 的克隆体拓扑完全一致，归一化缩放/偏移/隐藏节点可复用，避免每单位重复 CPU 蒙皮采样。
+const heroNormalizationCache = new Map<string, HeroNormalizationSpec>();
+const heroDiagnosticsCache = new Map<string, HeroGlbRigDiagnostics>();
+
+function clearHeroDerivedCacheForEntry(entry: string): void {
+  const prefix = `${entry}|`;
+  for (const key of [...heroNormalizationCache.keys()]) {
+    if (key.startsWith(prefix)) heroNormalizationCache.delete(key);
+  }
+  for (const key of [...heroDiagnosticsCache.keys()]) {
+    if (key.startsWith(prefix)) heroDiagnosticsCache.delete(key);
+  }
+}
+
+function collectChildPath(obj: THREE.Object3D, root: THREE.Object3D): string | null {
+  const segments: number[] = [];
+  let current: THREE.Object3D | null = obj;
+  while (current && current !== root) {
+    const parent: THREE.Object3D | null = current.parent;
+    if (!parent) return null;
+    segments.push(parent.children.indexOf(current));
+    current = parent;
+  }
+  return current === root ? segments.reverse().join('/') : null;
+}
+
+function resolveChildPath(root: THREE.Object3D, path: string): THREE.Object3D | null {
+  if (!path) return null;
+  let current: THREE.Object3D = root;
+  for (const segment of path.split('/')) {
+    const next = current.children[Number(segment)];
+    if (!next) return null;
+    current = next;
+  }
+  return current;
+}
+
+function computeHeroNormalizationSpec(
   clonedScene: THREE.Object3D,
   targetHeight = DEFAULT_HERO_GLB_HEIGHT,
   options: NormalizeHeroGlbOptions = {},
-): { wrapper: THREE.Group; rawSize: [number, number, number]; scaleFactor: number } {
-  const wrapper = new THREE.Group();
-  wrapper.name = 'hero-glb-normalized-root';
-  const pivot = new THREE.Group();
-  pivot.name = 'hero-glb-normalize-pivot';
-  pivot.add(clonedScene);
-  wrapper.add(pivot);
+): HeroNormalizationSpec {
+  const hiddenNodePaths: string[] = [];
 
   let tempMixer: THREE.AnimationMixer | null = null;
   if (options.idleClip) {
@@ -511,6 +545,8 @@ export function normalizeHeroGlbInstance(
       const dist = cCenter.distanceTo(refCenter);
       if (maxDim > refHeight * 3 || dist > refHeight * 6) {
         cand.obj.visible = false;
+        const hiddenPath = collectChildPath(cand.obj, clonedScene);
+        if (hiddenPath) hiddenNodePaths.push(hiddenPath);
         continue;
       }
     }
@@ -529,7 +565,7 @@ export function normalizeHeroGlbInstance(
 
   const activeBox = foundBody && !bodyBox.isEmpty() ? bodyBox : allBox;
   if (!foundAny || activeBox.isEmpty()) {
-    return { wrapper, rawSize: [0, 0, 0], scaleFactor: 1 };
+    return { applied: false, rawSize: [0, 0, 0], scaleFactor: 1, pivotPosition: [0, 0, 0], hiddenNodePaths };
   }
 
   const size = activeBox.getSize(new THREE.Vector3());
@@ -541,17 +577,54 @@ export function normalizeHeroGlbInstance(
   ];
   const height = Math.max(size.y, 1e-4);
   const scaleFactor = targetHeight / height;
-  if (Number.isFinite(scaleFactor) && scaleFactor > 1e-4 && scaleFactor < 1e4) {
+  const applicable = Number.isFinite(scaleFactor) && scaleFactor > 1e-4 && scaleFactor < 1e4;
+  return {
+    applied: applicable,
+    rawSize,
+    scaleFactor,
+    pivotPosition: [-center.x * scaleFactor, -activeBox.min.y * scaleFactor, -center.z * scaleFactor],
+    hiddenNodePaths,
+  };
+}
+
+function applyHeroNormalizationSpec(
+  clonedScene: THREE.Object3D,
+  spec: HeroNormalizationSpec,
+): { wrapper: THREE.Group; rawSize: [number, number, number]; scaleFactor: number } {
+  const wrapper = new THREE.Group();
+  wrapper.name = 'hero-glb-normalized-root';
+  const pivot = new THREE.Group();
+  pivot.name = 'hero-glb-normalize-pivot';
+  pivot.add(clonedScene);
+  wrapper.add(pivot);
+  for (const path of spec.hiddenNodePaths) {
+    const node = resolveChildPath(clonedScene, path);
+    if (node) node.visible = false;
+  }
+  if (spec.applied) {
     // 变换作用在独立 pivot 上，保留 clonedScene 原生平移/旋转/0.01 缩放不被覆盖
-    pivot.scale.setScalar(scaleFactor);
-    pivot.position.set(
-      -center.x * scaleFactor,
-      -activeBox.min.y * scaleFactor,
-      -center.z * scaleFactor,
-    );
+    pivot.scale.setScalar(spec.scaleFactor);
+    pivot.position.set(spec.pivotPosition[0], spec.pivotPosition[1], spec.pivotPosition[2]);
     wrapper.updateMatrixWorld(true);
   }
-  return { wrapper, rawSize, scaleFactor: Number(scaleFactor.toFixed(4)) };
+  return {
+    wrapper,
+    rawSize: [spec.rawSize[0], spec.rawSize[1], spec.rawSize[2]],
+    scaleFactor: Number(spec.scaleFactor.toFixed(4)),
+  };
+}
+
+/**
+ * 将原始 Unity 导出骨架（含 0.01cm 缩放节点或 12.87m 巨型偏移根节点的 beastrider01b）
+ * 包裹进统一归一化 Group，缩放至目标身高、居中 X/Z 并把脚底精确贴合 Y=0。
+ */
+export function normalizeHeroGlbInstance(
+  clonedScene: THREE.Object3D,
+  targetHeight = DEFAULT_HERO_GLB_HEIGHT,
+  options: NormalizeHeroGlbOptions = {},
+): { wrapper: THREE.Group; rawSize: [number, number, number]; scaleFactor: number } {
+  const spec = computeHeroNormalizationSpec(clonedScene, targetHeight, options);
+  return applyHeroNormalizationSpec(clonedScene, spec);
 }
 
 /** 估算 GLB 场景骨架数量与未压缩 GPU 贴图显存占用（RGBA8 × 1.33 mipmap 因子）。 */
@@ -614,6 +687,28 @@ export function analyzeHeroGlbSkeleton(
   };
 }
 
+/**
+ * 复用战场英雄轻量轮廓光注入与程序缓存键（供真实英雄材质与休眠期着色器预热共用，避免键漂移）。
+ */
+export function applyHeroReadabilityShader(mat: THREE.MeshStandardMaterial): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+          float bNLen = length(vNormal);
+          vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
+          float bVLen = length(vViewPosition);
+          vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
+          float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
+          gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
+          #include <dithering_fragment>
+          `,
+    );
+  };
+  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
+  mat.needsUpdate = true;
+}
+
 function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
   // 保留 PBR 贴图通道：仅在无 roughnessMap 时设保守默认，不压平哑光布料与皮肤；兼容可选 morphTargetInfluences
   // 战场使用假底座阴影不启用 shadowMap，显式关闭 castShadow/receiveShadow 避免保留多余阴影着色器变体
@@ -647,22 +742,7 @@ function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
         mat.forceSinglePass = true;
       }
       // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
-      mat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <dithering_fragment>',
-          `
-          float bNLen = length(vNormal);
-          vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
-          float bVLen = length(vViewPosition);
-          vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
-          float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
-          gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
-          #include <dithering_fragment>
-          `,
-        );
-      };
-      mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
-      mat.needsUpdate = true;
+      applyHeroReadabilityShader(mat);
     }
   });
 }
@@ -713,12 +793,41 @@ export function disposeSharedGlbScene(root: THREE.Object3D): void {
 }
 
 let cacheGeneration = 0;
+const MAX_HERO_GLB_CACHE = 36;
+
+function touchGltfCacheKey(cacheKey: string, value: Promise<GLTF | null>): void {
+  gltfCache.delete(cacheKey);
+  gltfCache.set(cacheKey, value);
+}
+
+/**
+ * 温和裁剪 GLB 共享缓存（保留最近使用的 maxEntries 套骨架），
+ * 退出战斗时调用它替代全清空，既控制移动端显存峰值，又避免热缓存进战重复解码与纹理重传。
+ */
+export function trimHeroGlbCache(maxEntries = MAX_HERO_GLB_CACHE): void {
+  const limit = Math.max(0, Math.floor(maxEntries));
+  while (gltfCache.size > limit) {
+    const oldestKey = gltfCache.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    const evicted = gltfCache.get(oldestKey);
+    gltfCache.delete(oldestKey);
+    clearHeroDerivedCacheForEntry(oldestKey);
+    if (evicted) {
+      void evicted.then((gltf) => {
+        if (gltf) disposeSharedGlbScene(gltf.scene);
+      });
+    }
+  }
+}
 
 function loadRawGltf(entry: string): Promise<GLTF | null> {
   // GLB 场景与动画由 URL 唯一决定；按资源地址共享解码结果，避免不同 assetId 重复解码同一模型/骨架。
   const cacheKey = entry;
   const existing = gltfCache.get(cacheKey);
-  if (existing) return existing;
+  if (existing) {
+    touchGltfCacheKey(cacheKey, existing);
+    return existing;
+  }
   const generation = cacheGeneration;
   const url = toLoaderUrl(entry);
   let failedSynchronously = false;
@@ -750,7 +859,12 @@ function loadRawGltf(entry: string): Promise<GLTF | null> {
       resolve(null);
     }
   });
-  if (!failedSynchronously) gltfCache.set(cacheKey, task);
+  if (!failedSynchronously) {
+    gltfCache.set(cacheKey, task);
+    if (gltfCache.size > MAX_HERO_GLB_CACHE) {
+      trimHeroGlbCache(MAX_HERO_GLB_CACHE);
+    }
+  }
   return task;
 }
 
@@ -761,6 +875,8 @@ export function clearHeroGlbCache(): void {
   cacheGeneration += 1;
   const pending = [...gltfCache.values()];
   gltfCache.clear();
+  heroNormalizationCache.clear();
+  heroDiagnosticsCache.clear();
   for (const task of pending) {
     void task.then((gltf) => {
       if (gltf) disposeSharedGlbScene(gltf.scene);
@@ -822,10 +938,18 @@ export async function acquireClonedHeroGlb(
   const usesRichSkeleton = isPilotRig || Boolean(rigStem);
   const cloned = SkeletonUtils.clone(gltf.scene);
   const actionClipNames = resolveHeroActionClipNames(usesRichSkeleton ? null : binding, gltf.animations);
-  const diagnostics = analyzeHeroGlbSkeleton(cloned, { isPilotRig, sourceEntry: activeEntry });
-  if (rigStem) {
-    diagnostics.isSharedRig = true;
-    diagnostics.rigStem = rigStem;
+  const diagnosticsKey = `${activeEntry}|${isPilotRig ? 'pilot' : 'base'}`;
+  const cachedDiagnostics = heroDiagnosticsCache.get(diagnosticsKey);
+  let diagnostics: HeroGlbRigDiagnostics;
+  if (cachedDiagnostics) {
+    diagnostics = { ...cachedDiagnostics };
+  } else {
+    diagnostics = analyzeHeroGlbSkeleton(cloned, { isPilotRig, sourceEntry: activeEntry });
+    if (rigStem) {
+      diagnostics.isSharedRig = true;
+      diagnostics.rigStem = rigStem;
+    }
+    heroDiagnosticsCache.set(diagnosticsKey, { ...diagnostics });
   }
   let finalScene: THREE.Object3D = cloned;
   if (usesRichSkeleton) {
@@ -835,7 +959,13 @@ export async function acquireClonedHeroGlb(
     const idleClip = idleClipName
       ? gltf.animations.find((clip) => clip.name === idleClipName) ?? null
       : null;
-    const normalized = normalizeHeroGlbInstance(cloned, targetHeight, { idleClip });
+    const specKey = `${activeEntry}|${targetHeight}|${idleClip?.name ?? ''}`;
+    let spec = heroNormalizationCache.get(specKey);
+    if (!spec) {
+      spec = computeHeroNormalizationSpec(cloned, targetHeight, { idleClip });
+      heroNormalizationCache.set(specKey, spec);
+    }
+    const normalized = applyHeroNormalizationSpec(cloned, spec);
     finalScene = normalized.wrapper;
     diagnostics.rawSize = normalized.rawSize;
     diagnostics.normalizedScale = normalized.scaleFactor;

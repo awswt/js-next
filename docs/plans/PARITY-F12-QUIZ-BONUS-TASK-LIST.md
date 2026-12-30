@@ -1,7 +1,7 @@
 # PARITY-F12 · 答题结算奖励（`quiz_bonuss` 5 行 / 三选一宝箱 / VIP3 全领）落地任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-12（P2）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f12-quiz-bonus`（独立 worktree；`apps/server/src/routes/p7-quiz.ts` + quiz 服务/状态 + 客户端答题结算 UI）
 - **原版查证真源**：`js-origin`（`origin_query.py table quiz_bonuss --rows`、`proto 0x153`、`code 'cs_getbonus'`、`Read QuizUI.cs:1300-1434`）
 - **预估改动面**：quiz seed（激活 `quiz_bonuss` 5 行）、双栈迁移（答题结算/领奖记录）、quiz 服务与路由、前端答题结算弹窗、测试
@@ -26,7 +26,7 @@
 
 - 答题结束进入结算页：按 `myquiz.score_rank` 显示 **3 个同档宝箱**（`rchest[score_rank]`，`:721-768, 1301-1322`）；
 - 普通玩家（`VIPLEVEL < 3`）：点击「选一个」→ 进入开箱动画（`chest_anim_phase`）→ `cs_getbonus(getall: false)`（`:1316-1321, 1378-1394, 1398-1403`）；
-- VIP≥3（`Global.character_.VIPLEVEL >= 3`，`:1302`）：额外显示「全部领取」按钮（`b_all`，tooltip key `quiz_takealltip`）→ 先 `GetConsumeUI().setConsume(50, 31, GetAllOK)`（消耗类型 31 的货币 50），确认后 `cs_getbonus(getall: true)`（`:1310-1314, 1324-1334`）；
+- VIP≥3（`Global.character_.VIPLEVEL >= 3`，`:1302`）：额外显示「全部领取」按钮（`b_all`，tooltip key `quiz_takealltip`）→ 先 `GetConsumeUI().setConsume(50, 31, GetAllOK)`（已核对 `ConsumeUI.cs:89-121` 与 `consume_tips#31`：`name="quiz_getall", message="答题领取全部宝箱"`，扣除货币实锤为 **50 金币 `gold`**，`31` 仅为确认弹窗提示 ID），确认后 `cs_getbonus(getall: true)`（`:1310-1314, 1324-1334`）；
 - 协议 `CSQuizBonusRate_0x153`（端口 **339 = 0x153**，`:1398-1403`）：
   - 请求字段 `rate: uint`：`1` = 全部领取（getall），`0` = 单次领取；
   - 回包 `SCQuizBonusRate_0x153{ state: bool, bonus: List<Treasure>, cost: uint, pick: uint }`（`:1405-1434`）：
@@ -34,7 +34,7 @@
     - `state == true`：展示 `bonus` 奖励；`cost != 0` 时客户端扣 `gold`（`:1424-1427` `Global.character_.addParam("gold", 0, -cost)`）；`myquiz.bonus_pick = pick`；置 `myquiz.bonus = false` 结算完成。
 - 未证实边界（`inferred`）：
   - `score_rank` 的计算口径（按日/周排行榜？同分排序？参与门槛/名次保底？）由服务端下发，旧客户端只见结果值（`QuizUI.cs` 多处 `myquiz.score_rank` 0..3 档 UI 分支）；需在 `js-next` 自定并产品确认；
-  - `setConsume(50, 31)` 中货币类型 31 对应的旧包货币（`ConsumeUI` 口径），以及全领是否给 3 倍/全档奖励（推断为 `bonus` 由服务端计算，`rate=1` 触发额外扣费）；
+  - 全领是否给 3 倍/全档奖励（推断为 `bonus` 由服务端计算，`rate=1` 触发额外扣 50 金币 `gold`）；
   - 单次领取后另外两个宝箱是否可继续领取（回包后 `myquiz.bonus=false`，推断一次结算仅领一次；`rate` 字段名在旧版可能兼作“双倍/加成”但客户端仅传 0/1，以 `:1401` 为 observed）。
 
 ### 1.3 当前 js-next 现状（observed）
@@ -53,7 +53,7 @@
 - 将 `quiz_bonuss` 5 行加入 quiz seed（如新增 `data/tables/seed/quiz-bonus.json` 或在 `build-*` 抽取脚本加入 5 行；保留字面字段 `id/idtreasure_type/rank_min/rank_max/param1`）。
 - 共享公式 `packages/shared/src/formulas/p7-quiz-bonus.ts`：
   - `resolveQuizBonusTier(rows, scoreRank)`: 找到 `rank_min <= scoreRank <= rank_max` 的档位，返回该档全部条目（1~3 → `[{4,50000},{18,20}]`；4~10 → `[{4,20000},{18,10}]`；11~1000 → `[{4,5000}]`；超出 1..1000 返回空/兜底）；
-  - `QUIZ_TAKE_ALL_COST = 50`（旧包 `setConsume(50, 31)`；映射到 `js-next` 的哪个钱包需产品确认，见待拍板）；
+  - `QUIZ_TAKE_ALL_COST = 50`（扣除货币已实锤为 `gold` 金币，对应 `ConsumeUI.cs:89-121` + `consume_tips#31`）；
   - `QUIZ_TAKE_ALL_MIN_VIP = 3`。
 
 ### 2.2 服务端状态与接口
@@ -103,7 +103,7 @@
 | 决策点 | 说明 | 建议 |
 | --- | --- | --- |
 | `score_rank` 来源 | 原版服务端下发名次；新版目前无排行榜 | 若不做排行榜，采用 S1 的本地分数映射规则，需产品确认阈值 |
-| `setConsume(50, 31)` 的货币 | 旧包 `ConsumeUI` 类型 31 对应货币，客户端回包 `cost` 扣 `gold` | 先 `Read` 旧包 `ConsumeUI.cs` 对应类型常量确认；新版优先映射 `gold` |
+| `setConsume(50, 31)` 的货币 | 已核实（`ConsumeUI.cs:89-121` + `consume_tips#31`）为 **50 金币 `gold`** | 统一扣 `gold` 并写元宝消费账本，不再待拍板 |
 | 全领奖励内容 | `rate=1` 时 `bonus` 数量/倍数由服务端计算，客户端无表 | 产品确认（如全档 3 档都发或 ×3） |
 | 单次领取选箱差异 | 旧版 3 个宝箱外观相同，`pick` 仅记录 | 三箱同奖励，`pick` 写审计即可 |
 | 每题基础奖励是否保留 | 新版现有 `rewardCopper/rewardSpirit` 固定值 | 与结算档位奖叠加或二选一，需产品确认防重复发奖 |

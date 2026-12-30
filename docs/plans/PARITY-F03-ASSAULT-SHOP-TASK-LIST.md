@@ -1,7 +1,7 @@
 # PARITY-F03 · 强袭商店（`assault_shop_items` 4,653 行 / `AssaultShopUI` / `cs_assault_shop_buy`）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-03（P0）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f03-assault-shop`（独立 worktree；只改 `wp13` 强袭相关文件 + 共享 schema，不碰 `wp13-guild-nation.ts` 国战/军团分支）
 - **原版查证真源**：`js-origin`（`origin_query.py table assault_shop_items --all-fields/--rows/--group-by idassault_shop`、`sem ui AssaultShopUI`、`proto` 0x71B）
 - **预估改动面**：wp13 种子复用 + 共享 schema、双栈迁移（新增兑换记录表）、`services/wp13-guild-nation.ts` 强袭段、`routes/wp13-guild-nation.ts`、`Wp13AssaultSection.tsx`、测试
@@ -10,7 +10,7 @@
 
 ## 一、目标与范围
 
-补齐强袭（要塞征伐）玩法的积分兑换出口：按原版 `assault_shop_items` 展示 4,653 件商品（按品质分组），消耗 `assault_score`（强袭积分）购买，支持单买 / 批量 10 连（`cs_assault_shop_buy(itemid, count)`）、`purchase_limit` 限购（按强袭赛季窗口重置）、`req_level` 等级门槛。
+补齐强袭（要塞征伐）玩法的积分兑换出口：按原版 `assault_shop_items`（73 组，共 4,653 行；含 1 条字段完整的 `id=0` 行，需核对后决定保留/稳定映射，不得盲目删除）按**当前期数 `idassault_shop`** 过滤展示商品（单组行数不一，如 group 27 为 55 行，按实际分组返回），消耗**可消费强袭积分**购买，支持单买 / 批量 10 连（`cs_assault_shop_buy(itemid, count)`）、`purchase_limit` 限购（按强袭赛季窗口重置）、`req_level` 等级门槛。
 
 **不在本单范围**：不修改强袭战斗、买体力、买双倍、复活、刷新、结算等既有链路（`wp13-guild-nation.ts:3723-4430` 附近）；不重做 `wp13` 其他商店（团战商店 `/wp13/teamfight/shop/buy` 已有）。
 
@@ -49,7 +49,8 @@
 
 ### 2.3 未证实边界
 
-- `idassault_shop` 73 组的实际含义（赛季/期数/轮换商店/难度）与当前 `assault_setting` 对应关系：旧客户端不读该字段，需抓包或产品确认；实现前先查 `Global.assault_setting` 设置来源与 pbdata 中 `SCAssault*` 字段。
+- `idassault_shop` 73 组已证实由服务端筛选后经登录包 `SCPlayerInfo_0x10.assaultshop`（`Assembly-CSharp-firstpass/Database/AssaultShop.cs:12-25`）下发**当前单期**商品列表给客户端（因此 `AssaultShopUI.cs:206-214` 才无需再按 `idassault_shop` 过滤）；新版**严禁**将 73 期全部 4,653 行混在一个商店售卖，必须按当期 `idassault_shop`（赛季轮换或配置指定）过滤；实测存在 1 条 `id=0` 行（`idassault_shop=27`，`{treasure_type:60, param0:81, param1:1, cost_assault_score:2000, quality:1, req_level:0, purchase_limit:0}`），字段完整且更可能是旧表首行/默认主键，**不得盲目按 `id=0` 删除**，需核对商品有效性并用 `(idassault_shop, id)` 复合键或内部稳定 ID 承接。
+- **强袭积分架构隔离（必须）**：当前 `apps/server/src/services/wp13-guild-nation.ts:3669,3951,4365` 直接用强袭 profile 的 `score` 判定 `newScore >= assaultScoreTarget(unlockedLevel)`（据点解锁/通关条件）。商店扣分**不得**直接扣减该累计 `score`，否则买完商品会导致据点进度倒退；必须在 DB 拆分「累计强袭积分（解锁据点）」与「可消费强袭积分（商店扣除）」。
 - `req_level` 校验位置与错误文案（服务端常见：等级不足拒绝）。
 - `treasure_type=0` 缺省时按「将领」发 `param0` 模板（与 `_Treasure.make` 规则一致）；`param0=3003` 已核对为 `general_templates` 孙尚香（旧表），映射到 `js-next` `hero_gen_3003` 时需走既有 `hero-dedupe-map` 规则。
 - `purchase_limit` 的按窗重置基准时间（`assault_setting.start_time/end_time` 的来源与当前 wp13 强袭赛季 key 的对应关系）。
@@ -78,8 +79,9 @@
 
 ### 4.2 数据库（双栈）
 
-新增迁移（SQLite `apps/server/drizzle/0030_*.sql` / PG `apps/server/drizzle-pg/0028_*.sql`，以开工最新号为准）+ `wp13-assault-runtime.schema.ts` 扩展：
+新增迁移（SQLite `apps/server/drizzle/00XX_*.sql` / PG `apps/server/drizzle-pg/00XX_*.sql`，按开工最新号顺延）+ `wp13-assault-runtime.schema.ts` 扩展：
 
+- 强袭 profile 扩列：`shop_score`（可消费强袭积分，强袭战斗/结算加分时同步递增 `score` 与 `shop_score`，商店购买仅扣 `shop_score`，绝不回退用于据点解锁的累计 `score`）；存量迁移初始化 `shop_score = score`。
 - `p9_wp13_assault_shop_purchases`：
   - `id` PK（uuid）、`player_id`、`item_id` int、`assault_shop_id` int、`window_key` text（强袭赛季/`assault_setting` 窗口 key，决定限购重置）、`count` int、`cost` int、`created_at` bigint；
   - 唯一索引/查询索引 `(player_id, item_id, window_key)` 便于累计 `got`；
@@ -137,8 +139,8 @@
 
 ## 六、验收标准（字面值反锚定）
 
-1. `/wp13/assault/shop` 返回全部 4,653 件（或按当前 `windowKey` 过滤后的明确组，过滤规则见 §5 拍板项），`groups` 按 `quality` 分组；对 `id=1` 断言 `{ treasure_type:36, param0:36, param1:1, cost_assault_score:150000, req_level:10, quality:5, purchase_limit:1 }`、`id=3` 断言 `{ cost_assault_score:50000, quality:4, purchase_limit:1 }`（附 `// ref: js-origin device/assault_shop_items.json id=1/3`）。
-2. 购买 `id=1`：积分 ≥150000、玩家等级 ≥10 时可买 1 次；再次购买返回限购拒绝；`count=10` 对 `purchase_limit=1` 商品被拒绝；积分不足返回 `INSUFFICIENT_RESOURCES` 且不扣分。
+1. `/wp13/assault/shop` 仅返回**当前期 `idassault_shop`** 的商品（单组行数按实际分组返回，如 group 27 为 55 行；严禁返回全表 4,653 件），`groups` 按 `quality` 分组；若当期包含 group 27 的 `id=0` 行，按拍板结果保留且以复合键返回（不得因 `id=0` 崩溃或静默过滤）；在 `idassault_shop=1` 下对 `id=1` 断言 `{ treasure_type:36, param0:36, param1:1, cost_assault_score:150000, req_level:10, quality:5, purchase_limit:1 }`、`id=3` 断言 `{ cost_assault_score:50000, quality:4, purchase_limit:1 }`（附 `// ref: js-origin device/assault_shop_items.json id=1/3`）。
+2. 购买 `id=1`：可消费积分 `shop_score >= 150000`、玩家等级 ≥10 时可买 1 次，且购买后**累计 `score` 与已解锁据点等级不变**；再次购买返回限购拒绝；`count=10` 对 `purchase_limit=1` 商品被拒绝；积分不足返回 `INSUFFICIENT_RESOURCES` 且不扣分。
 3. `count=10` 对 `purchase_limit=0` 商品成功扣 10 倍积分、发 10 倍奖励；非法 `count`（如 2/3）返回 `VALIDATION_ERROR`。
 4. 赛季窗口切换（`window_key` 变更）后限购重置（新窗口可再买 1 次）。
 5. 并发两请求同时购买同一限购商品：仅一笔成功、积分只扣一次（SQLite/PG 双栈并发测试）。
@@ -149,10 +151,9 @@
 
 ## 七、待拍板 / 风险
 
-- `idassault_shop` 的组语义与当前打开的商店组：
-  - 方案 A（推荐最小闭环）：不经 `idassault_shop` 过滤，展示/售卖全部 4,653 行（与旧客户端一致——旧客户端看起来只按 `quality` 分组，未按 `idassault_shop` 筛选，`AssaultShopUI.cs:206-260`）；
-  - 方案 B：按服务端 `assault_setting` 对应组过滤（需要先找到 `assault_setting` 字段来源，可能要读抓包）。开工前先核对原版 `Global.assaultshop` 加载逻辑（`AssaultShop` 类）再定。
-- 强袭积分是否即当前玩家钱包/强袭 profile 的哪个字段（检索 `wp13-assault-runtime.schema.ts` 与 `getAssaultState` 返回字段）。
+- 当前开放的 `idassault_shop` 选取策略（已证实现有原版由服务端下发单期，**禁止**展示全表 4,653 行）：
+  - 方案 A（推荐）：按强袭赛季序号轮换 `idassault_shop`（或运营配置指定当期 `idassault_shop`，默认取最新一期或第 1 期；若含 `id=0` 行按上文核对结论处理，不得盲目剔除）；
+  - 方案 B：如产品希望多期自选，也必须做显式赛季切页而非平铺 73 期重复限购商品。
 - `req_level` 的错误码/提示文案（可用现成等级不足文案）。
 - 奖励中 `param0=3003` 的旧武将模板在当前 `heroes.json` 去重后的真实 id（使用既有 `hero-dedupe-map`）。
 

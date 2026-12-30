@@ -1,7 +1,7 @@
 # PARITY-F06 · 国战子系统缺口（国家荣耀抽卡 / 幻影部队 / 事件·击杀奖励 / 卡牌套装）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-06（P1）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f06-nation-subsystems`（独立 worktree；只动 wp13 国战段 `services/wp13-guild-nation.ts` 国战函数群、`routes/wp13-guild-nation.ts` 国战路由、`Wp13NationSection.tsx` 与 nation runtime schema）
 - **原版查证真源**：`js-origin`（`origin_query.py table nation_*`、`sem ui FameHallUI`/`NationPhantomCallUI`、`proto 0x379/0x37A`、`Read FameHallUI.cs` 单方法 40~150 行）
 - **预估改动面**：wp13 种子 7 张 nation 表激活、共享公式 / schema、双栈迁移（国家抽卡碎片 / 幻影部队状态）、4 组服务端接口、客户端国战面板扩展、测试
@@ -27,7 +27,7 @@
 
 - 客户端：`Assembly-CSharp-firstpass/FameHallUI.cs`
   - `GetChest()`（`:238-296`）：遍历 `getTemplates("nation_rank_chest")`，只展示 `isopen` 的宝箱；`chest.cost = nation_rank_chest.cost`、`chest.needrank = nation_rank_chest.require_rank`、`chest.basetreasure = load_str(desc)`；再遍历 `nation_rank_chest_item`，按 `idchest == chest.id && isvisible` 装入奖池（`treasure.make(idtreasure_type, param0, param1)`，`idtreasure_type==0` 时为武将 `general_id = param0`；记录 `fragment` / `fragment_max` / `iswhole` / `weight` / `quality`）。
-  - `:708-723`：弃牌时按 `DropCards.Count` 查 `nation_fame_remove_cost` 的 `cost`（消耗 `56` 英雄帖？源码 `setConsume(cost, 56, ...)`，需核对类型 56 在旧包 `ConsumeUI` 的货币语义；`inferred`）。
+  - `:708-723`：弃牌时按 `DropCards.Count` 查 `nation_fame_remove_cost` 的 `cost` 并调用 `setConsume(cost, 56, ...)`；已实测 `ConsumeUI.cs:89-121` 与 `consume_tips#56`（`name="famefall_gold", message="荣誉大厅宝物筛选"`）：`setConsume` 第 1 参数恒扣 **金币 `gold`**，第 2 参数 `56` 仅为弹窗提示 ID（**不是** `treasure_types#56` 英雄帖），对应回包 `SCNationFameLotteryDraw_0x37A.goldcost` 扣金币。
   - 协议：`CSNationFameLotteryStart_0x379{ id: chestid }`（端口 889，`:1138-1145`）→ `SCNationFameLotteryStart_0x379{ operate, cost, cards: List<db_character_nationrank_item_temp> }`；成功时客户端扣 `Global.character_.nation_contribution -= cost`（`:1161`）并保存临时卡牌池。
   - `CSNationFameLotteryDraw_0x37A{ removecards: List<byte>, n }`（端口 890，`:1172-1184`）→ `SCNationFameLotteryDraw_0x37A{ operate, goldcost, iddraw, ... }`；成功扣 `gold -= goldcost`，将抽中卡转为 `nationrankitems`（整卡或 `fragment` 碎片累计，碎片达 `fragment_max` 合成，`:1201-1214`）。
   - `texts#20975`「所需战功不足。战功和军衔可通过参加每月举行的跨服国战玩法中获取。」、`texts#20915`「{0}战功」、`texts#20914`「强化石，铭石，钱币」。
@@ -40,12 +40,12 @@
 
 - 客户端：`Assembly-CSharp/NationPhantomUI.cs`、`NationPhantomCallUI.cs`、`NationCommandUI.cs:482-485`（`Nation.COMMAND.CALLPHANTOM` 打开 `NationPhantomCallUI`）、`NationOpponentUI.cs:434,524`（`isphantom` 字段）。
 - 规则（`NationPhantomCallUI.cs:53-73`）：
-  - 购买/召唤花费 `num = min(500, 100 + 20 * Global.nation_.me.phantom_times)`（随 `phantom_times` 递增，封顶 500），`setConsume(num, 60, NationUI.CallPhantomOK, idcity)`；
+  - 购买/召唤花费 `num = min(500, 100 + 20 * Global.nation_.me.phantom_times)`（随 `phantom_times` 递增，封顶 500），`setConsume(num, 60, NationUI.CallPhantomOK, idcity)`；已实测 `ConsumeUI.cs:89-121` 与 `consume_tips#60`（`name="nation_call_phan", message="召唤幻影部队"`）：扣除货币为 **金币 `gold`**，`60` 仅为弹窗提示 ID。
   - 城市内已有幻影数 `getCityPhantomsCount(idcity) < 3` 才可召唤（`texts#20959`「本城市已存在3个你的幻影部队，无法召唤更多幻影部队。」）；
   - 冷却：`next_phantom_time > now && next_phantom_time - now > 600` 时只倒计时（`:63-67`）；响应召唤 10 分钟内不可再次响应（`texts#20957`）；
   - 状态字段：`Global.nation_.me.phantom_times`、`next_phantom_time`；`texts#20962`「幻影部队{0}」、`#20459`「{0}次」、`#21238`「（每次购买价格增加）」。
-- `isphantom` 出现在 `CSCrossNationCommand_0x`（`NationOpponentUI.cs:524`）→ 国战指令带幻影标记；具体端口类名需 `origin_query.py proto CSCrossNationCommand` 核对。
-- 未证实：`setConsume(num, 60, ...)` 的货币类型 60 对应旧包货币（`ConsumeUI` 口径）与 `js-next` 的哪个钱包（元宝/金钻/国家贡献）需核对 `ConsumeUI.setConsume` 与 `NationUI.CallPhantomOK`；幻影部队的战斗属性/持续时长/是否可下阵未知（`inferred`）。
+- `isphantom` 已核对归属协议 `CSCrossNationCommand_0x612`（端口 **1554 = 0x612**，字段 `1 command / 2 idcity / 3 idother / 4 idcard / 5 used_cards / 6 idsummon / 7 isphantom:bool / 8 isgold:bool / 9 card_make_count`）。
+- 未证实：幻影部队的战斗属性/持续时长/是否可下阵及响应奖励未知（`inferred`）。
 
 ### 2.3 事件奖励 / 击杀奖励 / 卡牌套装
 
@@ -82,7 +82,7 @@
 
 ### 4.2 子任务 B：国家荣耀抽卡（FameHallUI）
 
-- DB（SQLite `0030_*` / PG `0028_*`）：新增 `p9_wp13_nation_fame_state`（`player_id` PK、`contribution` 或复用玩家国家贡献字段、`draw_session_json`（当前宝箱候选卡池）、`rank_items_json`（已获得整卡/碎片 `{itemId, fragment, finished}`）、`updated_at`）；若现有玩家对象已有 `nation_contribution` / `nation_reputation` 字段则复用。
+- DB（SQLite `00XX_*` / PG `00XX_*`，按最新号顺延）：新增 `p9_wp13_nation_fame_state`（`player_id` PK、`contribution` 或复用玩家国家贡献字段、`draw_session_json`（当前宝箱候选卡池）、`rank_items_json`（已获得整卡/碎片 `{itemId, fragment, finished}`）、`updated_at`）；若现有玩家对象已有 `nation_contribution` / `nation_reputation` 字段则复用。
 - 服务端（`services/wp13-guild-nation.ts` 国战段或新 `services/wp13-nation-fame.ts`）：
   - `getNationFameState(ctx, playerId)`：返回 7 个宝箱（`isopen`、`cost`、`require_rank`、`descText`）、136 项奖池按 `idchest` 分组（`isvisible` 才展示）、已获得碎片进度、当前是否已有未完成抽卡 session（`TempChests`）。
   - `startNationFameLottery(ctx, playerId, { chestId })`：校验 `isopen`、`require_rank` / 战功门槛、`nation_contribution >= cost` → 扣贡献（写流水）→ 从该 `idchest` 的 `isvisible` 奖池按 `weight` 抽 N 张候选卡（数量按 `SCNationFameLotteryStart` 下发的 `cards` 长度；`N` 推测按奖池/客户端 `ChestGood` 数量，需核对 `FameHallUI` 方法）→ 保存 session → 返回候选卡。
@@ -93,7 +93,7 @@
 
 ### 4.3 子任务 C：幻影部队（NationPhantom）
 
-- **开工前置核对**：`origin_query.py proto CSCrossNationCommand` 字段（含 `isphantom`）、`NationUI.CallPhantomOK` 与 `ConsumeUI.setConsume(num, 60, ...)` 中类型 60 对应的货币、`nation_.phantoms` / `phantom_times` / `next_phantom_time` 数据结构。
+- **开工前置核对**：`NationUI.CallPhantomOK` 与 `nation_.phantoms` / `phantom_times` / `next_phantom_time` 数据结构（`CSCrossNationCommand_0x612` 端口 1554 与召唤扣 `gold` 已核实）。
 - 状态存储（双栈）：`p9_wp13_nation_phantoms`（`id` PK、`owner_player_id`、`city_id`、`phantom_times_before`、`created_at`、`expires_at`、`status`）或 nation runtime schema 扩列；玩家级 `phantom_times`、`next_phantom_time` 字段。
 - 服务端：
   - `getNationPhantomState(ctx, playerId)`：返回各城自己的幻影数（上限 3）、`phantomTimes`、`nextSummonCost = min(500, 100 + 20*phantomTimes)`、`nextPhantomTime` 冷却、可响应召唤列表（`nation_phantoms` 中 status=可响应）；
@@ -138,8 +138,7 @@
 ## 七、待拍板 / 未证实边界
 
 - `nation_rank_chests.cost` 的扣除来源：客户端在 `SCNationFameLotteryStart` 回包后扣 `Global.character_.nation_contribution`（`FameHallUI.cs:1161`），需确认 `js-next` 国战 profile 中「国家贡献」对应字段；`require_rank` 语义（最低战功 / 军衔积分门槛）需对照 `FameHallUI` 按钮禁用判断。
-- `nation_fame_remove_costs` 的货币类型（旧包 `setConsume(cost, 56, ...)` 的 56 与 `treasure_types#56 hero_token` 是否同一货币，需核对 `ConsumeUI`）。
-- 幻影召唤货币类型 60（旧包 `ConsumeUI` 类型编码）与 `js-next` 钱包映射；幻影属性/有效期/响应奖励未知。
+- `nation_fame_remove_costs` 与幻影召唤消耗已证实均为 **金币 `gold`**（`ConsumeUI.cs:89-121` + `consume_tips#56/#60`），扣费必须写入元宝消费账本；幻影属性/有效期/响应奖励仍需产品拍板。
 - `nation_event_bonuss.type` 枚举、`nation_event_specials.level` 语义、`nation_kill_bonuss.rank` 的具体榜单口径（读 `NationEventUI.cs` / `NationDailyQuestUI.cs` 原文确认）。
 - 卡牌套装当前仅 1 套 5 张（`idset=1`），是否有额外套装加成数值表（可能由 `nation_card_templates` 字段承载，需核对）。
 

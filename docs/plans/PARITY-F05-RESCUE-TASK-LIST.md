@@ -1,7 +1,7 @@
 # PARITY-F05 · 驰援（营救）玩法子功能闭环（商店 / 资源兑换 / 刷新 / 购买次数 / 每日嘉奖 / 一键）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-05（P1）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f05-rescue`（独立 worktree；只改 `wp13-guild-nation.ts` rescue 段、`routes/wp13-guild-nation.ts` rescue 路由、`Wp13RescueSection.tsx` 与 rescue 专用 migration/schema）
 - **原版查证真源**：`js-origin`（`origin_query.py table rescue_*`、`sem ui RescueUI`、`proto` 对应 `cs_rescue_*`）
 - **预估改动面**：seed 复用（已有 7 张 rescue 表在 `wp13-guild-nation.json`）、共享公式 / schema 扩展、双栈迁移（rescue profile 扩列或新表）、服务端 5~6 个新接口、前端 rescue 面板扩展、测试
@@ -24,13 +24,13 @@
 | --- | ---: | --- |
 | `rescue_quest_templates` | 12 | `{id:1, rescueid:1, troopid:1, battle_field:3}` … `id=12 troopid=12 battle_field=18`（已有消费） |
 | `rescue_quest_npcs` | 24 | `questid / genrealid` 等（已有消费） |
-| `rescue_shop_items` | 3,114（device；apk 131 行差异大） | 10 字段：`id, shopid, quality, cost_treasure_type, cost, treasure_type, param0, param1, purchase_limit, advertisement`；样例：`{id:50, shopid:3, cost_treasure_type:80, cost:100, treasure_type:4, param1:10000}`、`{id:51, shopid:3, cost_treasure_type:81, cost:50, treasure_type:4, param1:10000}`、`{id:52, shopid:3, cost_treasure_type:82, cost:25, treasure_type:4, param1:10000}` |
+| `rescue_shop_items` | 3,114（device；apk 131 行差异大） | 10 字段：`id, shopid, quality, cost_treasure_type, cost, treasure_type, param0, param1, purchase_limit, advertisement`；按 `shopid` 分为 **29 组**（实际取值 1、3、6–32，缺 2/4/5；其中 3 组 41 行、1 组 97 行、6 组 99 行、7/9 组各 100 行、8 组 101 行、10–32 组 101–123 行），必须按当前期 `shopid` 过滤展示；样例：`{id:50, shopid:3, cost_treasure_type:80, cost:100, treasure_type:4, param1:10000}`、`{id:51, shopid:3, cost_treasure_type:81, cost:50, treasure_type:4, param1:10000}`、`{id:52, shopid:3, cost_treasure_type:82, cost:25, treasure_type:4, param1:10000}` |
 | `rescue_daily_bonuss` | 9 | `{id, rescueid, day, treasure_type, param1}`：`101 day1 type80×4000`、`102 day2 type81×2000`、`103 day3 type82×1000`、`104 day4 type83×200`、`105 day5 type81×3000`、`106 day6 type82×1500`、`107 day7 type83×300`、`108 day8 type83×300`、`109 day9 type83×300`（type 80~83 = `treasure_types` 绿色/蓝色/紫色/橙色信物） |
-| `rescue_resource_templates` | 4 | 主键 `id_quality`：`{id_quality:1, treasure_type:80, vaule:1, quest_cost:100}`、`{2,81,2,150}`、`{3,82,4,250}`、`{4,83,20,300}` |
+| `rescue_resource_templates` | 4 | 主键 `id_quality`：`{id_quality:1, treasure_type:80, vaule:1, quest_cost:100}`、`{2,81,2,150}`、`{3,82,4,250}`、`{4,83,20,300}`（`RescueUI.cs:1174-1181` 证实：资源兑换按相邻品质 `vaule` 比值 `template[q].vaule / template[q-1].vaule * times` 换算，即 `2:1 / 2:1 / 5:1`；`quest_cost` 用于买任务，非兑换消耗） |
 | `rescue_settingss` | 1 | `{id:1, refight_free_times:2, refresh_free_times:3, one_click_vip_require:6, gold_refight:10, gold_refresh:60, gold_one_click:2000}` |
 | `rescue_bonus_templates` | 40 | `{id, level, number, chance}`：如 `{1, level1, number:200, chance:30}`、`{2, level1, number:400, chance:40}`、`{3, level1, number:600, chance:30}` |
-| `rescue_refresh_levelup_chances` | 10 | 刷新升级概率表（字段待 `--all-fields` 核对后补入附录） |
-| `rescue_user_armys` | 184 | 旧版 NPC/玩家阵容配置（是否使用需核对 `RescureFormationUI`；待核对） |
+| `rescue_refresh_levelup_chances` | 10 | 主键 `id_levelup`（1..10），`chance` 分别为 `68, 15, 10, 1, 1, 1, 1, 1, 1, 1`（和=100） |
+| `rescue_user_armys` | 184 | 已证实被 `RescureFormationUI.cs:55,72,1134` 读取（`Global.getTemplate("rescue_user_army", ...)`），用于驰援布阵助战/玩家武将模板 |
 
 ### 2.2 客户端链路（`Assembly-CSharp-firstpass/RescueUI.cs`，1,465 行；`RescureFormationUI.cs`）
 
@@ -67,14 +67,14 @@
 - 复用 `wp13-guild-nation.json` 的 rescue 表；在 `packages/shared/src/schemas/wp13-guild-nation.schema.ts` 为 7 张表补显式 Zod schema（length 校验：3114 / 40 / 9 / 10 / 4 / 1 / 184，注意 `rescue_shop_items` device 3114 行与 apk 131 行的差异，seed 以 device 为准）。
 - 新增共享公式 `packages/shared/src/formulas/wp13-rescue.ts`：
   - `resolveRescueDailyBonus(rows, { clearedCount | dayIndex })`：按 `rescue_daily_bonuss` 返回当日/当档奖励（`treasure_type` 80-83 → `rescue_token_green/blue/purple/orange` 钱包信物，`param1` 数量）；
-  - `resolveRescueResourceExchange(rows, quality, times)`：按 `rescue_resource_templates` 校验 `quest_cost` 消耗与 `vaule` 产量；
-  - `resolveRescueShopBuy(rows, itemId, { tokens, boughtInPeriod })`：校验 `cost_treasure_type ∈ {80..83}` 信物余额、`cost`、`purchase_limit`（若有）、`shopid` 分组；
+  - `resolveRescueResourceExchange(rows, quality, times)`：按 `RescueUI.cs:1174-1181` 实测公式，校验 `quality ∈ {2,3,4}`，按相邻品质 `vaule` 比值 `rows[quality].vaule / rows[quality-1].vaule * times` 换算信物（2:1 / 2:1 / 5:1；`quest_cost` 用于买任务，不用于资源兑换）；
+  - `resolveRescueShopBuy(rows, itemId, { shopId, tokens, boughtInPeriod })`：必须先按当期 `shopId`（29 组之一）过滤，再校验 `cost_treasure_type ∈ {80..83}` 信物余额、`cost`、`purchase_limit`（若有）；
   - `resolveRescueRefresh(settings, usedFree, isGold)`：免费 3 次后 `gold_refresh=60` 金币；`resolveRescueOneClick(settings, vipLevel)`：`vip >= 6` 免费否则 2000 金币；`resolveRefight`：免费 2 次后 10 金币；
   - 奖励随机档位：`pickRescueBonus(bonusTemplates, level, rng)` 按 `chance` 权重（40 行，按 `level` 分组，需先核对 level 对应含义）。
 
 ### 4.2 数据库（双栈）
 
-在现有 `p9_wp13_rescue_profiles`（按 `player_id + date_key`）基础上扩展列/新增表（SQLite `0030_*` / PG `0028_*`）：
+在现有 `p9_wp13_rescue_profiles`（按 `player_id + date_key`）基础上扩展列/新增表（SQLite `00XX_*` / PG `00XX_*`，按最新号顺延）：
 
 - 扩列：`refresh_free_used` int、`refight_free_used` int、`day_streak`/`daily_day` int（每日嘉奖档位推进）、`one_click_used` bool、`shop_bought_json`（itemId→count）、`exchange_counts_json`；
 - 新表 `p9_wp13_rescue_purchases`（`player_id, item_id, date_key/period_key, count, created_at`，唯一索引防并发超限）；
@@ -105,11 +105,11 @@
 
 ## 五、验收标准（字面值反锚定）
 
-1. `/wp13/rescue/state` 的 `dailyBonus`/`settings` 字面值：`settings = { refightFreeTimes: 2, refreshFreeTimes: 3, oneClickVipRequire: 6, goldRefight: 10, goldRefresh: 60, goldOneClick: 2000 }`；商店 3,114 件、`id=50` 为 `{ shopid:3, cost_treasure_type:80, cost:100, treasure_type:4, param1:10000 }`；`resourceExchange` 4 档 `{1,80,1,100},{2,81,2,150},{3,82,4,250},{4,83,20,300}`（均附 `// ref: js-origin device/rescue_*.json`）。
+1. `/wp13/rescue/state` 的 `dailyBonus`/`settings` 字面值：`settings = { refightFreeTimes: 2, refreshFreeTimes: 3, oneClickVipRequire: 6, goldRefight: 10, goldRefresh: 60, goldOneClick: 2000 }`；商店按当前期 `shopid`（29 组之一，严禁全量吐 3,114 件）返回，对 `shopid=3` 下 `id=50` 断言 `{ shopid:3, cost_treasure_type:80, cost:100, treasure_type:4, param1:10000 }`；`resourceExchange` 4 档 `{1,80,1,100},{2,81,2,150},{3,82,4,250},{4,83,20,300}`（均附 `// ref: js-origin device/rescue_*.json`）。
 2. 每日嘉奖按 `rescue_daily_bonuss` 发信物：day1 → 绿色信物 4000、day2 → 蓝色信物 2000、day4 → 橙色信物 200（字面断言）；同一日第二次领取返回已领取。
 3. 免费刷新 3 次后第 4 次扣 60 金币（写入消费/审计），金币不足返回 `INSUFFICIENT_RESOURCES`；免费重打 2 次后第 3 次扣 10 金币；VIP<6 一键扣 2000 金币，VIP≥6 免费。
 4. 商店购买 `id=50`：需 100 绿色信物；余额不足返回 `INSUFFICIENT_RESOURCES`；发奖 10000 钱币；限购商品达上限后拒绝；并发双请求不超扣。
-5. 资源兑换按 4 档比例校验（如 quality1：`quest_cost=100` → `vaule=1` 绿色信物，参数方向核对后固化测试）。
+5. 资源兑换按相邻品质 `vaule` 比例校验（`quality=2` 为 `2/1=2` 倍、`quality=3` 为 `4/2=2` 倍、`quality=4` 为 `20/4=5` 倍，对齐 `RescueUI.cs:1174-1181`）。
 6. `challengeRescueQuest` 奖励改为按表真值（`rescue_bonus_templates` / `rescue_daily_bonuss`），删除硬编码的 `400 + id * 100` 奖励预览与 `rescueTokenGain` 自定规则（或保留为过渡但必须标注 TODO 且不得进测试期望）。
 7. 三包串行门禁 + 反锚定合规。
 
@@ -120,7 +120,7 @@
 - `rescue_bonus_templates.level` 对应关系（关卡 level / 玩家等级段）与 `chance` 的抽取口径。
 - `rescue_refresh_levelup_chances` 字段与 `cs_rescue_quest_buy(qualityid)` 的准确语义（读取 `RescueUI.cs` 对应方法原文核对）。
 - `rescue_daily_bonuss.day` 的推进条件（当日第 N 关？连续天数？）需核对 `RescueUI` 或产品。
-- `rescue_shop_items` 的 `shopid` 分组（当前常出现 shopid=3 等）与 `advertisement` 字段展示语义。
+- `rescue_shop_items` 的 `shopid` 取值（实际为 1、3、6–32，缺 2/4/5）与当期期数映射、`advertisement` 字段展示语义。
 - `rescue_user_armys` 是否需要接入阵列（旧版 `RescureFormationUI` 可能用于守军阵容）。
 
 ---

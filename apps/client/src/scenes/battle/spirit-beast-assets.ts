@@ -6,6 +6,7 @@
  */
 import type { BattleSide } from '@js/shared';
 import { ARENA_DECK_Y } from './battle-timeline';
+import { loadRawCapitalGltf } from '../capital/creature-glb-cache';
 
 /** 原版 spirits-parity.json spiritBeasts 1..10 → modelName（单一真相源镜像，供离线资产脚本与运行时共用）。 */
 export const SPIRIT_BEAST_MODEL_NAMES: Readonly<Record<number, string>> = Object.freeze({
@@ -59,8 +60,25 @@ export function spiritBeastModelName(beastId: number | undefined, modelName?: st
   return 'zhao_qiulong';
 }
 
-/** 灵兽舞台挂点：在己方 4×4 棋盘最后排之后，面朝敌方中线。 */
+/** 灵兽舞台待机挂点：位于己方阵型后上方安全区内（|x| > 7），默认视角可见且不遮挡 4×4 棋盘武将。 */
 export function spiritMountWorldPosition(side: BattleSide): [number, number, number] {
-  const mountX = side === 'PLAYER' ? -7.6 : 7.6;
-  return [mountX, ARENA_DECK_Y, 0];
+  const mountX = side === 'PLAYER' ? -7.05 : 7.05;
+  return [mountX, ARENA_DECK_Y, -2.2];
+}
+
+/** 灵兽施法降临前冲位：本方触发灵兽技能时向前上方飞跃，清晰展示真龙咆哮与攻击动作。 */
+export function spiritCastWorldPosition(side: BattleSide): [number, number, number] {
+  const castX = side === 'PLAYER' ? -3.35 : 3.35;
+  return [castX, ARENA_DECK_Y, -0.55];
+}
+
+/** 提前预热灵兽 3D 模型（复用 creature-glb-cache 共享池），消除第 1 回合灵兽降临按需加载掉帧与动作错拍。 */
+export function preloadSpiritBeastModel(
+  beastId: number | undefined,
+  modelName?: string | null,
+  quality: 'ultra' | 'balanced' | 'saver' = 'balanced',
+): void {
+  if (typeof window === 'undefined') return;
+  const url = spiritBeastModelUrl(beastId, modelName, quality);
+  void loadRawCapitalGltf(url);
 }

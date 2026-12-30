@@ -1642,8 +1642,9 @@ export function createUnityVfxController(
 
   const update = (t: number, camera: Camera | null = null, modernEnhanced = defaultModern): void => {
     applyNodeTransformCurves(t);
-    if (root.parent) root.parent.updateMatrixWorld(true);
-    else root.updateMatrixWorld(true);
+    // 只刷新当前特效实例自身子树：root.parent 是所有特效共享的 player.group，
+    // 对它 updateMatrixWorld(true) 会遍历全部池化/活跃兄弟实例，形成 O(N²) 矩阵计算。
+    root.updateMatrixWorld(true);
     root.matrixWorld.decompose(_rootWorldPos, _rootWorldQuat, _rootWorldScale);
     const unitScale = computeUnitScale();
 

@@ -1,7 +1,7 @@
 # PARITY-F02 · 活跃活动任务（`activity_quest_templates` 21 条 + `CSActivityQuestAwardGet_0x722`）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-02（P0）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f02-activity-quests`（独立 worktree；只动 `quests` 域 + `WelfarePanel`，避开 `hero-systems.ts` 与 `wp13` 在研分支）
 - **原版查证真源**：`js-origin`（`origin_query.py table activity_quest_templates --rows`、`table activitys --id 14`、`table texts`、`sem ui ActivityUI` / `PremiumUI` 片段）
 - **预估改动面**：共享公式 / schema、双栈迁移（新增 1 张领取表 + 可选进度表）、`services/quests.ts`、`routes/quests.ts`、`WelfarePanel.tsx`、若干事件埋点补齐、测试
@@ -10,7 +10,7 @@
 
 ## 一、目标与范围
 
-将原版 `PremiumUI` 中「活跃任务（3 天周期 × 每日 6 条 + 全清奖励 1 条 = 21 条）」的进度统计与领奖链路完整落地到 `js-next`：把 `activity_quest_templates` 从只读模板变成可统计进度、可领取奖励的权威接口。
+将原版 `PremiumUI` 中「活跃任务（基于注册时间的 2 天 / 4 天 / 7 天三批次限时新手活动：每批 6 条 + 全清奖励 1 条 = 21 条）」的进度统计与领奖链路完整落地到 `js-next`：把 `activity_quest_templates` 从只读模板变成可统计进度、可领取奖励的权威接口。
 
 **不在本单范围**：
 - 现有 `activitys`（24 条）每日活跃度、活跃奖励轨道（`/activity/rewards/:id/claim`）与活跃度宝箱（`/activity/chests/:rankId/claim`）保持不变。
@@ -50,17 +50,22 @@
 
 - `texts#30165`「聊天频道或好友界面点击“添加关注”，可加为好友。」、`texts#30166`「在主城击杀小妖、老妖等任意主城三头怪。」等为每条的详细说明。
 - 奖励类型解析样例：`treasure_types#4 money 钱币`、`#5 mana 灵气`、`#6 practice 战魂`、`#8 experience 经验值`、`#18 reputation 声望`、`#37 enchant_pick 银采石镐`、`#38 generalsoul_blue 蓝魂`、`#45 gem_shard 宝石碎片`、`#61 diamond 金钻`、`#66 friend_point 友情点`。
-- id 19/20/21 的 `need_clear_times=1` 语义为「该批 6 条任务全部完成后可领」，即需校验同一 `questday_index` 下 6 条普通任务全部已领/已达成，而非独立计数 1。
+- id 19/20/21 的 `need_clear_times=1` 语义为「该批 6 条普通任务全部**达成**后可领」（`ActivityQuestManager.cs:65-82` `checkSettleQuest` 校验同批 6 条均满足 `checkQuestFinish`，不要求先领完 6 条奖励）。
 
 ### 2.2 客户端链路
 
-- `PremiumUI.cs:3168-3250`：遍历 `Global.getTemplates("activity_quest_template")`，按 `questday_index == 当前 day` 展示；进度调用 `Global.character_.activity_quest_mgr.getQuestClearTimes(id)`，上限 `need_clear_times`；`checkQuestFinish(id)` / `checkQuestAwardGot(id)` 决定按钮态；`id == 19/20/21` 作为每批全清奖励单独处理（`PremiumUI.cs:3101-3121` 的三个 `checkAcitivityQuestAward(1u/2u/3u)`）。
+- `ActivityQuestManager.cs:93-115`（`Assembly-CSharp-firstpass/Database/ActivityQuestManager.cs`）：`getActivityQuestTimeLeft(questday_index)` 以 `num = Global.get_Last_RefreshTime(Global.character_.register_time)` 为基准计算三批截止时间，**并非 3 天循环，而是账号注册后一次性 7 天三批限时目标**：
+  - `questday_index = 1`：`num + 172800`（注册起 2 天 / 48h）；
+  - `questday_index = 2`：`num + 345600`（注册起 4 天 / 96h）；
+  - `questday_index = 3`：`num + 604800`（注册起 7 天 / 168h）。
+- `PremiumUI.cs:3168-3250`：遍历 `Global.getTemplates("activity_quest_template")`，按 `questday_index` 分 3 批展示；进度调用 `Global.character_.activity_quest_mgr.getQuestClearTimes(id)`，上限 `need_clear_times`；`checkQuestFinish(id)` / `checkQuestAwardGot(id)` 决定按钮态；`id == 19/20/21` 作为每批全清奖励单独处理（`PremiumUI.cs:3101-3121` 的三个 `checkAcitivityQuestAward(1u/2u/3u)`）。
 - 发送/回包：`CSActivityQuestAwardGet_0x722{ questid }`（端口 1826，`PremiumUI.cs:3518-3520`）→ `SCActivityQuestAwardGet_0x722{ operate, activityquests: List<db_character_activity_quest>, bonus: List<Treasure> }`（回包成功会全量覆盖 `Global.character_.activity_quest_mgr.m_activityquests`，再弹 `BonusGetUI` 奖励窗）。
 - 登录包 `SCPlayerInfo.activityquests`（`LoginUI.cs:1667-1672`）同步 `ActivityQuest` 列表（`db_character_activity_quest`）。
 
 ### 2.3 未证实边界
 
-- `questday_index` 的轮换/days 计算方式：客户端页面按 `day` 索引 1~3；具体「3 天循环」还是「自然月 1/2/3 日」需核对 `ActivityQuestManager`（客户端源码在 firstpass，`sem search ActivityQuestManager` 定位）与产品。
+- 窗口过期后「已达成但未领」的奖励是否允许补领（服务端校验口径未在客户端体现，`inferred`，建议过期后不可再触发进度、是否允许补领由产品拍板）。
+- 老账号迁移兼容：线上已注册超过 7 天的存量测试/老账号是否以「功能上线时间」或「账号 `createdAt`」作为起算点，需产品拍板。
 - 每条任务的计数来源（是否与 `activitys` 每日事件同源、是否使用专门 `conditionType` 计数）：客户端只调 `ActivityQuestManager.getQuestClearTimes`，服务端计数口径未在静态源码中给出（`inferred`，需用 `activity_quest_templates` 的 tips 与现有 `recordQuestEvent` 埋点逐条对齐）。
 
 ---
@@ -80,21 +85,21 @@
 ### 4.1 数据与协议
 
 - seed：`activity_quest_templates` 21 条**已在** `data/tables/seed/quests-parity.json`（`activityQuestTemplates`），无需新提脚本；只补齐 `packages/shared` 的视图类型与校验（确认 21 行 schema 已有 `packages/shared/src/schemas/quests-mail.schema.ts:183,199`，无需改行数）。
-- 奖励映射：统一走 `mapOriginalReward(tables, award_type, award_param, award_param)`（`quests.ts:208`），类型 61=金钻（需确认 `mapOriginalReward` 已支持 `DIAMOND`；若无则补映射）。
+- 奖励映射：统一走 `mapOriginalReward(tables, award_type, award_param, award_param)`（`quests.ts:208`）；**注意核查两点**：① 当前 `quests.ts:233-234` 将 `case 18`（声望）与 `case 12` 合并映射成了 `FRIENDSHIP`，而本表 6 条任务（id 4/5/7/8/13/14）发 `award_type=18`，开工前必须确认是独立走 `reputation` 钱包还是沿用 `FRIENDSHIP`；② `61(diamond)`、`66(friend_point)`、`37/38/45` 走 `resolveOriginalTreasureReward`，需核实均能正确入账。
 
 ### 4.2 数据库（双栈）
 
-新增迁移（SQLite `apps/server/drizzle/0030_*.sql` / PG `apps/server/drizzle-pg/0028_*.sql`，以开工最新号为准）+ repository 方法：
+新增迁移（SQLite `apps/server/drizzle/00XX_*.sql` / PG `apps/server/drizzle-pg/00XX_*.sql`，按开工最新号顺延）+ repository 方法（**账号级一次性任务，不做 `period_key` 循环重置**）：
 
-- `p9_activity_quest_claims`：`player_id`、`period_key`（当前任务周期 key，如 `YYYY-MM-DD` 或轮换周期，按 §2.3 拍板后定）、`template_id` int、`claimed_at` bigint；唯一索引 `(player_id, period_key, template_id)` 防重复领奖。
-- 进度计数：优先复用现有任务事件计数表；若无通用可查计数，则新增 `p9_activity_quest_progress`（`player_id, period_key, template_id, count`，唯一键 `(player_id, period_key, template_id)`），由 §4.4 的映射统一维护。
+- `p9_activity_quest_claims`：`player_id`、`template_id` int（1..21）、`claimed_at` bigint；唯一索引 `(player_id, template_id)` 防重复领奖。
+- `p9_activity_quest_progress`：`player_id`、`template_id` int、`count` int、`updated_at` bigint；唯一键 `(player_id, template_id)`，由 §4.3 埋点维护，窗口截止时间按 `getLastRefreshTime(player.createdAt) + {1: 172800, 2: 345600, 3: 604800}` 计算。
 
 ### 4.3 服务端（`apps/server/src/services/quests.ts` 扩展）
 
-1. 新增 `getActivityQuestTemplatesState(ctx, playerId)`：返回 `dayIndex`、每条 `{ id, dayIndex, needClearTimes, tips, descText, reward, progress, claimed, claimable }`、以及 19/20/21 的全清条件（同批 6 条 `claimed === true` 才 `claimable`）。
+1. 新增 `getActivityQuestTemplatesState(ctx, playerId)`：返回 3 批各自的截止时间/剩余秒数（基于 `register_time` + 2d/4d/7d）、每条 `{ id, dayIndex, needClearTimes, tips, descText, reward, progress, finished, claimed, claimable }`、以及 19/20/21 的全清条件（对齐 `ActivityQuestManager.cs:65-82`：同批 6 条普通任务 `finished === true` 且未过窗口即 `claimable`）。
 2. 新增 `claimActivityQuestTemplate(ctx, playerId, templateId, requestId)`：
-   - 事务内校验 `templateId ∈ 1..21`、当前 `questday_index` 是否可领（按轮换规则）、进度 `>= need_clear_times`（普通任务）或同批 6 条均已领取（全清任务）；
-   - 幂等：同一 `(player_id, period_key, template_id)` 第二次返回 `CONFLICT/ALREADY_CLAIMED` 且不发奖；
+   - 事务内校验 `templateId ∈ 1..21`、对应批次未过 2d/4d/7d 截止窗、进度 `>= need_clear_times`（普通任务）或同批 6 条均已达成（全清任务）；
+   - 幂等：同一 `(player_id, template_id)` 第二次返回 `CONFLICT/ALREADY_CLAIMED` 且不发奖；
    - 发奖走 `grantClaim`/`rewards.ts` 统一资源与消费流水规则；返回 `{ operate: 'OK', activityQuests, bonus }` 等价视图（对齐 `SCActivityQuestAwardGet_0x722` 语义，HTTP 化可简化字段但保留 `claimedId/rewards`）。
 3. 进度来源（逐条映射，开工前需逐条核对现有埋点，缺的补 `recordQuestEvent`/专用钩子）：
    - id1 添加好友 → 好友系统 `followPlayer` 成功计数（`wp14b-social-events.ts` 关注逻辑，需确认「添加好友」是否等同互关/关注）；
@@ -156,8 +161,8 @@ activityQuests: {
 
 1. `/activity` 返回的 `activityQuests.items` 共 21 条，逐条字段与 `activity_quest_templates` 字面值一致（如 `id=1 → needClearTimes=5, tips='添加好友', award_type=66, award_param=20`；`id=21 → award_type=61, award_param=100`）。
 2. 奖励映射字面校验：id1 发 20 友情点、id2 发 240 灵气、id4 发 160 声望、id15 发 200 宝石碎片、id18 发 20 银采石镐、id19-21 各发 100 金钻（测试断言字面值并附 `// ref: js-origin device/activity_quest_templates.json`）。
-3. 未达 `need_clear_times` 时领奖返回 `PREREQUISITE_NOT_MET` 且不扣不发；同批 6 条未全部领取时领 19/20/21 被拒；领取 6 条后 19/20/21 可领。
-4. 重复领奖（同 `player_id + period_key + template_id`）第二次返回已领取且不重复发奖（SQLite + PG 双栈并发测试）。
+3. 未达 `need_clear_times` 时领奖返回 `PREREQUISITE_NOT_MET` 且不扣不发；同批 6 条未全部达成时领 19/20/21 被拒；达成同批 6 条后 19/20/21 可领；超过对应批次 2d/4d/7d 窗口按拍板规则拒绝。
+4. 重复领奖（同 `player_id + template_id`）第二次返回已领取且不重复发奖（SQLite + PG 双栈并发测试）。
 5. 各进度来源与 `recordQuestEvent` / 对应事件钩子接通：至少覆盖每类任务一条 e2e 用例（触发事件 → progress 增加 → 达标可领）。
 6. 三包 typecheck + vitest 串行全绿；反锚定：断言直接写死原表真值与 C# 行号注释，不得用被测 helper 反推期望。
 
@@ -165,10 +170,10 @@ activityQuests: {
 
 ## 七、风险与待拍板
 
-- `questday_index` 周期语义与重置时区（UTC 日切 vs 本地 5:00）。
+- `get_Last_RefreshTime(register_time)` 基准时区（UTC 日切 vs 本地 05:00）以及线上存量老账号（已注册超 7 天）的兼容起算点。
+- `mapOriginalReward` 中 `award_type=18`（声望）目前映射为 `FRIENDSHIP`（`quests.ts:233-234`），需拍板是切回真实声望钱包还是保持现状。
 - 任务 17「挑战-明月3星英雄难度通关」对应具体玩法（精英试炼 trials / 外传）需核对原版 `PremiumUI` 或任务系统 `conditionType` 后确定，禁止凭名字猜。
-- 金钻（61）在当前 `rewards.ts` 是否已有钱包/货币映射需先核对；若无，按既有 `wp7-economy.ts` 货币表补齐而不是新造字段。
-- 旧版 `activity_quest_mgr` 是否存在跨日未领保留 / 补领逻辑需产品拍板（建议：只允许当周期领取，过期清空）。
+- 窗口过期后「已达成未领」是否允许补领（建议：过窗即关闭不可再领）。
 
 ---
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
+import { useBattleStageSharedReady } from '../../scenes/battle/BattleStageHost';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
 import { useCampaignStore } from '../../stores/campaign-store';
@@ -18,20 +19,32 @@ import { parseChapterFromStageId } from '../../scenes/battle/battle-scene-catalo
  * - 支持 1x/2x/3x 倍速、暂停/继续、跳过终局；终局后弹出结算面板；
  * - 回放完毕/返回时由 campaign-store.endBattle 卸载舞台并释放全部 GPU 资源。
  */
-export function BattleOverlay(): ReactElement | null {
+const EMPTY_TEMPLATE_MAP: Record<string, string> = {};
+
+export interface BattleOverlayProps {
+  /** 休眠保活标记：为 true 时仅隐藏保留已编译的 BattleStage WebGLRenderer，不运行节拍器与 HUD。 */
+  paused?: boolean;
+  /** 由 App 共享单舞台 BattleStageHost 托管 3D 画布：本组件只渲染 HUD / 结算 / 横幅覆盖层。 */
+  externalStage?: boolean;
+}
+
+export function BattleOverlay({ paused = false, externalStage = false }: BattleOverlayProps = {}): ReactElement | null {
   const session = useCampaignStore((state) => state.session);
   const report = useBattleStore((state) => state.report);
   const director = useBattleStore((state) => state.director);
   const frame = useBattleStore(selectCurrentFrame);
   const quality = useUiStore((state) => state.quality);
-  const [ready, setReady] = useState(false);
+  const [localReady, setLocalReady] = useState(false);
+  const sharedReady = useBattleStageSharedReady(report);
+  const ready = externalStage ? sharedReady : localReady;
   const [showResult, setShowResult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [spiritBanner, setSpiritBanner] = useState<{ key: string; actions: SpiritActionFrame[] } | null>(null);
 
+  const isActive = !paused && Boolean(session && report && director && frame);
   const status = director?.status ?? 'finished';
   const speed = director?.speed ?? 1;
-  const sessionKey = session ? `${session.stageId}:${session.replayId}` : null;
+  const sessionKey = isActive && session ? `${session.stageId}:${session.replayId}` : null;
   const sceneChapter = useMemo(
     () => (session ? parseChapterFromStageId(session.stageId) : null),
     [session],
@@ -39,7 +52,7 @@ export function BattleOverlay(): ReactElement | null {
 
   // 新战报（首次进入 / 再战 / 下一关 / 录像回放）：重置舞台就绪与结算状态
   useEffect(() => {
-    setReady(false);
+    setLocalReady(false);
     setShowResult(false);
     setBusy(false);
     setSpiritBanner(null);
@@ -48,35 +61,38 @@ export function BattleOverlay(): ReactElement | null {
   // 灵兽施法步逐帧播报：与 3D 舞台/血条回放共用同一条 battle-director 回放时间轴；
   // 同时保留按 report.rounds[].spiritActions 读取的无灵兽旧战报兼容路径。
   useEffect(() => {
-    if (!report || !frame) return;
+    if (!isActive || !report || !frame) {
+      setSpiritBanner(null);
+      return;
+    }
     if (frame.spiritAction) {
       setSpiritBanner({ key: `spirit-step-${frame.cursor}`, actions: [frame.spiritAction] });
       return;
     }
     // 仅在显式灵兽回放帧展示横幅，避免开场列阵帧与第 1 步重复弹幕。
     setSpiritBanner(null);
-  }, [frame, report]);
+  }, [isActive, frame, report]);
 
   // 节拍推进：每个动作帧按倍速停留 frameDelayMs 后进入下一帧
   useEffect(() => {
-    if (!director || !frame || status !== 'playing') return undefined;
+    if (!isActive || !director || !frame || status !== 'playing') return undefined;
     const delay = frameDelayMs(frame, director.speed);
     const timer = window.setTimeout(() => {
       useBattleStore.getState().tick();
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [director, frame, status]);
+  }, [isActive, director, frame, status]);
 
   // 终局帧 → 留出最后一击收招时间后弹出结算面板
   useEffect(() => {
-    if (status !== 'finished') return undefined;
+    if (!isActive || status !== 'finished') return undefined;
     const timer = window.setTimeout(() => setShowResult(true), ready ? 480 : 0);
     return () => window.clearTimeout(timer);
-  }, [status, ready]);
+  }, [isActive, status, ready]);
 
-  // 键盘快捷键：空格暂停/继续，1/2/3 切换倍速（结算面板打开时不响应）
+  // 键盘快捷键：空格暂停/继续，1/2/3 切换倍速（结算面板打开或休眠时不响应）
   useEffect(() => {
-    if (!session) return undefined;
+    if (!isActive || !session) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
@@ -93,7 +109,7 @@ export function BattleOverlay(): ReactElement | null {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [session, showResult]);
 
-  const handleReady = useCallback(() => setReady(true), []);
+  const handleReady = useCallback(() => setLocalReady(true), []);
   const handleSpeed = useCallback((next: DirectorSpeed) => useBattleStore.getState().setSpeed(next), []);
   const handleTogglePause = useCallback(() => useBattleStore.getState().togglePlay(), []);
   const handleSkip = useCallback(() => {
@@ -129,33 +145,62 @@ export function BattleOverlay(): ReactElement | null {
     useCampaignStore.getState().endBattle(true);
   }, []);
 
-  if (!session || !report || !director || !frame) return null;
+  if (!isActive) {
+    if (!paused || externalStage) return null;
+    return (
+      <div
+        className="fixed inset-0 z-0 overflow-hidden bg-[#0b1220]"
+        style={{ visibility: 'hidden', pointerEvents: 'none' }}
+        aria-hidden="true"
+        data-testid="battle-stage-warm-shell"
+      >
+        <BattleStage
+          report={null}
+          templateByUnitId={EMPTY_TEMPLATE_MAP}
+          actionIndex={-1}
+          quality={quality}
+          playbackSpeed={1}
+          sceneChapter={null}
+          paused
+        />
+      </div>
+    );
+  }
 
-  const totalActions = Math.max(0, director.frames.length - 1);
+  const activeSession = session!;
+  const activeReport = report!;
+  const activeDirector = director!;
+  const activeFrame = frame!;
+  const totalActions = Math.max(0, activeDirector.frames.length - 1);
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden bg-[#0b1220] font-sans text-amber-50"
+      className={`fixed inset-0 z-50 overflow-hidden font-sans text-amber-50 ${
+        externalStage ? 'pointer-events-none' : 'bg-[#0b1220]'
+      }`}
       data-testid="battle-overlay"
-      data-stage-id={session.stageId}
-      data-source={session.source}
+      data-stage-id={activeSession.stageId}
+      data-source={activeSession.source}
     >
-      <BattleStage
-        report={report}
-        templateByUnitId={session.templateByUnitId}
-        actionIndex={frame.actionIndex}
-        quality={quality}
-        playbackSpeed={speed}
-        sceneChapter={sceneChapter}
-        onReady={handleReady}
-      />
-      <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />
+      {!externalStage ? (
+        <BattleStage
+          report={activeReport}
+          templateByUnitId={activeSession.templateByUnitId}
+          actionIndex={activeFrame.actionIndex}
+          quality={quality}
+          playbackSpeed={speed}
+          sceneChapter={sceneChapter}
+          paused={false}
+          onReady={handleReady}
+        />
+      ) : null}
+      <BattleCutin action={activeFrame.isTerminal ? null : activeFrame.action} templateByUnitId={activeSession.templateByUnitId} frameKey={activeFrame.cursor} />
       {spiritBanner && !showResult ? (
         <SpiritCastBanner key={spiritBanner.key} actions={spiritBanner.actions} speed={speed} />
       ) : null}
       <BattleHud
-        session={session}
-        frame={frame}
+        session={activeSession}
+        frame={activeFrame}
         totalActions={totalActions}
         status={status}
         speed={speed}
@@ -167,7 +212,7 @@ export function BattleOverlay(): ReactElement | null {
       />
       {showResult ? (
         <BattleResultModal
-          session={session}
+          session={activeSession}
           busy={busy}
           onReplay={handleReplay}
           onRetry={handleRetry}

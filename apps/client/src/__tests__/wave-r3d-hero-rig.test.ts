@@ -42,14 +42,14 @@ function readGlbJsonHeader(absPath: string): {
 }
 
 describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映射', () => {
-  it('索引契约：136 套去重骨架 / 122 套契约可用 / 279 将映射 / 264 将可切高骨数骨架', () => {
+  it('索引契约：137 套去重骨架 / 128 套契约可用 / 280 将映射 / 267 将可切高骨数骨架', () => {
     expect(index.schemaVersion).toBe(1);
     expect(index.compression).toMatchObject({ draco: false, meshopt: false, textureCompress: 'webp' });
     const rigEntries = Object.entries(index.rigs);
-    expect(rigEntries.length).toBe(136);
+    expect(rigEntries.length).toBe(137);
     const usableRigs = rigEntries.filter(([, rig]) => rig.usable);
     expect(usableRigs.length).toBe(index.stats.usable);
-    expect(usableRigs.length).toBeGreaterThanOrEqual(120);
+    expect(usableRigs.length).toBeGreaterThanOrEqual(126);
     expect(usableRigs.length + index.stats.unusable).toBe(rigEntries.length);
 
     const heroIds = Object.keys(index.heroes);
@@ -89,9 +89,16 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
   });
 
   it('不可用骨架均有明确拒绝原因，且绝不进入可用绑定', () => {
-    const allowed = new Set(['unskinned', 'incomplete-clip-contract', 'incomplete-action-contract', 'forbidden-compression-extension', 'non-webp-image']);
+    const allowed = new Set([
+      'unskinned',
+      'incomplete-clip-contract',
+      'incomplete-action-contract',
+      'forbidden-compression-extension',
+      'missing-textures',
+      'non-webp-image',
+    ]);
     const unusable = Object.entries(index.rigs).filter(([, rig]) => !rig.usable);
-    expect(unusable.length).toBe(13);
+    expect(unusable.length).toBe(9);
     for (const [stem, rig] of unusable) {
       expect(allowed.has(rig.rejectReason ?? ''), `${stem}:${rig.rejectReason}`).toBe(true);
       expect(rig.contractReady, stem).toBe(false);
@@ -187,7 +194,7 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
 
   it('传 mainHeroFormId 时男女主角四形态均命中完整动作高骨数共享骨架', () => {
     expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1001' })[0])
-      .toMatchObject({ kind: 'rig', stem: 'hero02' });
+      .toMatchObject({ kind: 'rig', stem: 'hero1' });
     expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1002' })[0])
       .toMatchObject({ kind: 'rig', stem: 'hero03' });
     expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1003' })[0])
@@ -195,9 +202,9 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
     expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1004' })[0])
       .toMatchObject({ kind: 'rig', stem: 'hero04' });
     expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1001' })[0])
-      .toMatchObject({ kind: 'rig', stem: 'heroine02' });
+      .toMatchObject({ kind: 'rig', stem: 'heroine01' });
     expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1002' })[0])
-      .toMatchObject({ kind: 'rig', stem: 'heroine02' });
+      .toMatchObject({ kind: 'rig', stem: 'heroine03' });
     expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1003' })[0])
       .toMatchObject({ kind: 'rig', stem: 'heroine02' });
     expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1004' })[0])

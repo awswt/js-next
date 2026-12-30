@@ -1,7 +1,7 @@
 # PARITY-F11 · 战役掉落表（`campaign_troop_drops` 5,314 行 / `campaign_drops` 2,060 行）接入与对齐任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-11（P2）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f11-campaign-drops`（独立 worktree；涉及抽取脚本 + 共享掉落公式 + 主线战斗结算）
 - **原版查证真源**：`js-origin`（`origin_query.py sem table campaign_troop_drops`、`sem table campaign_drops`、`code 'campaign_troop_drop'`、`code 'm_drops'`、`Read CampaignTroop.cs:175-213` / `Campaign.cs:122-155`）
 - **预估改动面**：`scripts/extract/*`、`data/tables/seed/stages.json`（或新 drop seed）、`packages/shared` 掉落公式/schema、`apps/server` 战斗结算、客户端关卡掉落展示、测试

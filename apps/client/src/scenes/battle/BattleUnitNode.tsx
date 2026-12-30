@@ -14,6 +14,7 @@ import {
   LinearFilter,
   LoopOnce,
   LoopRepeat,
+  Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -66,11 +67,64 @@ export interface BattleUnitNodeProps {
   unitIndex: number;
 }
 
-const WHITE_COLOR = new Color('#ffffff');
-const CRIT_FLASH_COLOR = new Color('#ffe070');
-const DOT_FLASH_COLOR = new Color('#c084fc');
-const HEAL_FLASH_COLOR = new Color('#5effad');
-const ZERO_COLOR = new Color('#000000');
+const WHITE_FLASH_HEX = '#ffffff';
+const CRIT_FLASH_HEX = '#ffe070';
+const DOT_FLASH_HEX = '#c084fc';
+const HEAL_FLASH_HEX = '#5effad';
+const FLASH_INTENSITY_STEP = 0.15;
+const MAX_FLASH_STEP = 9;
+
+interface UnitMeshMaterialSlot {
+  mesh: Mesh;
+  base: Material | Material[];
+  appliedKey: string;
+}
+
+const flashVariantCache = new WeakMap<MeshStandardMaterial, Map<string, MeshStandardMaterial>>();
+
+/** 闪光变体按「基材质 + 颜色 + 离散强度档」全场共享，避免每单位 clone/dispose 整套 PBR 材质。 */
+function resolveFlashMaterial(
+  base: MeshStandardMaterial,
+  colorHex: string,
+  step: number,
+): MeshStandardMaterial {
+  if (step <= 0) return base;
+  let variants = flashVariantCache.get(base);
+  if (!variants) {
+    variants = new Map();
+    flashVariantCache.set(base, variants);
+  }
+  const key = `${colorHex}|${step}`;
+  let variant = variants.get(key);
+  if (!variant) {
+    variant = base.clone();
+    variant.emissive.set(colorHex);
+    variant.emissiveIntensity = step * FLASH_INTENSITY_STEP;
+    variant.onBeforeCompile = base.onBeforeCompile;
+    variant.customProgramCacheKey = base.customProgramCacheKey;
+    variants.set(key, variant);
+  }
+  return variant;
+}
+
+function applyUnitMaterialFlash(slots: UnitMeshMaterialSlot[], colorHex: string, step: number): void {
+  const nextKey = step <= 0 ? '0' : `${colorHex}|${step}`;
+  for (const slot of slots) {
+    if (slot.appliedKey === nextKey) continue;
+    slot.appliedKey = nextKey;
+    if (step <= 0) {
+      slot.mesh.material = slot.base;
+      continue;
+    }
+    if (Array.isArray(slot.base)) {
+      slot.mesh.material = slot.base.map((mat) =>
+        mat instanceof MeshStandardMaterial ? resolveFlashMaterial(mat, colorHex, step) : mat,
+      );
+    } else if (slot.base instanceof MeshStandardMaterial) {
+      slot.mesh.material = resolveFlashMaterial(slot.base, colorHex, step);
+    }
+  }
+}
 
 interface SharedUnitStatusAssets {
   shieldSphereGeo: IcosahedronGeometry;
@@ -185,6 +239,10 @@ export const BattleUnitNode = memo(function BattleUnitNode({
   unitIndex,
 }: BattleUnitNodeProps) {
   const bp = useMemo(() => getHero3DBlueprint(templateId), [templateId]);
+  const ultFlashHex = useMemo(
+    () => (typeof bp.palette.glow === 'string' ? bp.palette.glow : `#${new Color(bp.palette.glow).getHexString()}`),
+    [bp.palette.glow],
+  );
   const qualityMeta = useMemo(() => getHeroQualityMeta(bp.quality), [bp.quality]);
   const heroGender = useHeroGenderStore((state) => state.gender);
   const mainHeroFormId = usePlayerStore((s) => s.snapshot?.player?.mainHeroFormId ?? DEFAULT_MAIN_HERO_FORM_ID);
@@ -199,7 +257,7 @@ export const BattleUnitNode = memo(function BattleUnitNode({
   const mixerRef = useRef<AnimationMixer | null>(null);
   const actionsRef = useRef<Record<string, AnimationAction>>({});
   const currentClipRef = useRef<string>('idle');
-  const meshMatsRef = useRef<MeshStandardMaterial[]>([]);
+  const meshMatSlotsRef = useRef<UnitMeshMaterialSlot[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -212,22 +270,20 @@ export const BattleUnitNode = memo(function BattleUnitNode({
         setGlbUnavailable(true);
         return;
       }
-      // 收集实例专属 PBR 材质，用于受击闪白与绝技高光
-      const mats: MeshStandardMaterial[] = [];
+      // 记录网格与共享基材质引用：闪光时按离散档位切换到共享变体，平时零材质克隆/零 uniform 写入
+      const slots: UnitMeshMaterialSlot[] = [];
       res.scene.traverse((obj) => {
-        if (obj instanceof Mesh) {
-          if (Array.isArray(obj.material)) {
-            obj.material = obj.material.map((m) => m.clone());
-            for (const m of obj.material) {
-              if (m instanceof MeshStandardMaterial) mats.push(m);
-            }
-          } else if (obj.material) {
-            obj.material = obj.material.clone();
-            if (obj.material instanceof MeshStandardMaterial) mats.push(obj.material);
+        if (!(obj instanceof Mesh) || !obj.material) return;
+        const mat = obj.material;
+        if (Array.isArray(mat)) {
+          if (mat.some((entry) => entry instanceof MeshStandardMaterial)) {
+            slots.push({ mesh: obj, base: mat, appliedKey: '0' });
           }
+        } else if (mat instanceof MeshStandardMaterial) {
+          slots.push({ mesh: obj, base: mat, appliedKey: '0' });
         }
       });
-      meshMatsRef.current = mats;
+      meshMatSlotsRef.current = slots;
 
       const mixer = new AnimationMixer(res.scene);
       const map: Record<string, AnimationAction> = {};
@@ -263,8 +319,7 @@ export const BattleUnitNode = memo(function BattleUnitNode({
       }
       mixerRef.current = null;
       actionsRef.current = {};
-      for (const m of meshMatsRef.current) m.dispose();
-      meshMatsRef.current = [];
+      meshMatSlotsRef.current = [];
     };
   }, [visualTemplateId, effectiveFormId, bp.attackPose]);
 
@@ -332,19 +387,14 @@ export const BattleUnitNode = memo(function BattleUnitNode({
 
   const displayHpRef = useRef(unit.hp);
   const lastRedrawAgeRef = useRef(0);
+  const pendingOverheadRedrawRef = useRef(true);
   const latestDisplayRef = useRef({ unit, isActing, isTargeted });
   latestDisplayRef.current = { unit, isActing, isTargeted };
 
   useEffect(() => {
     if (!overheadBundle) return;
     if (unit.hp >= displayHpRef.current) displayHpRef.current = unit.hp;
-    drawOverheadCanvas(overheadBundle.canvas, {
-      unit,
-      displayHp: displayHpRef.current,
-      isActing,
-      isTargeted,
-    });
-    overheadBundle.texture.needsUpdate = true;
+    pendingOverheadRedrawRef.current = true;
   }, [overheadBundle, unit, isActing, isTargeted]);
 
   const rootRef = useRef<Group>(null);
@@ -403,6 +453,19 @@ export const BattleUnitNode = memo(function BattleUnitNode({
     const currentUnit = currentState.unit;
 
     mixerRef.current?.update(dt);
+
+    if (overheadBundle && pendingOverheadRedrawRef.current && tryConsumeOverheadUploadSlot(t)) {
+      pendingOverheadRedrawRef.current = false;
+      if (currentUnit.hp >= displayHpRef.current) displayHpRef.current = currentUnit.hp;
+      lastRedrawAgeRef.current = t;
+      drawOverheadCanvas(overheadBundle.canvas, {
+        unit: currentUnit,
+        displayHp: displayHpRef.current,
+        isActing: currentState.isActing,
+        isTargeted: currentState.isTargeted,
+      });
+      overheadBundle.texture.needsUpdate = true;
+    }
 
     let hasDamage = false;
     let hasCrit = false;
@@ -515,21 +578,21 @@ export const BattleUnitNode = memo(function BattleUnitNode({
 
     // 受击击退、闪白与闪避
     let flashIntensity = 0;
-    let flashColor = ZERO_COLOR;
+    let flashColorHex = WHITE_FLASH_HEX;
     if (hasDamage && hitAge >= 0 && hitAge < 0.42) {
       const decay = Math.exp(-hitAge * 8.5);
       offsetX -= facingDir * (hasCrit ? 0.5 : 0.26) * decay;
       offsetZ += Math.sin(hitAge * 58) * (hasCrit ? 0.14 : 0.08) * decay;
       if (hitAge < 0.18) {
         flashIntensity = (1 - hitAge / 0.18) * (hasCrit ? 1.35 : 0.85);
-        flashColor = hasCrit ? CRIT_FLASH_COLOR : WHITE_COLOR;
+        flashColorHex = hasCrit ? CRIT_FLASH_HEX : WHITE_FLASH_HEX;
       }
     } else if (hasDot && age < 0.45) {
       flashIntensity = Math.exp(-age * 7) * 0.78;
-      flashColor = DOT_FLASH_COLOR;
+      flashColorHex = DOT_FLASH_HEX;
     } else if (hasHeal && age < 0.48) {
       flashIntensity = (1 - age / 0.48) * 0.65;
-      flashColor = HEAL_FLASH_COLOR;
+      flashColorHex = HEAL_FLASH_HEX;
     }
 
     if (hasDodge && age >= 0.14 && age < 0.56) {
@@ -537,17 +600,19 @@ export const BattleUnitNode = memo(function BattleUnitNode({
       offsetZ += Math.sin(dp * Math.PI) * 0.85 * (currentUnit.slot % 2 === 0 ? 1 : -1);
     }
 
-    for (const mat of meshMatsRef.current) {
-      if (isUltNow && age < 0.68) {
-        mat.emissive.set(bp.palette.glow);
-        mat.emissiveIntensity = Math.max(flashIntensity, 0.38 * Math.sin(clamp01(age / 0.68) * Math.PI));
-      } else if (flashIntensity > 0.02) {
-        mat.emissive.copy(flashColor);
-        mat.emissiveIntensity = flashIntensity;
-      } else {
-        mat.emissive.copy(ZERO_COLOR);
-        mat.emissiveIntensity = 0;
-      }
+    let flashHex = flashColorHex;
+    if (isUltNow && age < 0.68) {
+      flashHex = ultFlashHex;
+      flashIntensity = Math.max(flashIntensity, 0.38 * Math.sin(clamp01(age / 0.68) * Math.PI));
+    }
+    if (flashIntensity > 0.02) {
+      const flashStep = Math.min(
+        MAX_FLASH_STEP,
+        Math.max(1, Math.round(flashIntensity / FLASH_INTENSITY_STEP)),
+      );
+      applyUnitMaterialFlash(meshMatSlotsRef.current, flashHex, flashStep);
+    } else {
+      applyUnitMaterialFlash(meshMatSlotsRef.current, flashHex, 0);
     }
 
     if (rootRef.current) {
