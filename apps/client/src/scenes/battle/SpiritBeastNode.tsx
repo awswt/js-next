@@ -48,8 +48,9 @@ interface SplineBonePose {
 
 /**
  * 战斗回放灵兽 3D 节点（纯只读可视化）：
- * - 灵兽常驻己方阵后挂点待机；当导演推进到本方 spiritActions 帧时，播放攻击动作 + 蓄势脉冲；
- * - 模型懒加载自原版 batch_04 压缩 GLB，失败时回退既有原版白虎，再失败则静默隐藏（不阻断战斗回放）。
+ * - 平时与开场待机阶段隐藏不占画面；仅在推进到本方 spiritActions 施法帧（及短暂入/退场过渡）时腾空显现，
+ *   施法结束后平滑收束缩小并彻底隐藏，避免巨龙长尾滞留遮挡武将与战场；
+ * - 模型懒加载自原版 batch_04 压缩 GLB 并常驻保活避免二次施法重编译，失败时回退原版白虎，再失败则静默隐藏。
  */
 export const SpiritBeastNode = memo(function SpiritBeastNode({
   side,
@@ -240,20 +241,41 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
     const dt = Math.min(delta, 0.05);
     const speed = Math.max(0.5, Math.min(3, playbackSpeed));
     const clock = clockRef.current;
-    mixerRef.current?.update(dt * speed);
 
     const active = clock.activeSpiritAction;
     const isCastingNow = Boolean(active && active.side === side);
+    if (clock.actionIndex < 0 && !isCastingNow) {
+      // 开场待机或重置战报：立即归零并隐藏，杜绝上一场尾帧残留。
+      lastTokenRef.current = -1;
+      pulseRef.current = 0;
+      castBlendRef.current = 0;
+      if (groupRef.current) groupRef.current.visible = false;
+      return;
+    }
     if (isCastingNow && clock.triggerToken !== lastTokenRef.current) {
       lastTokenRef.current = clock.triggerToken;
       pulseRef.current = 1;
     }
-    pulseRef.current = Math.max(0, pulseRef.current - dt * 1.6);
+    pulseRef.current = Math.max(0, pulseRef.current - dt * 1.6 * speed);
     const targetBlend = isCastingNow ? 1 : 0;
-    castBlendRef.current += (targetBlend - castBlendRef.current) * Math.min(1, dt * (targetBlend > 0 ? 7.5 : 4.2));
+    const blendSpeed = (targetBlend > 0 ? 8.0 : 6.0) * speed;
+    castBlendRef.current += (targetBlend - castBlendRef.current) * Math.min(1, dt * blendSpeed);
+    const blend = castBlendRef.current;
+
+    const group = groupRef.current;
+    if (!group) return;
+    const shouldShow = isCastingNow || blend > 0.03;
+    group.visible = shouldShow;
+    if (!shouldShow) {
+      castBlendRef.current = 0;
+      return;
+    }
+
+    mixerRef.current?.update(dt * speed);
+
     const glowMaterials = glowMaterialsRef.current;
     if (glowMaterials.length > 0) {
-      const glow = 0.02 + castBlendRef.current * 0.1 + pulseRef.current * 0.12;
+      const glow = 0.02 + blend * 0.1 + pulseRef.current * 0.12;
       for (let i = 0; i < glowMaterials.length; i += 1) {
         const mat = glowMaterials[i];
         if (mat) mat.emissiveIntensity = glow;
@@ -267,8 +289,8 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
     if (idleActionRef.current && splines.length > 1) {
       const last = splines.length - 1;
       const dir = side === 'PLAYER' ? 1 : -1;
-      const yawAmp = 0.085 + castBlendRef.current * 0.045;
-      const pitchAmp = 0.03 + castBlendRef.current * 0.018;
+      const yawAmp = 0.085 + blend * 0.045;
+      const pitchAmp = 0.03 + blend * 0.018;
       for (let i = 1; i < splines.length; i += 1) {
         const entry = splines[i];
         if (!entry) continue;
@@ -280,52 +302,48 @@ export const SpiritBeastNode = memo(function SpiritBeastNode({
       }
     }
 
-    const group = groupRef.current;
-    if (group) {
-      const [mx, my, mz] = spiritMountWorldPosition(side);
-      const [cx, cy, cz] = spiritCastWorldPosition(side);
-      // 悬停空中安全区：待机高悬己方后上方（y=2.65），施法腾空至阵前中线上空（y=2.55, z=+0.7），
-      // 既避开顶部「灵兽降临」横幅，也不遮挡前排关羽/美猴王或陷入棋盘地板。
-      const idleX = side === 'PLAYER' ? mx + 0.85 : mx - 0.85;
-      const idleY = my + 2.65;
-      const idleZ = mz + 0.2;
-      const castX = side === 'PLAYER' ? cx * 0.42 : cx * 0.42;
-      const castY = cy + 2.55;
-      const castZ = cz + 1.25;
-      const blend = castBlendRef.current;
-      const t = state.clock.elapsedTime;
-      const breathe = Math.sin(t * 1.55 + (side === 'PLAYER' ? 0 : 1.7)) * 0.1;
-      const px = idleX + (castX - idleX) * blend;
-      const py = idleY + (castY - idleY) * blend + breathe;
-      const pz = idleZ + (castZ - idleZ) * blend;
-      group.position.set(px, py, pz);
-      group.rotation.y = side === 'PLAYER' ? -0.14 * (1 - blend) : Math.PI + 0.14 * (1 - blend);
-      const pulse = pulseRef.current;
-      const scale = 0.92 + blend * 0.3 + pulse * 0.12 + Math.sin(t * 2.1) * 0.012;
-      group.scale.setScalar(scale);
+    const [mx, my, mz] = spiritMountWorldPosition(side);
+    const [cx, cy, cz] = spiritCastWorldPosition(side);
+    // 悬停空中安全区：进/退场锚点位于己方后上方（y=2.95），施法腾空至阵前中线上空（y=2.55, z=+1.25），
+    // 既避开顶部「灵兽降临」横幅，也不遮挡前排关羽/美猴王或陷入棋盘地板。
+    const idleX = side === 'PLAYER' ? mx + 0.85 : mx - 0.85;
+    const idleY = my + 2.95;
+    const idleZ = mz + 0.1;
+    const castX = cx * 0.42;
+    const castY = cy + 2.55;
+    const castZ = cz + 1.25;
+    const t = state.clock.elapsedTime;
+    const breathe = Math.sin(t * 1.55 + (side === 'PLAYER' ? 0 : 1.7)) * 0.1;
+    const px = idleX + (castX - idleX) * blend;
+    const py = idleY + (castY - idleY) * blend + breathe;
+    const pz = idleZ + (castZ - idleZ) * blend;
+    group.position.set(px, py, pz);
+    group.rotation.y = side === 'PLAYER' ? -0.14 * (1 - blend) : Math.PI + 0.14 * (1 - blend);
+    const pulse = pulseRef.current;
+    const scale = 0.28 + blend * 0.94 + pulse * 0.12 + Math.sin(t * 2.1) * 0.012;
+    group.scale.setScalar(scale);
 
-      // 安全防穿地钳制：仅采样头/中/尾 3 个关键骨世界高度，杜绝任何异常帧沉入地板以下。
-      if (splines.length >= 2) {
-        group.updateWorldMatrix(true, true);
-        const probeIndexes = [0, splines.length >> 1, splines.length - 1];
-        let minY = Infinity;
-        for (let k = 0; k < probeIndexes.length; k += 1) {
-          const idx = probeIndexes[k]!;
-          const bone = splines[idx]?.bone;
-          if (!bone) continue;
-          bone.getWorldPosition(TEMP_WORLD_POS);
-          if (TEMP_WORLD_POS.y < minY) minY = TEMP_WORLD_POS.y;
-        }
-        if (Number.isFinite(minY) && minY < MIN_DRAGON_WORLD_Y) {
-          group.position.y += MIN_DRAGON_WORLD_Y - minY;
-        }
+    // 安全防穿地钳制：仅采样头/中/尾 3 个关键骨世界高度，杜绝任何异常帧沉入地板以下。
+    if (splines.length >= 2) {
+      group.updateWorldMatrix(true, true);
+      const probeIndexes = [0, splines.length >> 1, splines.length - 1];
+      let minY = Infinity;
+      for (let k = 0; k < probeIndexes.length; k += 1) {
+        const idx = probeIndexes[k]!;
+        const bone = splines[idx]?.bone;
+        if (!bone) continue;
+        bone.getWorldPosition(TEMP_WORLD_POS);
+        if (TEMP_WORLD_POS.y < minY) minY = TEMP_WORLD_POS.y;
+      }
+      if (Number.isFinite(minY) && minY < MIN_DRAGON_WORLD_Y) {
+        group.position.y += MIN_DRAGON_WORLD_Y - minY;
       }
     }
   });
 
   if (!loaded) return null;
   return (
-    <group ref={groupRef} name={`spirit-beast-${side}`} userData={{ side, beastId, modelName }}>
+    <group ref={groupRef} visible={false} name={`spirit-beast-${side}`} userData={{ side, beastId, modelName }}>
       <group position={loaded.alignPos} quaternion={loaded.alignQuat}>
         <primitive object={loaded.root} />
       </group>

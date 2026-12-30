@@ -126,6 +126,7 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, Scene
           this.container = node;
         }}
         role="alert"
+        style={{ pointerEvents: 'auto' }}
         className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#071d24] ${this.props.className ?? ''}`}
       >
         <div

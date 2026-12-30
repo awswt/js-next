@@ -284,11 +284,17 @@ export function App({ sharedVersion }: AppProps) {
           </div>
         ) : null}
         {keepBattleMounted ? (
-          <SceneErrorBoundary variant="battle">
-            <Suspense fallback={isBattleVisible ? <BattleLazyFallback label="战场载入中…" /> : null}>
-              <BattleOverlay paused={!isBattleVisible} externalStage />
-            </Suspense>
-          </SceneErrorBoundary>
+          <div
+            className={isBattleVisible ? 'pointer-events-none fixed inset-0 z-50' : 'pointer-events-none hidden'}
+            aria-hidden={!isBattleVisible}
+            data-testid="battle-overlay-layer"
+          >
+            <SceneErrorBoundary variant="battle" className="pointer-events-none relative h-full w-full">
+              <Suspense fallback={isBattleVisible ? <BattleLazyFallback label="战场载入中…" /> : null}>
+                <BattleOverlay paused={!isBattleVisible} externalStage />
+              </Suspense>
+            </SceneErrorBoundary>
+          </div>
         ) : null}
         {hasSpectateSession ? (
           <div className="fixed inset-0 z-[70] pointer-events-none">
