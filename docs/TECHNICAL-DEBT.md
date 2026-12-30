@@ -1,0 +1,181 @@
+# 服务端技术债登记册
+
+- **登记日期**：2026-12-31
+- **代码基线**：`main` `14ffed2`（F-05 驰援、F-06 国战子系统已合入；F-01～F-04 仍在各自在研分支，未合入 `main`）
+- **范围**：所有待定、暂缓、未证实、推断实现、未接入公式、未消费数据、未实测迁移或与产品口径不一致的**服务端 / 共享权威逻辑**问题，覆盖玩法-功能、奖励发放、扣费/次数、解锁门禁、资源账本、数据表与迁移。
+- **维护规则**：新增发现必须登记编号；关闭时更新状态与关闭证据，**不删除历史条目**。任务单、提交说明、审计报告须引用本册编号。
+
+## 状态图例
+
+| 状态 | 含义 |
+| --- | --- |
+| `OPEN` | 待产品/原版核实，或待补齐实现；对应规则未闭环 |
+| `DEFERRED` | 已拍板暂缓/暂不排期，保留登记，恢复时须重新评估 |
+| `ACCEPTED` | 已拍板保留现状，作为已知差异跟踪，不得在未复核时改动 |
+| `PENDING_IMPL` | 已拍板待实现（决策已定，代码/数据未落地） |
+| `VERIFIED_CLOSED` | 已核实无债务或已完成关闭，仅作历史记录 |
+
+## 统计概览
+
+| 模块 | 编号区间 | 条目数 | 主要状态 |
+| --- | --- | --- | --- |
+| F-05 驰援（已合入） | TD-SRV-001～007 | 7 | OPEN 6 / ACCEPTED 1 |
+| F-06 国战子系统（已合入） | TD-SRV-008～017 | 10 | OPEN 2 / DEFERRED 3 / ACCEPTED 5 |
+| F-01 练功/试炼（在研） | TD-SRV-018～022 | 5 | OPEN 5 |
+| F-02 活跃活动任务（在研） | TD-SRV-023～028 | 6 | OPEN 6 |
+| F-03 强袭商店（在研） | TD-SRV-029～034 | 6 | OPEN 6 |
+| F-04 珍宝阁/英雄帖（在研） | TD-SRV-035～040 | 6 | OPEN 6 |
+| 跨域数据/产品口径/尾项 | TD-SRV-041～051 | 11 | OPEN 4 / ACCEPTED 1 / DEFERRED 1 / PENDING_IMPL 5 |
+| **合计** |  | **51** |  |
+
+---
+
+## 一、F-05 驰援（已合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-001 | 驰援活动日历 | 玩法/门禁 | 服务端固定 `RESCUE_DEFAULT_SHOP_ID = 3`，没有活动日历/期次选择；所有玩家始终读取同一期商店与活动配置。 | `packages/shared/src/formulas/wp13-rescue.ts:35`；`apps/server/src/services/wp13-guild-nation.ts` 中 `periodKey = String(RESCUE_DEFAULT_SHOP_ID)`（`buyRescueShopItem`，约 :5713） | `OPEN`：确认原版 `rescue` 活动是否有期次/开关；若只有常驻则登记为已确认，否则补日历门禁与期次数据。 |
+| TD-SRV-002 | 驰援升星抽样 | 奖励/玩法 | `rollRescueLevelup` 把 `rescue_refresh_levelup_chances` 的 `id_levelup` 当升星增量、`chance` 当权重抽样，注释标 `inferred`；未用原版 C# 证实。 | `packages/shared/src/formulas/wp13-rescue.ts:206`；`nextRescueBonusLevel` 钳制 12 | `OPEN`：用 `origin_query.py` 核对 `RescueUI`/升级表消费点；补齐正反用例（概率边界、满级钳制）。 |
+| TD-SRV-003 | 驰援活动天推进/日切 | 门禁/时间 | `ensureRescueProgress` 按 UTC 日切 `dateKey` 推进 `event_day` 并钳制 1..9，注释标 `inferred`；原版 `Database/Rescue.cs` 为每日五更 05:00 重置，时区口径未对齐。 | `apps/server/src/services/wp13-guild-nation.ts:5021`；`packages/shared/src/formulas/wp13-rescue.ts:299`（`resolveRescueDailyBonus` day 钳制） | `OPEN`：确认活动天起点、时区（UTC vs 本地 05:00）、跨日/断签处理；补跨日 e2e。 |
+| TD-SRV-004 | 驰援购买任务重置 | 玩法/门禁 | `buyRescueQuest` 注释 `inferred`：需 10 个普通关全通，取同品质已通关关卡中 `id` 最小者重置；原版具体重置目标与门槛未逐行核对。 | `apps/server/src/services/wp13-guild-nation.ts:5538` | `OPEN`：核对原版购买任务选择逻辑与品质/关卡门槛；补未满足门槛拒绝用例。 |
+| TD-SRV-005 | 驰援每日嘉奖 | 奖励 | 每日嘉奖按活动天（1..9）发信物且每日一次；活动天推进口径受 TD-SRV-003 影响，`day` 越界钳制为推断。 | `apps/server/src/services/wp13-guild-nation.ts:5658`（`claimRescueDaily`）；`packages/shared/src/formulas/wp13-rescue.ts:299` | `OPEN`：与 TD-SRV-003 一并关闭；确认每日嘉奖档位与重复领取幂等。 |
+| TD-SRV-006 | `rescue_user_armys` 数据表 | 数据 | 表仅在共享 schema 声明（`wp13-guild-nation.schema.ts:980`，字段 `rescue_user_armys: 184`），服务端运行时 0 消费；是未接入还是废弃数据未判定。 | `packages/shared/src/schemas/wp13-guild-nation.schema.ts:980`；服务端 grep 0 消费 | `OPEN`：核对原版 `rescue_user_armys` 用途；接入或按 F-08 清理流程删除 seed/schema 并同步测试。 |
+| TD-SRV-007 | GOLD 注释漂移 | 文档/口径 | `wp13-rescue.ts:230` 注释写“GOLD（元宝）”，但 `wp7-economy.ts:53/150` 与 `enums.ts:185` 标签 `GOLD=金币`；代码扣 `GOLD` 与金币口径一致，仅注释错误，非逻辑债务。 | `packages/shared/src/formulas/wp13-rescue.ts:230`；`packages/shared/src/formulas/wp7-economy.ts:53,150`；`packages/shared/src/enums.ts:185` | `ACCEPTED`：仅修注释，不改扣费资源；下次触及该文件时顺手修正。 |
+
+---
+
+## 二、F-06 国战子系统（已合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-008 | 国战事件 `type1` 全国击杀里程碑 | 奖励/玩法 | 原版 `nation_event_bonuss` 的 `type1` 为全国击杀里程碑（阈值 10M..4294967295），阈值乘 `level_fix * soldier_ratio`；新版无 nation level、`soldier_ratio` 与全国击杀聚合基础设施，当前服务端只处理 `type2`。 | `nation_event_bonuss` 20 行；`NationEventUI.cs:153-169`；`apps/server/src/services/wp13-guild-nation.ts:2424` 仅 `type: 2` | `DEFERRED`（2026-12-31 拍板暂缓）：补齐国家等级/兵种比例/全国击杀聚合后再接入。 |
+| TD-SRV-009 | 国战事件 `type3` 阶段奖 / `type4` 参与奖 | 奖励/门禁 | 原版 `type3`（id15-19，`param0` 0..4）按 `event_phase` 与 `city_count` 计算阶段奖，`type4`（id20）为参与奖；新版无阶段状态与城市计数结算基础设施，未接入。 | `NationEventUI.cs:469-503`；`nation_event_bonuss` id15-20；服务端只接入 `type2` | `DEFERRED`（2026-12-31 拍板暂缓）：补事件阶段与城市计数后接入，并补阶段边界用例。 |
+| TD-SRV-010 | 国战事件 `type2` 个人击杀里程碑阈值 | 奖励/门禁 | 服务端按当日累计 `kills` 应用 `type2`，但使用原始 `param0/param1`，**未乘 `level_fix`**；原版 `type2` 阈值乘 `level_fix = ((int)level/10-8)*0.05+1`。新版缺 nation level 来源。 | `apps/server/src/services/wp13-guild-nation.ts:2395-2474`（`resolveNationEventBonus` 调用 :2424）；`NationEventUI.cs:153-169` | `OPEN`：确认 nation level 来源后补 `level_fix` 与阈值缩放；补边界与重复发奖幂等用例。 |
+| TD-SRV-011 | `nation_kill_bonuss` 日结排行奖 | 奖励 | 原版按击杀排行 `rank` 发声望（rank1→4000…rank21→100）；共享公式 `resolveNationKillBonus` 已实现但服务端未接入，无日切排行结算任务。 | `packages/shared/src/formulas/wp13-nation-rewards.ts:66`；`NationDailyQuestUI.cs:185-242`；服务端 grep 仅共享公式+测试引用 | `DEFERRED`（2026-12-31 拍板暂缓）：补日切排行快照/结算与幂等后再接入。 |
+| TD-SRV-012 | `resolveNationEventSpecial` 特殊奖励公式 | 奖励 | 共享公式按 `level` 匹配 `damage/relive_time/contribution`，但服务端未 import/未调用；仅共享公式与测试存在。 | `packages/shared/src/formulas/wp13-nation-rewards.ts:89`；服务端无引用 | `DEFERRED`（随 TD-SRV-009 阶段/参与奖一并处理）：确认对应原版事件类型后接入或归档。 |
+| TD-SRV-013 | 卡牌套装加成 | 玩法/数值 | 服务端 `cardSets` 仅输出 `{setId, cardIds}` 供展示，未给战斗/属性加成；用户已拍板卡牌套装不加战斗数值。 | `apps/server/src/services/wp13-guild-nation.ts:2142-2154` | `ACCEPTED`：若后续改口需补套装数值模型与战斗接入；当前仅展示，不产生数值债务。 |
+| TD-SRV-014 | 幻影部队响应接口 | 玩法/协议 | 服务端只实现己方召唤，未实现 `respond`（响应/协防）接口；用户已拍板幻影不做 `respond`、仅己方召唤。 | `apps/server/src/services/wp13-nation-subsystems.ts:536-664` | `ACCEPTED`：如需响应玩法另立任务单；当前按拍板无接口。 |
+| TD-SRV-015 | 幻影有效期 1 小时 | 玩法/时间 | `PHANTOM_LIFETIME_MS = 60*60*1000` 为推断值（原版未逐行证实）；用户已拍板保留 1 小时。 | `apps/server/src/services/wp13-nation-subsystems.ts:53,630` | `ACCEPTED`：保留 1 小时；如原版证据更新再评估。 |
+| TD-SRV-016 | 幻影部队战斗效果 | 玩法/数值 | 幻影仅写入 `p9_wp13_nation_phantoms` 状态表，无战斗效果/无战斗接入；用户已拍板保留现状。 | `apps/server/src/services/wp13-nation-subsystems.ts:536-664` | `ACCEPTED`：当前仅召唤记录；若后续接入战斗另立任务单。 |
+| TD-SRV-017 | F-06 双栈迁移未实测 | 迁移 | F-06 新增 SQLite `0031_wave_f06_nation_subsystems.sql` 与 PG `0029_wave_f06_nation_subsystems.sql`（5 表 2 索引），仅 SQLite e2e 已跑，PG 迁移未在 PG16 实测。 | `apps/server/drizzle/0031_wave_f06_nation_subsystems.sql`；`apps/server/drizzle-pg/0029_wave_f06_nation_subsystems.sql` | `OPEN`：在 PG16 执行迁移并跑受影响 e2e/迁移校验；通过后转 `VERIFIED_CLOSED`。 |
+
+---
+
+## 三、F-01 练功/试炼（在研分支 `feat/parity-f01-trial`，未合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-018 | 试炼公式变量 `l` | 奖励/数值 | 试炼奖励公式中的变量 `l` 取值口径未确认，影响奖励计算。 | `docs/plans/PARITY-F01-TRIAL-TASK-LIST.md:56-61,163-166` | `OPEN`：核对原版 C# 公式与调用点，补断言出处。 |
+| TD-SRV-019 | 试炼奖励抽取规则 | 奖励 | `enchant(45)/money(50)/fruit(5)` 是权重三选一还是独立概率，以及 `amount..amount_max` 区间规则未证实。 | `docs/plans/PARITY-F01-TRIAL-TASK-LIST.md:56-61,163-166` | `OPEN`：核对原版随机逻辑与表字段；补概率/区间正反用例。 |
+| TD-SRV-020 | 试炼日切/层数状态 | 门禁/时间 | 日切是否 05:00、`cur_level` 初始值是否 1、次日是否重置/升层、`trial_rank` 来源均未确定。 | `docs/plans/PARITY-F01-TRIAL-TASK-LIST.md:56-61,163-166` | `OPEN`：确认状态机与日切时区；补跨日与初始状态用例。 |
+| TD-SRV-021 | `server_open_trial_awards` 首日/兜底 | 奖励/门禁 | `server_open_trial_awards` 的 `day=0` 是首日还是兜底档位未确认。 | `docs/plans/PARITY-F01-TRIAL-TASK-LIST.md:56-61,163-166` | `OPEN`：核对原版发奖日索引规则。 |
+| TD-SRV-022 | 试炼宝箱初始体力 | 玩法/资源 | 宝箱初始 `stamina` 是 4 还是 5 未确认。 | `docs/plans/PARITY-F01-TRIAL-TASK-LIST.md:56-61,163-166` | `OPEN`：核对原版初始值与表行。 |
+
+---
+
+## 四、F-02 活跃活动任务（在研分支 `feat/parity-f02-activity-quests`，未合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-023 | 活动任务过窗补领 | 奖励/门禁 | 活动窗口结束后，已达成但未领取的任务能否补领未确定。 | `docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md:65-69,171-176` | `OPEN`：核对原版窗口判定与领奖校验。 |
+| TD-SRV-024 | 老账号任务起算点 | 玩法/数据 | 老账号的计数起点是功能上线时间还是账号 `createdAt` 未确定。 | `docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md:65-69,171-176` | `OPEN`：确认起算口径并补存量账号迁移/回填方案。 |
+| TD-SRV-025 | 21 条活动任务计数来源 | 玩法/数据 | 21 条任务进度计数是与 `activitys` 同源还是需专用 `conditionType` 未确定。 | `docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md:65-69,171-176` | `OPEN`：逐条核对原版任务条件与事件源。 |
+| TD-SRV-026 | 活动任务日切时区 | 时间/门禁 | 日切按 UTC 还是本地 05:00 未确定。 | `docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md:65-69,171-176` | `OPEN`：统一时区口径并补跨日用例。 |
+| TD-SRV-027 | `award_type=18` 声望映射 | 奖励/口径 | `award_type=18` 的“声望”当前映射为 `FRIENDSHIP`（友情点），原版语义待确认。 | `packages/shared/src/formulas/quests.ts:233-234`；`docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md` | `OPEN`：核对原版 `treasure_type`/奖励类型语义，避免误发友情点。 |
+| TD-SRV-028 | 任务 17「明月 3 星英雄难度通关」 | 玩法/门禁 | 任务 17 对应的具体玩法与“英雄难度”判定未确定。 | `docs/plans/PARITY-F02-ACTIVITY-QUEST-TASK-LIST.md:65-69,171-176` | `OPEN`：核对原版任务表与玩法入口。 |
+
+---
+
+## 五、F-03 强袭商店（在研分支 `feat/parity-f03-assault-shop`，未合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-029 | 当期 `idassault_shop` 选取策略 | 玩法/数据 | `assault_shop_items` 共 73 组 4,653 行，服务端需确定当期组选取规则；禁止全表直接消费。 | `docs/plans/PARITY-F03-ASSAULT-SHOP-TASK-LIST.md:50-56,152-158` | `OPEN`：核对原版期次/开服天数选取逻辑并固化查询。 |
+| TD-SRV-030 | 累计强袭积分与可消费积分拆分 | 资源账本/门禁 | 当前 `wp13-guild-nation.ts:3669,3951,4365` 直接用 `profile.score` 判据点解锁；累计积分与可消费积分未拆分，可能导致解锁与消费口径混用。 | `apps/server/src/services/wp13-guild-nation.ts:3669,3951,4365` | `OPEN`：拆分累计/可消费字段并迁移存量，补扣费与解锁用例。 |
+| TD-SRV-031 | `idassault_shop=27` 的 `id=0` 行 | 数据/奖励 | `id=0` 行（`treasure_type 60, param0 81, param1 1, cost 2000, quality 1, req_level 0, purchase_limit 0`）可能是有效商品或占位，不得盲删。 | `docs/plans/PARITY-F03-ASSAULT-SHOP-TASK-LIST.md:50-56,152-158` | `OPEN`：核对原版表与客户端消费，判定保留/剔除。 |
+| TD-SRV-032 | 强袭商店 `req_level` 校验文案 | 门禁/文案 | 等级不足时的校验文案/错误码未确定。 | `docs/plans/PARITY-F03-ASSAULT-SHOP-TASK-LIST.md:50-56,152-158` | `OPEN`：对齐原版提示并补拒绝用例。 |
+| TD-SRV-033 | `param0=3003` 旧武将映射 | 奖励/数据 | `param0=3003` 的旧武将 ID 需经 `hero-dedupe-map` 映射，映射缺失时奖励错误。 | `docs/plans/PARITY-F03-ASSAULT-SHOP-TASK-LIST.md:50-56,152-158` | `OPEN`：核对全量旧 ID 映射并补未命中 fail-loud。 |
+| TD-SRV-034 | `purchase_limit` 重置基准 | 门禁/时间 | 限购按 `assault_setting` 的哪个窗口/期次重置未确定。 | `docs/plans/PARITY-F03-ASSAULT-SHOP-TASK-LIST.md:50-56,152-158` | `OPEN`：核对原版重置周期并补跨窗重置用例。 |
+
+---
+
+## 六、F-04 珍宝阁/英雄帖商店（在研分支 `feat/parity-f04-hero-treasure`，未合入 `main`）
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-035 | `craft_match` 对应赛季轮次 | 玩法/门禁 | `hero_shop` 商品开放条件 `craft_match` 与赛季轮次的对应关系未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版 `Global.character_.craft_match` 与开服天数/赛季判定。 |
+| TD-SRV-036 | `twomonth_time` 服务端校验 | 门禁/时间 | `twomonth_time` 是否由服务端校验、以及按什么时间口径校验未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版并补服务端拒绝用例，禁止仅前端隐藏。 |
+| TD-SRV-037 | 宝石槽位上限 | 门禁/资源 | 珍宝阁商品涉及的宝石槽位上限口径（`wp10 gem_sockets/gem_slot_opens` vs 珍宝阁 `gem_slot_count/max`）未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：确认槽位上限归属与超限拒绝。 |
+| TD-SRV-038 | 英雄帖 `hero_token` 产出路径 | 资源/奖励 | 英雄帖的产出路径（掉落/任务/其他）未接入或未确认。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版产出源并接入权威发奖。 |
+| TD-SRV-039 | 珍宝阁 `quality`/`icon` 映射 | 数据/展示 | 商品 `quality`/`icon` 与原版字段的映射未完全确认。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对表值与客户端图标映射。 |
+| TD-SRV-040 | `craft_shop_items` 9 行 | 数据 | 该表 9 行在 F-04 任务中并入评估，是否接入/清理未定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md`；F-08 清单 | `OPEN`：随 F-04 评估后决定接入或清理。 |
+
+---
+
+## 七、跨域数据、产品口径与已拍板待实现
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-041 | D-05 剩余 12 个 pkl 提取脚本 | 数据 | `scripts/extract/build-{battle-parity,campaign-parity,formations-parity,p97-creation,p97-festivals,wp10-equipment-tech,wp12-content,wp13-guild,wp14a-godlist-world,wp14b-social-events}.py` 与 `tools/extractor/extract_p7_{pve_towers,scenarios}.py` 仍直读未解码 `raw_assets/_decoded_tables.pkl`，对应 Zod schema 写死 `source` 字面量；服务端种子真源存在漂移风险。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:42`；`docs/REMAINING-PARITY-AND-BACKLOG-v2.md` D-05 | `OPEN`：逐域独立 PR 迁移脚本/种子/schema/消费代码。 |
+| TD-SRV-042 | C-P2-1 旧 raw 键清理 | 数据 | `ORIGINAL_TREASURE_REWARD_SPECS` 中 26 个 `>99` 旧 raw 键待 12 个脚本全部迁移后统一清理。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:43` | `OPEN`：依赖 TD-SRV-041 完成后清理并跑奖励映射审计。 |
+| TD-SRV-043 | B-P1-2 赵云线 `id=9`（31 号法宝） | 奖励/门禁 | 原版 `PremiumUI.cs:6078-6090,6656-6670` 为 `quest69 == 5 && VIP >= 7` 独立领子龙法宝；当前主线 `totalSteps=5` 契约未接独立入口，待产品确认入口形态。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:44` | `OPEN`：产品确认独立入口后接入并补 VIP/进度门槛正反用例。 |
+| TD-SRV-044 | C-P1-3 `quests.id=46` `condition_type=53` | 门禁/口径 | 现行按 2026-12-30 产品口径判竞技场前 10 名；原版 `rank_templates#10` 为声望爵位第 10 阶。已备案为产品口径差异。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:46` | `ACCEPTED`：若恢复原版需同步服务端判定与单测。 |
+| TD-SRV-045 | Q-04 幻境其余 3 页签 | 玩法/门禁 | 外传幻境（37 部）、节日幻境（63 部，与 F-10 联动）、活动幻境（1 部）已拍板暂不排期。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:45` | `DEFERRED`：恢复排期时按原版数据接入服务端开放/发奖门禁。 |
+| TD-SRV-046 | F-08 剩余 21 张未消费表分诊 | 数据 | 36 张未消费表中 15 张已由 F-03/F-05/F-06 认领；剩余 21 张尚未逐表判定接入/清理（明细见下表）。 | `docs/plans/PARITY-F08-WP13-UNUSED-TABLES-TASK-LIST.md:8,58-115` | `OPEN`：逐表按“旧客户端 UI+协议证据→接入；无证据→待核对/清理”处置；`craft_shop_items` 并入 F-04。 |
+| TD-SRV-047 | F-07 八卦双倍配置清理 | 数据/玩法 | 已拍板选 A 清理 `bagua_activitys` 未消费配置；`day` 全为 0 导致原版双倍日实际不生效。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；专项审计报告 §F-07 | `PENDING_IMPL`：删除/停用未消费配置并同步 schema/测试。 |
+| TD-SRV-048 | F-09 区域化下线 | 玩法/门禁 | 已拍板 D-F09-1 区域化下线（含越南相关配置）；代码与配置未清理。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md` | `PENDING_IMPL`：下线入口与服务端配置，补回归测试。 |
+| TD-SRV-049 | F-10 节日关卡/幻境归档 | 数据/玩法 | 已拍板 A 归档节日活动关卡与节日幻境（63 部）；服务端数据/门禁未归档。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md` | `PENDING_IMPL`：归档配置与入口并同步 schema/测试。 |
+| TD-SRV-050 | F-11 战役掉落表 | 数据 | 已拍板 A 不接入 `campaign_troop_drops`(5,314) / `campaign_drops`(2,060)；未做清理/标注。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；专项审计报告 §F-11 | `PENDING_IMPL`：按不接入口径清理或标注并防误用。 |
+| TD-SRV-051 | F-12 答题结算 S1 最小落地 | 奖励/玩法 | 已拍板 S1：本地分数映射名次（满分→1~3、70-99%→4~10、其余→11~1000）、同档取下限、VIP>=3 全领=该档×3、三箱同奖 pick 仅审计、每题奖励保留叠加且幂等；服务端结算尚未实现。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；`docs/plans/PARITY-F12-QUIZ-SETTLEMENT-TASK-LIST.md` | `PENDING_IMPL`：按拍板补服务端结算与幂等/边界测试。 |
+
+### 7.1 F-08 剩余 21 张未消费表（TD-SRV-046 明细）
+
+| 表名（行数） | 分诊状态 | 备注 |
+| --- | --- | --- |
+| `ladder_stamina_recovers`(12) | 待分诊 | `LadderUI.cs`/`RootUI.cs` 引用天梯体力恢复，需核对服务端是否接入 |
+| `craftworld_bet_choices`(36) | 待分诊 | 跨服竞猜选项 |
+| `craft_shop_items`(9) | 并入 F-04 | 随 TD-SRV-040 评估 |
+| `brawl_win_spiritbonuss`(29) | 待分诊 | 乱斗胜利精魄奖励 |
+| `brawl_streak_spiritbonuss`(33) | 待分诊 | 乱斗连胜精魄奖励 |
+| `brawl_break_bonuss`(25) | 待分诊 | 乱斗击破奖励 |
+| `ladder_bonusrank_bonuss`(50) | 待分诊 | 天梯名次奖励 |
+| `ladder_match_types`(80) | 待分诊 | 天梯匹配类型 |
+| `craft_bonuss`(42) | 待分诊 | 争霸奖励 |
+| `craftworld_bet_bonuss`(30) | 待分诊 | 跨服竞猜奖励 |
+| `craftworld_bet_point_params`(15) | 待分诊 | 跨服竞猜积分参数 |
+| `guild_shops`(8) | 待分诊 | 军团商店 |
+| `guild_shop_bonuss`(62) | 待分诊 | 军团商店奖励 |
+| `guild_salary_mods`(5) | 待分诊 | 军团俸禄修正 |
+| `guild_reputations`(10) | 待分诊 | 军团声望 |
+| `guild_war_bonuss`(10) | 待分诊 | 军团战奖励 |
+| `guild_babges`(10) | 待分诊 | 军团徽章 |
+| `guild_classs`(5) | 待分诊 | 军团职阶 |
+| `guild_message_types`(8) | 待分诊 | 军团消息类型 |
+| `bonus_templates`(6) | 待分诊 | 奖励模板 |
+| `bonuslists`(77) | 待分诊 | 奖励列表 |
+
+---
+
+## 八、已核实关闭 / 无债务记录（归档，不删除）
+
+| 编号 | 事项 | 结论与证据 | 状态 |
+| --- | --- | --- | --- |
+| TD-SRV-C01 | 驰援商店 41 项 `treasure_type` 映射 | `shopid=3` 的 41 项分布：1:1,10:1,30:1,36:1,38:1,4:7,53:4,57:1,60:13,69:1,88:1,91:6,92:2,94:1；全部命中 `ORIGINAL_TREASURE_REWARD_SPECS`（`packages/shared/src/formulas/wp12-content.ts:103-233`），无未映射类型。 | `VERIFIED_CLOSED` |
+| TD-SRV-C02 | 国战 `nation_rank_chests.require_rank` / `cost` | `require_rank` 与 `cost=contribution` 已按原版 `FameHallUI.cs:613-614,663-666,1161,1170` 证实并实现。 | `VERIFIED_CLOSED` |
+| TD-SRV-C03 | `GOLD` 资源语义 | `GOLD` 在 `wp7-economy.ts:53,150` 与 `enums.ts:185` 均为金币，不是元宝；驰援/幻影扣 `GOLD` 正确，仅 TD-SRV-007 注释漂移。 | `VERIFIED_CLOSED` |
+| TD-SRV-C04 | F-12 S1 决策 | 已拍板 S1 口径，属 `PENDING_IMPL`（见 TD-SRV-051），不再作为“未决问题”重复登记。 | `VERIFIED_CLOSED` |
+
+## 九、明确不在本册范围（非服务端）
+
+- 阶段 7 MuMu 12 的 16 项真机截图证据与 `ACCEPTANCE-RECORD.md` 补录（验收证据类，另按阶段 7 文档跟踪）。
+- 旧 15 骨退场（`apps/client/public/assets/models/heroes/` 396 文件）、核心武将 VO 48→312 条、D-01 三阶立绘与 Android APK 重建（美术/发版类，另按美术与发版文档跟踪）。
+- 纯前端视觉、动效、图标映射展示问题；一旦涉及服务端结算、发奖、扣费、解锁、库存/次数、迁移或数据一致性，仍须登记本册。
+
+---
+
+## 附：登记与关闭流程
+
+1. 开发/审计发现服务端待定问题，先查本册是否已有编号；无则追加 `TD-SRV-NNN`（连续编号，不复用）。
+2. 条目必须写清：玩法/功能、类型、现状、证据（原版表/文件行号或仓库 `file:line`）、状态与关闭条件。
+3. 派发任务单/提交说明/审计报告引用编号；实现关闭时更新状态、关闭证据与日期，禁止删除旧条目。
+4. 关闭后仍需保留“已核实关闭”记录，防止后续重复排查或误改。
