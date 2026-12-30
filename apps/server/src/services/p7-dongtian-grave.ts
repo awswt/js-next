@@ -29,7 +29,7 @@ import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { AppError, appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
-import { recordQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import { applyRewards, mergeRewards } from './rewards.js';
 
 /* -------------------------------------------------------------------------- */
@@ -1250,6 +1250,10 @@ export async function challengeGrave(
       conditionType: 36,
       now,
     });
+    // ref: 原版 activity_quest_templates id=15 tips='地宫打通第一关'；config.graves[0] 为首座皇陵
+    if (index === 0) {
+      await recordActivityQuestEvent(repos, tables, playerId, { templateIds: [15], now });
+    }
   }
   const playerState = await settlePlayerState(repos, tables, playerId, now);
 

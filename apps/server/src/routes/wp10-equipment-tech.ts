@@ -98,7 +98,7 @@ import {
   zhihengArtifact,
   type Wp10ActionOutcome,
 } from '../services/wp10-equipment-tech.js';
-import { recordQuestEvent } from '../services/quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from '../services/quests.js';
 import type { DbExecutor } from '../db/client.js';
 import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
 import {
@@ -256,6 +256,15 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
         newbieType: 3,
         now,
       });
+      // ref: 原版 activity_quest_templates id=11 need_clear_times=2 tips='强化两件装备至40级'
+      const enchantResult = outcome.result;
+      if (
+        enchantResult &&
+        enchantResult.kind === 'equipment-enchant' &&
+        enchantResult.enhanceLevel === 40
+      ) {
+        await recordActivityQuestEvent(repos, ctx.tables, playerId, { specialEvent: 'equip_to_40', now });
+      }
       return outcome;
     });
   });

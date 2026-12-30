@@ -144,6 +144,46 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
     expect(swapped.state.generalBook.deployedSlots).toEqual([
       { slot: 2, bookId: 'book_14', origId: 14 },
     ]);
+
+    // PARITY-F02：book_5/book_14 不累计 id12；只有明月联军（原版 general_book_templates id=22）累计
+    const actBefore = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+    expect(actBefore.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=12 tips='神将录-明月联军' need_clear_times=1
+    expect(actBefore.json().activityQuests.items.find((i: { id: number }) => i.id === 12).progress).toBe(0);
+
+    await setPlayer(app, auth.playerId, { level: 200, copper: 100_000_000 });
+    const mingyue = await action(app, headers, '/api/v1/p7/general-book/acquire', { bookId: 'book_22' });
+    expect(mingyue.result.origId).toBe(22);
+    const actAfter = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+    expect(actAfter.statusCode).toBe(200);
+    const item12 = actAfter.json().activityQuests.items.find((i: { id: number }) => i.id === 12);
+    expect(item12.progress).toBe(1);
+    expect(item12.claimable).toBe(true);
+    const dupBook = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/general-book/acquire',
+      headers,
+      payload: { bookId: 'book_22' },
+    });
+    expect(dupBook.statusCode).toBe(409);
+    const actAfterDup = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+    expect(actAfterDup.json().activityQuests.items.find((i: { id: number }) => i.id === 12).progress).toBe(1);
+    const claim12 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/12/claim',
+      headers,
+      payload: {},
+    });
+    expect(claim12.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=12 award_type=8 award_param=80000（玩家经验）
+    expect(claim12.json().rewards).toEqual([{ type: 'PLAYER_EXP', amount: 80000 }]);
+    const dupClaim12 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/12/claim',
+      headers,
+      payload: {},
+    });
+    expect(dupClaim12.statusCode).toBe(409);
   });
 
   it('名将录抽卡/升阶/批量解析/分解：防重复扣卡与资源不足回滚', async () => {

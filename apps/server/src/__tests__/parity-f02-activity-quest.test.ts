@@ -130,15 +130,15 @@ describe('PARITY-F02 activity_quest_templates', () => {
       expect(beforeClaim.statusCode).toBe(400);
       expect(beforeClaim.json().code).toBe('PREREQUISITE_NOT_MET');
 
-      // 主城降妖事件 activityId=15 → id2 进度累加（3 次达标）
+      // ref: js-origin device/activity_quest_templates.json id=2 need_clear_times=3 tips='击杀主城妖魔'（精确埋点在 clearCapitalMonster）
       for (let n = 0; n < 2; n += 1) {
         await app.context.db.withTransaction(async (tx) => {
-          await recordQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { activityId: 15, now: clock.now });
+          await recordActivityQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { templateIds: [2], now: clock.now });
         });
       }
       expect((await fetchActivity(app, auth.token)).items.find((i) => i.id === 2)!.progress).toBe(2);
       await app.context.db.withTransaction(async (tx) => {
-        await recordQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { activityId: 15, now: clock.now });
+        await recordActivityQuestEvent(createRepositories(tx), app.context.tables, auth.playerId, { templateIds: [2], now: clock.now });
       });
       expect((await fetchActivity(app, auth.token)).items.find((i) => i.id === 2)!.claimable).toBe(true);
 

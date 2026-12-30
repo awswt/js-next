@@ -207,6 +207,12 @@ describe('R3-B 31 地宫（皇陵探宝）', () => {
     expect(body.progress).toMatchObject({ cleared: false, clears: 0, pendingChests: 0 });
     expect(body.battleReport.summary?.winnerSide).not.toBe('PLAYER');
 
+    // 负向：战败不累计活动任务 id15「地宫打通第一关」
+    const actAfterLoss = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(actAfterLoss.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=15 tips='地宫打通第一关' need_clear_times=1
+    expect(actAfterLoss.json().activityQuests.items.find((i: { id: number }) => i.id === 15).progress).toBe(0);
+
     // 战败后开箱必须被拒绝
     const chest = await post(guest, '/api/v1/p7/dongtian-grave/chest/claim', { graveId: 'grave_1' });
     expect(chest.statusCode).toBe(409);
@@ -243,6 +249,21 @@ describe('R3-B 31 地宫（皇陵探宝）', () => {
     expect(body.progress.clears).toBe(1);
     expect(body.progress.firstClearedAt).toBe(currentNowMs);
     expect(body.progress.pendingChests).toBe(1);
+
+    // 正向：grave_1 通关累计活动任务 id15，可领并重复领幂等
+    const actAfterWin = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(actAfterWin.statusCode).toBe(200);
+    const item15 = actAfterWin.json().activityQuests.items.find((i: { id: number }) => i.id === 15);
+    expect(item15.progress).toBe(1);
+    expect(item15.claimable).toBe(true);
+    const claim15 = await post(guest, '/api/v1/activity/quest-templates/15/claim', {});
+    expect(claim15.statusCode, claim15.body).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=15 award_type=45 award_param=200 gem_shard
+    expect(JSON.parse(claim15.body).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'gem_shard', currencyLabel: '宝石碎片', amount: 200 },
+    ]);
+    const dupClaim15 = await post(guest, '/api/v1/activity/quest-templates/15/claim', {});
+    expect(dupClaim15.statusCode).toBe(409);
 
     // 奖励构成：铜钱/灵晶/玄铁/强化石（来自配置表）
     const xuantie = body.rewards.find((r) => r.type === 'ITEM' && r.itemId === 'item_mat_xuantie');

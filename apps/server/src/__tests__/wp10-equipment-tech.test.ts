@@ -1457,6 +1457,61 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     expect(maxed.json()).toMatchObject({ code: 'CONFLICT', message: '装备已达附魔上限' });
   });
 
+  it('PARITY-F02：两件装备强化至 40 级累计活动任务 id11；39 级/41 级不计，领奖入账且重复领幂等', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await seedMaterials(guest.playerId, { item_mat_enhance_stone: 500 });
+    const state = await getState(guest.headers);
+    const weapon = state.equipment.find((row) => row.equipmentType === 1)!;
+    const armor = state.equipment.find((row) => row.equipmentType === 2)!;
+    expect(weapon && armor).toBeTruthy();
+
+    // 负向：两件装备停在 39 级时尚未达成 id11（need_clear_times=2）
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp10_player_equipment SET enhance_level = 39 WHERE id IN (?, ?) AND player_id = ?',
+      args: [weapon.id, armor.id, guest.playerId],
+    });
+    const actBefore = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(actBefore.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=11 need_clear_times=2 tips='强化两件装备至40级'
+    expect(actBefore.json().activityQuests.items.find((i: { id: number }) => i.id === 11).progress).toBe(0);
+    const earlyClaim = await postMutation('/api/v1/activity/quest-templates/11/claim', guest.headers, {});
+    expect(earlyClaim.statusCode).toBe(400);
+    expect(earlyClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    // 正向 1：武器 39→40 计 1 件
+    const w40 = await expectMutation('/api/v1/equipment/' + weapon.id + '/enchant', guest.headers);
+    expect(w40.result).toMatchObject({ kind: 'equipment-enchant', enhanceLevel: 40 });
+    const act1 = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    const item11After1 = act1.json().activityQuests.items.find((i: { id: number }) => i.id === 11);
+    expect(item11After1.progress).toBe(1);
+    expect(item11After1.claimable).toBe(false);
+
+    // 负向：继续强化到 41 不再累计（仅 40 级达标计一次）
+    const w41 = await expectMutation('/api/v1/equipment/' + weapon.id + '/enchant', guest.headers);
+    expect(w41.result).toMatchObject({ kind: 'equipment-enchant', enhanceLevel: 41 });
+    const act2 = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(act2.json().activityQuests.items.find((i: { id: number }) => i.id === 11).progress).toBe(1);
+
+    // 正向 2：盔甲 39→40 计第 2 件 → 达标可领
+    const a40 = await expectMutation('/api/v1/equipment/' + armor.id + '/enchant', guest.headers);
+    expect(a40.result).toMatchObject({ kind: 'equipment-enchant', enhanceLevel: 40 });
+    const act3 = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    const item11After2 = act3.json().activityQuests.items.find((i: { id: number }) => i.id === 11);
+    expect(item11After2.progress).toBe(2);
+    expect(item11After2.claimable).toBe(true);
+
+    const walletBefore = await balances(guest.playerId);
+    const claim11 = await postMutation('/api/v1/activity/quest-templates/11/claim', guest.headers, {});
+    expect(claim11.statusCode, claim11.body).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=11 award_type=4 award_param=100000（铜钱）
+    expect(claim11.json().rewards).toEqual([{ type: 'COPPER', amount: 100000 }]);
+    expect((await balances(guest.playerId)).copper).toBe(walletBefore.copper + 100000);
+    const dup11 = await postMutation('/api/v1/activity/quest-templates/11/claim', guest.headers, {});
+    expect(dup11.statusCode).toBe(409);
+    expect((await balances(guest.playerId)).copper).toBe(walletBefore.copper + 100000);
+  });
+
   it('08 采石（对照原版 EnchantUI / vip_templates / sc_player_refresh_fiveclock）：时段窗口、VIP 金镐次数、银镐购买上限、龙脉保护、连抽与跨天 05:00 重置', async () => {
     const guest = await createGuest();
     await unlockClean(guest.playerId);
