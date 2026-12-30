@@ -1068,6 +1068,11 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
     expect(abandoned.run.status).toBe('ABANDONED');
     expect(abandoned.run.finishedAt).not.toBeNull();
     expect((await runRow(h, 1))?.status).toBe('ABANDONED');
+    // 负向：仅 SETTLE 放弃（未真实通关）不累计活动任务 id18「寻游25级通关」
+    const actAfterAbandon = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actAfterAbandon.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=18 tips='寻游25级通关' need_clear_times=1
+    expect(actAfterAbandon.json().activityQuests.items.find((i: { id: number }) => i.id === 18).progress).toBe(0);
     list = await getJson(h, '/api/v1/maze/list', (value) => TrialMazeListResponseSchema.parse(value));
     expect(list.mazes.find((item) => item.trialId === 1)!.status).toBe('ABANDONED');
     const nextAfterAbandon = list.mazes.find((item) => item.trialId === 2)!;
@@ -1083,6 +1088,30 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
     expect(finished.run.status, finished.message).toBe('FINISHED');
     expect(finished.run.finishedAt).not.toBeNull();
     expect((await runRow(h, 1))?.status).toBe('FINISHED');
+    // 正向：trialId 1 = 寻游迷宫1（type=1 level=25）真实抵达出口 FINISHED → id18 progress=1 可领，领奖幂等
+    const actAfterFinish = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actAfterFinish.statusCode).toBe(200);
+    const item18 = actAfterFinish.json().activityQuests.items.find((i: { id: number }) => i.id === 18);
+    expect(item18.progress).toBe(1);
+    expect(item18.claimable).toBe(true);
+    const claim18 = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/18/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(claim18.statusCode, claim18.body).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=18 award_type=37 award_param=20 enchant_pick
+    expect(claim18.json().rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'enchant_pick', currencyLabel: '银采石镐', amount: 20 },
+    ]);
+    const dup18 = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/18/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(dup18.statusCode).toBe(409);
     list = await getJson(h, '/api/v1/maze/list', (value) => TrialMazeListResponseSchema.parse(value));
     expect(list.mazes.find((item) => item.trialId === 1)!.status).toBe('FINISHED');
     const nextAfterFinish = list.mazes.find((item) => item.trialId === 2)!;

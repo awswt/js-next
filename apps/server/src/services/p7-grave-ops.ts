@@ -47,7 +47,7 @@ import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
-import { recordQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import { applyRewards, mergeRewards } from './rewards.js';
 import {
   challengeGrave,
@@ -1021,6 +1021,10 @@ export async function battleGraveTroop(
   }
   if (won && cleared) {
     await recordQuestEvent(repos, tables, playerId, { activityId: 17, uiButtonId: 50, conditionType: 36, now });
+    // ref: 原版 activity_quest_templates id=15 tips='地宫打通第一关'；仅首座皇陵最终部队通关计数
+    if (graveId === config.graves[0]?.id) {
+      await recordActivityQuestEvent(repos, tables, playerId, { templateIds: [15], now });
+    }
   }
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   const state = await readGraveInfo(exec, playerId, today, raw.rules.graveChestsPerRound);

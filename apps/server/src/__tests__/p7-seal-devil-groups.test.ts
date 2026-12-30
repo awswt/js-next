@@ -844,4 +844,59 @@ describe('R3-B 36 封魔 · 组队协作副本（原版协议语义）', () => {
       expect(res.statusCode, `action=${action}`).toBe(404);
     }
   });
+
+  it('PARITY-F02：组队通关普通白虎（seal_boss_2 波次1）全队成员各累计活动任务 id10；非普通白虎不计数，领奖幂等', async () => {
+    const leader = await createReadyGuest(40, 200);
+    const mate = await createReadyGuest(40, 200);
+    await app.context.db.client.execute({
+      sql: 'UPDATE player_heroes SET star = 6 WHERE player_id IN (?, ?)',
+      args: [leader.playerId, mate.playerId],
+    });
+    const getItem10 = async (headers: Record<string, string>) => {
+      const res = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+      expect(res.statusCode, res.body).toBe(200);
+      return (JSON.parse(res.body) as { activityQuests: { items: { id: number; progress: number; claimable: boolean }[] } })
+        .activityQuests.items.find((i) => i.id === 10)!;
+    };
+
+    // 负向：seal_boss_1 波次1 取胜不累计 id10「四象封魔-白虎（普通）」
+    const other = (await createGroup(leader.headers, { bossId: 'seal_boss_1', waveIndex: 1 })).group;
+    await joinGroup(mate.headers, { groupId: other.id });
+    await setReady(mate.headers, other.id, true);
+    const otherFight = await fightGroup(leader.headers, other.id);
+    expect(otherFight.won).toBe(true);
+    expect((await getItem10(leader.headers)).progress).toBe(0);
+    expect((await getItem10(mate.headers)).progress).toBe(0);
+
+    // 正向：seal_boss_2 波次1（组队·白虎（普通））取胜 → 队长与队员各 progress=1 可领
+    const created = (await createGroup(leader.headers, { bossId: 'seal_boss_2', waveIndex: 1 })).group;
+    await joinGroup(mate.headers, { groupId: created.id });
+    await setReady(mate.headers, created.id, true);
+    const res = await fightGroup(leader.headers, created.id);
+    expect(res.won).toBe(true);
+    for (const member of [leader, mate]) {
+      const item = await getItem10(member.headers);
+      // ref: js-origin device/activity_quest_templates.json id=10 tips='四象封魔-白虎（普通）' need_clear_times=1
+      expect(item.progress).toBe(1);
+      expect(item.claimable).toBe(true);
+    }
+    const claim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/10/claim',
+      headers: leader.headers,
+      payload: {},
+    });
+    expect(claim.statusCode, claim.body).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=10 award_type=38 award_param=200 soul_blue
+    expect(JSON.parse(claim.body).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'soul_blue', currencyLabel: '蓝魂', amount: 200 },
+    ]);
+    const dup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/10/claim',
+      headers: leader.headers,
+      payload: {},
+    });
+    expect(dup.statusCode).toBe(409);
+  });
 });

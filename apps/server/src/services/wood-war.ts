@@ -39,6 +39,7 @@ import { AppError, appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState } from './player-state.js';
 import { applyRewards } from './rewards.js';
+import { recordActivityQuestEvent } from './quests.js';
 import { loadWave7Seed } from './wave7-seeds.js';
 import {
   simulateWoodWarRun,
@@ -628,6 +629,11 @@ async function runSuccessfulWoodWarBattle(
     totalDamage: sim.totalDamage,
     achievedAt: now,
   });
+
+  // ref: 原版 activity_quest_templates id=16 tips='木人等级突破第二层'；通关第 1 层后下次挑战等级升至第 2 层
+  if (levelFinished && woodWarLayerIndex(cfg, nextChallengeLevel) >= 2) {
+    await recordActivityQuestEvent(repos, tables, playerId, { specialEvent: 'dummy_floor2', now });
+  }
 
   return {
     sim,

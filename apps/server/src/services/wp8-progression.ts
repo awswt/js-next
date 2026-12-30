@@ -87,6 +87,7 @@ import { buildEnemyUnits, createBattleUnitSnapshot } from '../domain/battle-unit
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
+import { recordActivityQuestEvent } from './quests.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { loadWp8ProgressionPack } from './wp8-config.js';
@@ -896,6 +897,10 @@ export async function acquireGeneralBook(
     updatedAt: now,
   });
   await settlePlayerState(repos, loadedTables, playerId, now);
+  // ref: 原版 general_templates id=22 明月 / general_group_bonus id=3 明月联军；activity_quest_templates id=12 tips='神将录-明月联军'
+  if (origId === 22) {
+    await recordActivityQuestEvent(repos, loadedTables, playerId, { specialEvent: 'mingyue_army_clear', now });
+  }
   return {
     bookId,
     origId,

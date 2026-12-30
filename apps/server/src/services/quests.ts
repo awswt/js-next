@@ -1073,10 +1073,10 @@ async function recordActivityQuestFromQuestEvent(
   const activityIds = input.activityId !== undefined ? [input.activityId] : [];
   const hasActivity = (id: number) => activityIds.includes(id);
   const opts = { now: input.now, delta: input.delta };
-  // 每日活跃同源埋点（ref: device/activitys.json）：15 主城降妖, 13 参加比武大会, 20 同盟捐献
-  if (hasActivity(15)) await recordActivityQuestEvent(repos, tables, playerId, { ...opts, templateIds: [2] });
+  // 每日活跃同源埋点（ref: device/activitys.json）：13 参加比武大会
+  // id2 主城妖魔改由 wave6c clearCapitalMonster 精确埋点（BEAST 为岛屿妖兽事件，不代表主城妖魔）；
+  // id4/8/14 同盟高级捐献改由 wp13 donateGuild 在 GOLD 档精确埋点（不能任意档位触发）。
   if (hasActivity(13)) await recordActivityQuestEvent(repos, tables, playerId, { ...opts, templateIds: [6] });
-  if (hasActivity(20)) await recordActivityQuestEvent(repos, tables, playerId, { ...opts, templateIds: [4, 8, 14] });
 }
 
 function buildActivityResponse(

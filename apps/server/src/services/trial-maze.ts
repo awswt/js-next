@@ -60,6 +60,7 @@ import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards, mergeRewards } from './rewards.js';
+import { recordActivityQuestEvent } from './quests.js';
 
 /* -------------------------------------------------------------------------- */
 /* 常量                                                                        */
@@ -2518,6 +2519,15 @@ export async function applyTrialMazeAction(
       outcome.rewards = [];
     }
     await saveIfNeeded();
+    // ref: 原版 activity_quest_templates id=18 tips='寻游25级通关'；type=1 为寻游关卡，level=25
+    if (
+      outcome.result === TRIAL_MAZE_RESULT.OK &&
+      run.status === 'FINISHED' &&
+      maze.type === 1 &&
+      maze.level === 25
+    ) {
+      await recordActivityQuestEvent(repos, deps.tables, playerId, { specialEvent: 'maze_25_clear', now });
+    }
     const playerState = await settlePlayerState(repos, deps.tables, playerId, now);
     return {
       action,

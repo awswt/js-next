@@ -188,6 +188,11 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     expect(donated.guild.contribution).toBe(1000);
     expect(donated.playerState.player.copper).toBe(copperBefore - 2000);
 
+    // PARITY-F02：仅 GOLD 高级捐献累计 id4/8/14；COPPER 普通捐献不累计
+    const actAfterCopper = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: member.headers });
+    expect(actAfterCopper.statusCode).toBe(200);
+    expect(actAfterCopper.json().activityQuests.items.find((i: { id: number }) => i.id === 4).progress).toBe(0);
+
     const techRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp13/guilds/me/tech/1/upgrade',
@@ -244,6 +249,20 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     expect(duplicateClaim.statusCode).toBe(409);
     expect(await copperOf(member)).toBe(claimed.playerState.player.copper);
+
+    // PARITY-F02：仅 GOLD 高级捐献累计 id4/8/14（放在贡献数值断言之后，避免 +1000 同盟贡献影响科技升级断言）
+    const goldDonateRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/donate',
+      headers: member.headers,
+      payload: { resource: 'GOLD', amount: 100 },
+    });
+    expect(goldDonateRes.statusCode).toBe(200);
+    const actAfterGold = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: member.headers });
+    // ref: js-origin device/activity_quest_templates.json id=4/8/14 tips='同盟高级捐献' need_clear_times=1
+    for (const id of [4, 8, 14]) {
+      expect(actAfterGold.json().activityQuests.items.find((i: { id: number }) => i.id === id).progress).toBe(1);
+    }
 
     const kickRes = await app.inject({
       method: 'POST',

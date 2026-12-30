@@ -615,6 +615,12 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
     );
     expect(Number(ledgerAfter[0]?.count)).toBe(1);
 
+    // PARITY-F02：主城清剿精确累计 id2（击杀主城妖魔 need_clear_times=3），幂等重复清剿不重复计数
+    const actRes = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers });
+    expect(actRes.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=2 need_clear_times=3 tips='击杀主城妖魔'
+    expect(actRes.json().activityQuests.items.find((i: { id: number }) => i.id === 2).progress).toBe(1);
+
     // 已清剿的怪物不可再次战斗
     const reBattle = await h.app.inject({
       method: 'POST',
