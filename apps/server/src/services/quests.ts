@@ -35,7 +35,6 @@ import {
   type NewbieQuestRow,
   type NewbieQuestTypeRow,
   type QuestRefreshTypeRow,
-  type QuestRewardRow,
   type QuestTableRow,
   type QuestView,
   type QuestsParityFile,
@@ -81,7 +80,6 @@ interface QuestIndex {
   questTypesById: Map<number, QuestsParityFile['questTypes'][number]>;
   conditionTypesById: Map<number, QuestsParityFile['questConditionTypes'][number]>;
   refreshTypesById: Map<number, QuestRefreshTypeRow>;
-  rewardsByQuest: Map<string, QuestRewardRow[]>;
   newbieById: Map<string, NewbieQuestRow>;
   newbieTypesByTypeId: Map<number, NewbieQuestTypeRow>;
   activityById: Map<number, ActivityRow>;
@@ -109,7 +107,6 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     questTypesById: new Map(parity.questTypes.map((row) => [row.id, row])),
     conditionTypesById: new Map(parity.questConditionTypes.map((row) => [row.id, row])),
     refreshTypesById,
-    rewardsByQuest: new Map(),
     newbieById: new Map(parity.newbieQuests.map((row) => [String(row.idnewbie_quest), row])),
     // device 表已 ZigZag 解码：newbie_quest_type 直接使用 1..14，不再做 /2 或 *2 映射。
     newbieTypesByTypeId: new Map(
@@ -122,12 +119,6 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     ),
     achievementsById: new Map(parity.achievements.map((row) => [row.idachievement, row])),
   };
-  for (const reward of parity.questRewards) {
-    const key = String(reward.idquest);
-    const rows = index.rewardsByQuest.get(key);
-    if (rows) rows.push(reward);
-    else index.rewardsByQuest.set(key, [reward]);
-  }
   questIndexCache.set(tables, index);
   return index;
 }
@@ -776,32 +767,6 @@ function numField(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-const activityQuestEnsureByExec = new WeakMap<object, Promise<void>>();
-
-async function ensureActivityQuestTablesOnExec(exec: unknown): Promise<void> {
-  const key = exec as object;
-  const existing = activityQuestEnsureByExec.get(key);
-  if (existing) return existing;
-  const pending = (async () => {
-    const isPg = (exec as { constructor?: { name?: string } })?.constructor?.name?.toLowerCase().includes('pg') ?? false;
-    const big = isPg ? 'BIGINT' : 'INTEGER';
-    const ddls = [
-      `CREATE TABLE IF NOT EXISTS p9_activity_quest_claims (player_id TEXT NOT NULL, template_id INTEGER NOT NULL, claimed_at ${big} NOT NULL, PRIMARY KEY (player_id, template_id))`,
-      `CREATE TABLE IF NOT EXISTS p9_activity_quest_progress (player_id TEXT NOT NULL, template_id INTEGER NOT NULL, count ${big} NOT NULL DEFAULT 0, updated_at ${big} NOT NULL, PRIMARY KEY (player_id, template_id))`,
-    ];
-    for (const ddl of ddls) {
-      await queryActivityQuestRaw(exec, ddl);
-    }
-  })();
-  activityQuestEnsureByExec.set(key, pending);
-  try {
-    await pending;
-  } catch (error) {
-    activityQuestEnsureByExec.delete(key);
-    throw error;
-  }
-}
-
 type ActivityQuestRawExec = {
   execute?: (query: ReturnType<typeof sql.raw>) => Promise<{ rows?: unknown[] }>;
   run?: (query: ReturnType<typeof sql.raw>) => Promise<{ rows?: unknown[] }>;
@@ -860,14 +825,17 @@ function buildActivityQuestsViewFromRows(
               .every((t) => finishedById.get(t.id) === true)
           : progress >= target;
       const reward = mapActivityQuestReward(row.award_type, row.award_param) ?? { type: 'COPPER' as const, amount: 1 };
+      const batchBonus = row.id === 19 || row.id === 20 || row.id === 21;
       return {
         id: row.id,
         dayIndex,
         needClearTimes: row.need_clear_times,
+        target,
         progress: Math.min(target, progress),
         tips: row.tips,
         descText: row.desc ? (ACTIVITY_QUEST_DESC_TEXT[row.id] ?? '') : '',
         reward,
+        batchBonus,
         finished,
         claimed,
         claimable: !claimed && !expired && finished,
@@ -908,7 +876,6 @@ async function readActivityQuestState(
   playerId: string,
   now: number,
 ): Promise<{ createdAt: number; progress: ActivityQuestProgressInfo[]; claims: ActivityQuestClaimInfo[] }> {
-  await ensureActivityQuestTablesOnExec(repos.exec);
   const player = await repos.players.findById(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const [pRows, cRows] = await Promise.all([
@@ -950,7 +917,6 @@ export async function claimActivityQuestTemplate(
   const templates = getQuestIndex(tables).parity.activityQuestTemplates;
   const def = templates.find((t) => t.id === templateId);
   if (!def) throw appError('NOT_FOUND', '活跃任务模板不存在: ' + templateId, { templateId });
-  await ensureActivityQuestTablesOnExec(repos.exec);
   // 事务内先锁玩家行串行化同账号并发领奖
   await repos.players.findByIdForUpdate(playerId);
   const viewBefore = await getActivityQuestsView(repos, tables, playerId, now);
@@ -1037,7 +1003,6 @@ export async function recordActivityQuestEvent(
 ): Promise<void> {
   const ids = input.templateIds ?? (input.specialEvent ? SPECIAL_EVENT_TEMPLATE_IDS[input.specialEvent] : []);
   if (ids.length === 0) return;
-  await ensureActivityQuestTablesOnExec(repos.exec);
   const player = await repos.players.findById(playerId);
   if (!player) return;
   const baseMs = activityQuestRefreshBaseMs(player.createdAt);

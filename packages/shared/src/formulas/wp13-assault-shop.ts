@@ -70,7 +70,6 @@ export function buildAssaultShopItemViews(
       : (src as Readonly<Record<number, number>>)[id];
     return Math.max(0, Math.floor(Number(raw ?? 0)));
   };
-  const byQuality = new Map<number, ReturnType<typeof view>[]>([] as never);
   const view = (item: NormalizedAssaultShopItem) => {
     const bought = readBought(item.id);
     const remaining = item.purchaseLimit === 0 ? null : Math.max(0, item.purchaseLimit - bought);
@@ -91,7 +90,6 @@ export function buildAssaultShopItemViews(
     list.push(view(item));
     grouped.set(item.quality, list);
   }
-  void byQuality;
   return Array.from(grouped.keys()).sort((a, b) => a - b).map((quality) => ({ quality, items: grouped.get(quality)! }));
 }
 

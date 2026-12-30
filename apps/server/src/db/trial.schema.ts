@@ -8,8 +8,6 @@ import { ensureWave7ModuleSchema } from './wave7-ddl.js';
  */
 export function ensureTrialSchema(handle: DatabaseHandle): Promise<void> {
   return ensureWave7ModuleSchema(handle, 'parity-f01-trial', ({ big }) => {
-    const boolType = 'INTEGER';
-    void boolType;
     return [
       `CREATE TABLE IF NOT EXISTS p9_trial_profiles (
         player_id TEXT PRIMARY KEY NOT NULL,

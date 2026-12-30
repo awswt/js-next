@@ -2,13 +2,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  INITIAL_MAIN_HERO_DIVINE_SOUL,
-  INITIAL_MAIN_HERO_PRACTICE,
   Wp13AssaultShopBuyResponseSchema,
   arenaSeasonKey,
   buildAssaultShopItemViews,
   canonicalizeHeroGid,
-  parseWp10InstanceCurrencyId,
+  rewardGrantToReward,
   resolveAssaultShopBuy,
   resolveCurrentAssaultShopId,
   resolveTreasureReward,
@@ -17,12 +15,11 @@ import {
   type Wp13AssaultShopBuyRequest,
   type Wp13AssaultShopBuyResponse,
   type Wp13AssaultShopStateResponse,
-  type Wp7RewardGrant,
 } from '@js/shared';
-import { SERVER_ROOT, type LoadedTables } from '../config/table-loader.js';
+import { SERVER_ROOT } from '../config/table-loader.js';
 import type { AppContext } from '../context.js';
 import type { DbExecutor } from '../db/client.js';
-import { createRepositories, type Repositories } from '../db/repositories.js';
+import { createRepositories } from '../db/repositories.js';
 import { ensureAssaultShopSchema } from '../db/wp13-assault-shop.schema.js';
 import { AppError, appError } from '../lib/errors.js';
 import { grantPremiumGeneralAward } from './hero-systems.js';
@@ -100,55 +97,14 @@ function windowEndsAt(nowMs: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0);
 }
 
-function rewardToGrantResponse(grant: Wp7RewardGrant): Reward {
-  switch (grant.kind) {
-    case 'COPPER':
-    case 'GOLD':
-    case 'SPIRIT':
-    case 'STAMINA':
-    case 'FRIENDSHIP':
-    case 'PLAYER_EXP':
-      return { type: grant.kind, amount: grant.amount };
-    case 'ITEM':
-      return { type: 'ITEM', itemId: grant.key, amount: grant.amount };
-    case 'CURRENCY':
-    case 'PRACTICE':
-    case 'DIVINE_SOUL':
-      return { type: 'CURRENCY', amount: grant.amount, currencyId: grant.key, currencyLabel: grant.label };
-  }
-}
-
 function previewReward(row: { treasureType: number; param0: number; param1: number }): Reward {
   if (row.treasureType === 0) {
     const gid = canonicalizeHeroGid(row.param0);
     return { type: 'CURRENCY', amount: row.param1, currencyId: `hero:hero_gen_${gid}`, currencyLabel: `武将${gid}` };
   }
   const resolved = resolveTreasureReward(row.treasureType, Math.max(1, row.param1), row.param0 || undefined);
-  if (resolved.ok) return rewardToGrantResponse(resolved.grant);
+  if (resolved.ok) return rewardGrantToReward(resolved.grant);
   return { type: 'CURRENCY', amount: Math.max(1, row.param1), currencyId: 'assault_reward', currencyLabel: '强袭奖励' };
-}
-
-async function applyOneGrant(
-  repos: Repositories,
-  tables: LoadedTables,
-  playerId: string,
-  grant: Wp7RewardGrant,
-  now: number,
-): Promise<Reward> {
-  if (grant.kind === 'CURRENCY' && !parseWp10InstanceCurrencyId(grant.key)) {
-    await repos.wp7.currencies.add(playerId, grant.key, grant.amount, now);
-    return rewardToGrantResponse(grant);
-  }
-  if (grant.kind === 'PRACTICE' || grant.kind === 'DIVINE_SOUL') {
-    const current = await repos.mainHero.getCurrencies(playerId);
-    const practice = (current?.practice ?? INITIAL_MAIN_HERO_PRACTICE) + (grant.kind === 'PRACTICE' ? grant.amount : 0);
-    const divineSoul = (current?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL) + (grant.kind === 'DIVINE_SOUL' ? grant.amount : 0);
-    await repos.mainHero.upsertCurrencies(playerId, practice, divineSoul, now);
-    return rewardToGrantResponse(grant);
-  }
-  const reward = rewardToGrantResponse(grant);
-  await applyRewards(repos, tables, playerId, [reward], now);
-  return reward;
 }
 
 async function ensureProfileRow(
@@ -165,8 +121,7 @@ async function ensureProfileRow(
      ON CONFLICT (player_id, season_key) DO NOTHING`,
     [playerId, seasonKey, now],
   );
-  const lock = ''
-  const rows = await q(tx, `SELECT score FROM p9_wp13_assault_profiles WHERE player_id = ? AND season_key = ?${lock}`, [playerId, seasonKey]);
+  const rows = await q(tx, 'SELECT score FROM p9_wp13_assault_profiles WHERE player_id = ? AND season_key = ?', [playerId, seasonKey]);
   return { score: Math.max(0, Math.floor(num(rows[0], 'score', 0))) };
 }
 
@@ -178,10 +133,9 @@ async function syncShopWallet(
   now: number,
 ): Promise<{ cumulativeScore: number; shopScore: number; windowKey: string }> {
   const profile = await ensureProfileRow(tx, playerId, seasonKey, now);
-  const lock = '';
   const existing = await q(
     tx,
-    `SELECT shop_score, period_score FROM p9_wp13_assault_shop_state WHERE player_id = ? AND season_key = ?${lock}`,
+    'SELECT shop_score, period_score FROM p9_wp13_assault_shop_state WHERE player_id = ? AND season_key = ?',
     [playerId, seasonKey],
   );
   const windowKey = `${seasonKey}:g${groupId}`;
@@ -278,13 +232,6 @@ export async function buyAssaultShopItem(
       }
     }
     const wallet = await syncShopWallet(tx, playerId, seasonKey, groupId, now);
-    const itemNorm = buildAssaultShopItemViews(groupRows, {
-      assaultShopId: groupId,
-      currentLevel: player.level,
-      currentScore: wallet.shopScore,
-    }).flatMap((g) => g.items).find((it) => it.id === body.itemId);
-    if (!itemNorm) throw appError('SHOP_ITEM_UNAVAILABLE', '当期商店不存在该商品');
-
     const boughtRows = await q(
       tx,
       `SELECT buy_count FROM p9_wp13_assault_shop_purchases
@@ -334,7 +281,8 @@ export async function buyAssaultShopItem(
     } else {
       const resolved = resolveTreasureReward(check.item.treasureType, totalAmount, check.item.param0 || undefined);
       if (!resolved.ok) throw appError('SHOP_ITEM_UNAVAILABLE', resolved.reason);
-      rewards.push(await applyOneGrant(repos, ctx.tables, playerId, resolved.grant, now));
+      const granted = await applyRewards(repos, ctx.tables, playerId, [rewardGrantToReward(resolved.grant)], now);
+      rewards.push(...granted);
     }
 
     const remaining = check.item.purchaseLimit === 0 ? null : Math.max(0, check.item.purchaseLimit - check.newGot);

@@ -173,6 +173,11 @@ export function WelfarePanel() {
 
   useEffect(loadWelfare, []);
   useEffect(loadQuestData, []);
+  // 服务端 activityQuests.dayIndex 是当前生效批次，切换数据时同步选中批次。
+  const serverActivityQuestDay = activityData?.activityQuests?.dayIndex;
+  useEffect(() => {
+    if (serverActivityQuestDay) setActivityQuestDay(serverActivityQuestDay);
+  }, [serverActivityQuestDay]);
 
   const handleActivityQuestTemplateClaim = async (id: number) => {
     if (busy) return;
@@ -758,10 +763,10 @@ export function WelfarePanel() {
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-[13px] font-semibold text-gold-100">活跃任务</h3>
                           {(() => {
-                            const currentBatch =
-                              activityData.activityQuests.batches.find(
-                                (batch) => batch.deadlineAt > 0 && batch.remainingSeconds > 0,
-                              ) ?? activityData.activityQuests.batches[activityData.activityQuests.batches.length - 1];
+                            const quests = activityData.activityQuests;
+                            const currentBatch = quests.batches.find(
+                              (batch) => batch.dayIndex === quests.dayIndex,
+                            );
                             return currentBatch ? (
                               <span className="text-[11px] text-mist-300">
                                 当前第 {currentBatch.dayIndex} 批 · 剩余 {formatDurationText(currentBatch.remainingSeconds)}
@@ -785,11 +790,9 @@ export function WelfarePanel() {
                           {activityData.activityQuests.items
                             .filter((item) => item.dayIndex === activityQuestDay)
                             .map((item) => {
-                              const isBatchBonus = item.id === 19 || item.id === 20 || item.id === 21;
-                              const displayTarget = item.id === 5 || item.id === 7 || item.id === 13 ? 99 : item.needClearTimes;
-                              const progressText = isBatchBonus
-                                ? '完成本批全部任务后领取 100 金钻'
-                                : `${Math.min(item.progress, displayTarget)}/${displayTarget}`;
+                              const progressText = item.batchBonus
+                                ? '完成本批全部任务后可领取'
+                                : `${item.progress}/${item.target}`;
                               return (
                                 <div
                                   key={item.id}

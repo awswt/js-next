@@ -23,11 +23,14 @@ import {
   resolveServerOpenTrialExp,
   resolveTrialBonus,
   resolveTreasureReward,
+  rewardGrantToReward,
   simulateBattle,
   trialServerOpenRefreshDay,
   validateTrialSeed,
   TRIAL_RAPID_GOLD_COST,
   TRIAL_RAPID_VIP_FREE_LEVEL,
+  TRIAL_CHEST_COUNT,
+  TRIAL_MAX_LEVEL,
   TRIAL_STAMINA_MAX,
   type Reward,
   type TrialBattleResponse,
@@ -85,11 +88,10 @@ export function trialDayKey(now: number): string {
 
 /** 原版 4×4 站位 location(0..15) 映射到本工程 3×3 九宫格 slot(0..8)（同 orange-fairy 映射）。 */
 function locationToSlot(location: number): number {
-  const table = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const row = Math.floor(location / 4);
   const col = location % 4;
   if (row < 3) return row * 3 + Math.min(2, col);
-  return table[location % 9] ?? 0;
+  return location % 9;
 }
 
 interface ProfileRow {
@@ -300,12 +302,6 @@ function bonusPreviewFor(row: TrialSeed['bonusLevels'][number]): TrialStateRespo
   };
 }
 
-async function bonusRowAt(tables: LoadedTables, levelIndex: number) {
-  const seed = await loadTrialSeed(tables);
-  const idx = Math.min(Math.max(1, levelIndex), 5) - 1;
-  return seed.bonusLevels[idx]!;
-}
-
 export async function getTrialState(deps: TrialServiceDeps, playerId: string, now: number): Promise<TrialStateResponse> {
   await ensureTrialSchema(deps.db);
   const seed = await loadTrialSeed(deps.tables);
@@ -316,7 +312,7 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
     const cats = dailySlotCategories(seed, playerId, p.refreshDateKey);
     const openDay = trialServerOpenRefreshDay(deps.serverOpenTime && deps.serverOpenTime > 0 ? deps.serverOpenTime : now, now);
     const exp = resolveServerOpenTrialExp(seed.serverOpenAwards, openDay);
-    const bonusLevel = p.curLevel <= 5 ? p.curLevel : 5;
+    const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.curLevel);
     const bossId = p.bossId || 125; // ref: campaigns 125 晋级挑战 (task list §4.1 campaigns[2])
     return {
       curLevel: p.curLevel,
@@ -327,7 +323,7 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
       boss: { id: bossId, killed: p.bossKilled > 0, cd: Math.max(0, p.bossCd - Math.floor(now / 1000)), loseTimes: p.bossLoseTimes },
       slots: computeDailySlots(p, cats, seed),
       bonus: bonusPreviewFor(seed.bonusLevels[bonusLevel - 1]!),
-      serverOpen: exp !== null ? { day: openDay, exp, claimable: p.chestGot >= 5 && !p.serverOpenAwardDays.includes(openDay) } : null,
+      serverOpen: exp !== null ? { day: openDay, exp, claimable: p.chestGot >= TRIAL_CHEST_COUNT && !p.serverOpenAwardDays.includes(openDay) } : null,
     };
   });
 }
@@ -345,7 +341,7 @@ export async function getTrialCampaign(deps: TrialServiceDeps, playerId: string,
     if (slotIdx > p.curLevel - 1) {
       throw appError('PREREQUISITE_NOT_MET', '请先完成当前试炼层再挑战后续关卡', { slotIndex: slotIdx, curLevel: p.curLevel });
     }
-    return buildCampaignView(tx, playerId, seed, campaignId, categoryId, cat.name, stage, p, now);
+    return buildCampaignView(tx, playerId, seed, campaignId, categoryId, cat.name, stage, now);
   });
 }
 
@@ -357,7 +353,6 @@ async function buildCampaignView(
   categoryId: number,
   name: string,
   stage: TrialSeed['stages'][number],
-  _p: ProfileRow,
   now: number,
 ): Promise<TrialCampaignResponse> {
   const dateKey = trialDayKey(now);
@@ -409,18 +404,17 @@ export async function trialBattle(
 
     // 扣 1 点试炼体力（texts 454「每次攻击敌人消耗1点体力」）
     p.stamina -= 1;
-    await saveProfile(tx, playerId, p, now);
     // 敌方等级 TrialCampaign.cs:58 trial_rank + cur_level * 2 - 2；再叠加分类序号偏移以体现层内梯度
     const level = Math.max(1, p.trialRank + p.curLevel * 2 - 2);
-    const outcome = await runBattleForStage(tx, repos, deps, playerId, input, level, seedVal, now, p);
-    const expReward = outcome.won ? Math.max(1, Math.round(Math.floor(evalTrialFormula('4*l*5*l', Math.min(5, p.curLevel)) / 10))) : 0;
+    const outcome = await runBattleForStage(tx, repos, deps, playerId, input, level, seedVal, now);
+    const expReward = outcome.won ? Math.max(1, Math.round(Math.floor(evalTrialFormula('4*l*5*l', Math.min(TRIAL_CHEST_COUNT, p.curLevel)) / 10))) : 0;
     if (outcome.won) {
       await applyRewards(repos, deps.tables, playerId, [{ type: 'PLAYER_EXP', amount: expReward }], now);
     }
     // 记录 activityId 14（名将试炼）事件；uiButtonId 44 = ui_buttons#44 training 主界面练功
     await recordTrialActivity(repos, deps.tables, playerId, now);
 
-    const newCurLevel = outcome.view.finish && p.curLevel <= 5 ? p.curLevel + 1 : p.curLevel;
+    const newCurLevel = outcome.view.finish && p.curLevel < TRIAL_MAX_LEVEL ? p.curLevel + 1 : p.curLevel;
     p.curLevel = newCurLevel;
     await saveProfile(tx, playerId, p, now);
 
@@ -452,7 +446,6 @@ async function runBattleForStage(
   level: number,
   seedVal: number,
   now: number,
-  _p: ProfileRow,
 ) {
   const seed = await loadTrialSeed(deps.tables);
   const { cat, stage } = findCategory(seed, input.campaignId, input.categoryId);
@@ -482,7 +475,6 @@ async function runBattleForStage(
     enemiesSpec.map(({ heroId, level: lv, slot, star }) => ({ heroId, level: lv, slot, star })),
     deps.tables,
   );
-  const initialHpById = new Map<string, number>();
   const soldierScaleById = new Map<string, { location: number; full: number; prev: number }>();
   for (let i = 0; i < enemiesSpec.length; i++) {
     const spec = enemiesSpec[i]!;
@@ -492,7 +484,6 @@ async function runBattleForStage(
     u.maxHp = fullHp;
     const hp = Math.max(1, Math.round(fullHp * (spec.prev / spec.full)));
     u.initialHp = hp;
-    initialHpById.set(u.id, hp);
     soldierScaleById.set(u.id, { location: spec.location, full: spec.full, prev: spec.prev });
   }
   const battleReport = simulateBattle({
@@ -524,10 +515,9 @@ async function runBattleForStage(
     }
     soldiersLeft.push({ location: a.location, currentSoldiers: nextSoldiers[String(a.location)] ?? 0 });
   }
-  void initialHpById;
   const killall = soldiersLeft.every((s) => s.currentSoldiers <= 0);
   await upsertEnemyRow(exec, playerId, input.campaignId, input.categoryId, input.idtroop, dateKey, nextSoldiers, killall, now);
-  const view = await buildCampaignView(exec, playerId, seed, input.campaignId, input.categoryId, cat.name, stage, _p, now);
+  const view = await buildCampaignView(exec, playerId, seed, input.campaignId, input.categoryId, cat.name, stage, now);
   return { view, won, report: battleReport, killall, soldiersLeft };
 }
 
@@ -538,11 +528,7 @@ function bonusToRewards(b: { exp: number; money: number; stone: number; enchantp
     if (amount <= 0) continue;
     const r = resolveTreasureReward(type, amount, 0);
     if (!r.ok) continue;
-    const g = r.grant;
-    if (g.kind === 'COPPER') rewards.push({ type: 'COPPER', amount: g.amount });
-    else if (g.kind === 'GOLD') rewards.push({ type: 'GOLD', amount: g.amount });
-    else if (g.kind === 'PLAYER_EXP') rewards.push({ type: 'PLAYER_EXP', amount: g.amount });
-    else if (g.kind === 'CURRENCY') rewards.push({ type: 'CURRENCY', currencyId: g.key, currencyLabel: g.label, amount: g.amount });
+    rewards.push(rewardGrantToReward(r.grant));
   }
   return rewards;
 }
@@ -558,7 +544,7 @@ function makeSeededRng(seedVal: number): () => number {
 }
 
 async function recordServerOpenAwardIfReady(tx: DbExecutor, seed: TrialSeed, playerId: string, p: ProfileRow, deps: TrialServiceDeps, now: number): Promise<void> {
-  if (p.chestGot !== 5) return;
+  if (p.chestGot !== TRIAL_CHEST_COUNT) return;
   const openDay = trialServerOpenRefreshDay(deps.serverOpenTime && deps.serverOpenTime > 0 ? deps.serverOpenTime : now, now);
   if (p.serverOpenAwardDays.includes(openDay)) return;
   const exp = resolveServerOpenTrialExp(seed.serverOpenAwards, openDay);
@@ -582,8 +568,8 @@ export async function claimTrialChest(
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
     const p = await loadDailyProfile(tx, playerId, now);
-    if (p.chestGot >= 5) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
-    const bonusLevel = Math.min(5, p.chestGot + 1);
+    if (p.chestGot >= TRIAL_CHEST_COUNT) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
+    const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.chestGot + 1);
     const row = seed.bonusLevels[bonusLevel - 1]!;
     // ref: trial_battle_bonuss 第 chest_got+1 行；l = 当前试炼层/宝箱档位（拍板默认 l = row.level）
     const b = resolveTrialBonus(row, makeSeededRng(seedVal), row.level);
@@ -608,7 +594,7 @@ export async function claimTrialChest(
 export async function trialRapid(
   deps: TrialServiceDeps,
   playerId: string,
-  input: { campaignId?: number; categoryId?: number } | undefined,
+  _input: { campaignId?: number; categoryId?: number } | undefined,
   seedVal: number,
   now: number,
 ): Promise<TrialRapidResponse> {
@@ -620,7 +606,7 @@ export async function trialRapid(
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const p = await loadDailyProfile(tx, playerId, now);
-    if (p.chestGot >= 5) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
+    if (p.chestGot >= TRIAL_CHEST_COUNT) throw appError('CONFLICT', '今日 5 档经验宝箱已全部领取');
 
     // TrialUI.cs:563-568：VIP<5 扣 40 金币（金币=GOLD, treasure_type 7）；VIP>=5 免费
     const costGold = player.vipLevel < TRIAL_RAPID_VIP_FREE_LEVEL ? TRIAL_RAPID_GOLD_COST : 0;
@@ -636,7 +622,7 @@ export async function trialRapid(
     if (player.stamina < bigStaminaCost) throw appError('STAMINA_INSUFFICIENT', '体力不足，无法快速通关');
     await repos.players.update(playerId, { stamina: player.stamina - bigStaminaCost, updatedAt: now });
 
-    const bonusLevel = Math.min(5, p.chestGot + 1);
+    const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.chestGot + 1);
     const row = seed.bonusLevels[bonusLevel - 1]!;
     const b = resolveTrialBonus(row, makeSeededRng(seedVal), row.level);
     const rewards = bonusToRewards(b);
@@ -645,7 +631,7 @@ export async function trialRapid(
     // TrialUI.cs:569,575-586：chest_got++、trialinfo.stamina=4、cur_level++、trial_campaign.finish=3（全部 troop 标为已通关）
     p.chestGot += 1;
     p.stamina = TRIAL_STAMINA_MAX;
-    p.curLevel = Math.min(6, p.curLevel + 1);
+    p.curLevel = Math.min(TRIAL_MAX_LEVEL, p.curLevel + 1);
     const cats = dailySlotCategories(seed, playerId, p.refreshDateKey);
     const curSlot = cats[p.curLevel - 2];
     if (curSlot) {
@@ -654,7 +640,6 @@ export async function trialRapid(
         await upsertEnemyRow(tx, playerId, curSlot.campaignId, curSlot.categoryId, t.idtroop, p.refreshDateKey, {}, true, now);
       }
     }
-    void input;
     await recordServerOpenAwardIfReady(tx, seed, playerId, p, deps, now);
     await saveProfile(tx, playerId, p, now);
     await recordTrialActivity(repos, deps.tables, playerId, now);
@@ -686,7 +671,7 @@ export async function trialBossBattle(
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const p = await loadDailyProfile(tx, playerId, now);
-    if (p.curLevel <= 5) throw appError('PREREQUISITE_NOT_MET', '完成今日 5 层试炼后才能挑战 BOSS 试炼', { curLevel: p.curLevel });
+    if (p.curLevel < TRIAL_MAX_LEVEL) throw appError('PREREQUISITE_NOT_MET', '完成今日 5 层试炼后才能挑战 BOSS 试炼', { curLevel: p.curLevel });
     const nowSec = Math.floor(now / 1000);
     if (p.bossCd > nowSec) throw appError('CONFLICT', 'BOSS 试炼冷却中', { cooldown: p.bossCd - nowSec });
 
@@ -699,7 +684,6 @@ export async function trialBossBattle(
     const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
     const battleContext = await loadPlayerBattleContext(repos, deps.tables, playerId, techSpirit, { fairyId: player.fairyId ?? null });
     if (battleContext.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再发起挑战');
-    const { buildEnemyUnits } = await import('../domain/battle-units.js');
     const level = Math.max(1, p.trialRank + 5 * 2 - 2); // TrialCampaign.cs:58
     const enemiesSpec = stage.troops.map((t, idx) => {
       const a = t.armys.find((x) => x.captain) ?? t.armys[0]!;

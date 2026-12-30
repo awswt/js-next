@@ -309,10 +309,14 @@ export const ActivityQuestItemViewSchema = z.object({
   id: PositiveInt,
   dayIndex: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   needClearTimes: PositiveInt,
+  /** 生效目标值（如送花 99 朵的原表 need_clear_times=1 会被服务端折算为 99），前端只读展示。 */
+  target: PositiveInt,
   progress: NonNegInt,
   tips: z.string(),
   descText: z.string(),
   reward: RewardSchema,
+  /** 是否为本批全清奖励项（id 19/20/21），前端据此展示全清说明。 */
+  batchBonus: z.boolean(),
   finished: z.boolean(),
   claimed: z.boolean(),
   claimable: z.boolean(),

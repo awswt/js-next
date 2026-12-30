@@ -13,6 +13,8 @@ export const TRIAL_STAMINA_MAX = 4;
 export const TRIAL_RAPID_GOLD_COST = 40;
 export const TRIAL_RAPID_VIP_FREE_LEVEL = 5;
 export const TRIAL_CHEST_COUNT = 5;
+/** 每日试炼层数上限（1..6 层；通关第 5 层后进入 BOSS 层）。 */
+export const TRIAL_MAX_LEVEL = 6;
 
 const FormulaString = z.string().min(1).superRefine((value, ctx) => {
   try {

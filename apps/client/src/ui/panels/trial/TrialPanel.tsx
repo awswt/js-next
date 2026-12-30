@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Crown, Gift, Lock, Swords, X } from 'lucide-react';
 import {
   TRIAL_CHEST_COUNT,
+  TRIAL_MAX_LEVEL,
   TRIAL_RAPID_GOLD_COST,
   TRIAL_SLOT_COUNT,
   type TrialCampaignResponse,
@@ -310,7 +311,7 @@ export function TrialPanel() {
   const onRapid = useCallback(() => {
     void run(async () => {
       const result = await trialApi.rapid();
-      setMessage(`快速通关完成，当前第 ${Math.min(6, (state?.curLevel ?? 1) + 1)} 层，经验 +${result.exp}`);
+      setMessage(`快速通关完成，当前第 ${Math.min(TRIAL_MAX_LEVEL, (state?.curLevel ?? 1) + 1)} 层，经验 +${result.exp}`);
       setCampaign(null);
       await refreshState();
     });

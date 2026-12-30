@@ -58,26 +58,13 @@ export function Wp13AssaultShopPanel({ initialData }: { initialData?: Wp13Assaul
     setBusyId(item.id);
     try {
       const res = await wp13Api.assaultShopBuy(item.id, buyCount, makeRequestId('assault_shop'));
-      const nextBought = item.bought + res.count;
-      setData({
-        ...data,
-        assaultScore: res.assaultScore,
-        groups: data.groups.map((g) => ({
-          ...g,
-          items: g.items.map((it) => it.id !== item.id ? it : {
-            ...it,
-            bought: nextBought,
-            remaining: res.remaining,
-            soldOut: res.remaining !== null && res.remaining <= 0,
-            affordable: res.assaultScore >= it.costAssaultScore * buyCount,
-          }),
-        })),
-      });
       pushToast({
         tone: 'reward',
         title: '购买成功（消耗 ' + formatNumber(res.cost) + ' 积分）',
         message: res.rewards.map((r) => formatReward(r)).join(' · ') || '商品 #' + item.id,
       });
+      // 购买后以服务端最新状态为准重拉，统一刷新积分、已购次数、售罄与等级锁定。
+      await load();
     } catch (err) {
       pushToast({
         tone: 'error',
