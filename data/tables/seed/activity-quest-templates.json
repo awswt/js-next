@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "source": "js-origin device/activity_quest_templates.json (21 rows, ZigZag decoded logical values)",
+  "activity_quest_templates": [
+    {
+      "id": 1,
+      "questday_index": 1,
+      "need_clear_times": 5,
+      "award_type": 66,
+      "award_param": 20,
+      "tips": "添加好友",
+      "desc": 30165
+    },
+    {
+      "id": 2,
+      "questday_index": 1,
+      "need_clear_times": 3,
+      "award_type": 5,
+      "award_param": 240,
+      "tips": "击杀主城妖魔",
+      "desc": 30166
+    },
+    {
+      "id": 3,
+      "questday_index": 1,
+      "need_clear_times": 1,
+      "award_type": 6,
+      "award_param": 200,
+      "tips": "升级星灵-青龙5层",
+      "desc": 30167
+    },
+    {
+      "id": 4,
+      "questday_index": 1,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 160,
+      "tips": "同盟高级捐献",
+      "desc": 30168
+    },
+    {
+      "id": 5,
+      "questday_index": 1,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 100,
+      "tips": "送鲜花99朵",
+      "desc": 30169
+    },
+    {
+      "id": 6,
+      "questday_index": 1,
+      "need_clear_times": 1,
+      "award_type": 8,
+      "award_param": 40000,
+      "tips": "参加比武大会",
+      "desc": 30170
+    },
+    {
+      "id": 7,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 100,
+      "tips": "送花99朵",
+      "desc": 30171
+    },
+    {
+      "id": 8,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 160,
+      "tips": "同盟高级捐献",
+      "desc": 30172
+    },
+    {
+      "id": 9,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 5,
+      "award_param": 480,
+      "tips": "击杀复仇魔王",
+      "desc": 30173
+    },
+    {
+      "id": 10,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 38,
+      "award_param": 200,
+      "tips": "通关四象封魔-普通白虎",
+      "desc": 30174
+    },
+    {
+      "id": 11,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 4,
+      "award_param": 100000,
+      "tips": "强化两件装备至40级",
+      "desc": 30175
+    },
+    {
+      "id": 12,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 8,
+      "award_param": 80000,
+      "tips": "神将录-明月联军",
+      "desc": 30176
+    },
+    {
+      "id": 13,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 100,
+      "tips": "送花99朵",
+      "desc": 30177
+    },
+    {
+      "id": 14,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 18,
+      "award_param": 160,
+      "tips": "同盟高级捐献",
+      "desc": 30178
+    },
+    {
+      "id": 15,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 45,
+      "award_param": 200,
+      "tips": "地宫打通第一关",
+      "desc": 30179
+    },
+    {
+      "id": 16,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 8,
+      "award_param": 120000,
+      "tips": "木人等级突破第二层",
+      "desc": 30180
+    },
+    {
+      "id": 17,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 4,
+      "award_param": 100000,
+      "tips": "挑战-明月3星英雄难度通关",
+      "desc": 30181
+    },
+    {
+      "id": 18,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 37,
+      "award_param": 20,
+      "tips": "寻游25级通关",
+      "desc": 30182
+    },
+    {
+      "id": 19,
+      "questday_index": 1,
+      "need_clear_times": 1,
+      "award_type": 61,
+      "award_param": 100,
+      "tips": "第一批任务全部完成"
+    },
+    {
+      "id": 20,
+      "questday_index": 2,
+      "need_clear_times": 1,
+      "award_type": 61,
+      "award_param": 100,
+      "tips": "第二批任务全部完成"
+    },
+    {
+      "id": 21,
+      "questday_index": 3,
+      "need_clear_times": 1,
+      "award_type": 61,
+      "award_param": 100,
+      "tips": "第三批任务全部完成"
+    }
+  ]
+}

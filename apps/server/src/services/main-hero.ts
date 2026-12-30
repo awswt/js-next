@@ -27,11 +27,11 @@ import {
   type MainHeroSwitchRequest,
   type MainHeroSwitchResponse,
 } from '@js/shared';
-import type { LoadedTables } from '../config/table-loader.js';
+import { loadTables, type LoadedTables } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
-import { recordQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import {
   getMainHeroPracticeSnapshot,
   type MainHeroPracticeSnapshot,
@@ -470,6 +470,14 @@ export async function upgradeMainHeroStarTech(
     );
     const sync = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
     const after = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
+    // 青龙心宿共 28 宿 × 7 层，心宿五对应星灵节点 33（青龙心宿 5 层）。
+    if (nextRow.id >= 33) {
+      const tables = await loadTables({ tablesDir });
+      await recordActivityQuestEvent(repos, tables, playerId, {
+        specialEvent: 'spirit_qinglong_5',
+        now,
+      });
+    }
     return {
       level: after.starTechLevel,
       value: after.starTech.value,

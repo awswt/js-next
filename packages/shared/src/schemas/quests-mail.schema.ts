@@ -305,6 +305,38 @@ export const ActivityQuestTemplateViewSchema = z.object({
 });
 export type ActivityQuestTemplateView = z.infer<typeof ActivityQuestTemplateViewSchema>;
 
+export const ActivityQuestItemViewSchema = z.object({
+  id: PositiveInt,
+  dayIndex: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  needClearTimes: PositiveInt,
+  progress: NonNegInt,
+  tips: z.string(),
+  descText: z.string(),
+  reward: RewardSchema,
+  finished: z.boolean(),
+  claimed: z.boolean(),
+  claimable: z.boolean(),
+});
+export type ActivityQuestItemView = z.infer<typeof ActivityQuestItemViewSchema>;
+
+export const ActivityQuestBatchViewSchema = z.object({
+  dayIndex: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  deadlineAt: TimestampSchema,
+  remainingSeconds: NonNegInt,
+  settledCount: NonNegInt,
+  requiredCount: NonNegInt,
+  claimableSettleId: PositiveInt.nullable(),
+});
+export type ActivityQuestBatchView = z.infer<typeof ActivityQuestBatchViewSchema>;
+
+export const ActivityQuestsViewSchema = z.object({
+  dayIndex: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  periodKey: z.string().min(1),
+  batches: z.array(ActivityQuestBatchViewSchema),
+  items: z.array(ActivityQuestItemViewSchema),
+});
+export type ActivityQuestsView = z.infer<typeof ActivityQuestsViewSchema>;
+
 export const ActivityResponseSchema = z.object({
   serverTime: TimestampSchema,
   dateKey: z.string().min(1),
@@ -317,6 +349,7 @@ export const ActivityResponseSchema = z.object({
   rewardTracks: z.array(ActivityRewardTrackViewSchema),
   chests: z.array(ActivityChestViewSchema),
   questTemplates: z.array(ActivityQuestTemplateViewSchema),
+  activityQuests: ActivityQuestsViewSchema.optional(),
   claimableCount: NonNegInt,
 });
 export type ActivityResponse = z.infer<typeof ActivityResponseSchema>;
@@ -332,6 +365,21 @@ export const ActivityClaimResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type ActivityClaimResponse = z.infer<typeof ActivityClaimResponseSchema>;
+
+export const ActivityQuestClaimParamsSchema = z.object({
+  id: z.coerce.number().int().min(1).max(21),
+});
+export type ActivityQuestClaimParams = z.infer<typeof ActivityQuestClaimParamsSchema>;
+
+export const ActivityQuestClaimResponseSchema = z.object({
+  operate: z.literal('OK'),
+  templateId: PositiveInt,
+  claimedId: PositiveInt,
+  rewards: z.array(RewardSchema),
+  activityQuests: ActivityQuestsViewSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type ActivityQuestClaimResponse = z.infer<typeof ActivityQuestClaimResponseSchema>;
 
 export const ActivityChestParamsSchema = z.object({
   rankId: z.coerce.number().int().positive(),
