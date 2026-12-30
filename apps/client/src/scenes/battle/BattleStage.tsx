@@ -30,12 +30,14 @@ import {
   getSnapshotForActionIndex,
   slotToBattleWorldPosition,
   unitBattleGridKey,
+  type BattleUnitFrameState,
 } from './battle-timeline';
 import { BattleArena } from './BattleArena';
-import { clearHeroGlbCache } from './hero3d/HeroGlbCache';
+import { clearHeroGlbCache, trimHeroGlbCache } from './hero3d/HeroGlbCache';
 import { BattleSceneBackdrop } from './BattleSceneBackdrop';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { SpiritBeastNode } from './SpiritBeastNode';
+import { preloadSpiritBeastModel } from './spirit-beast-assets';
 import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
 import { BATTLE_HALO_OPACITY, BATTLE_PEDESTAL_EMISSIVE_BASE } from './battle-perf-constants';
 import { BattleVfxLayer } from './BattleVfxLayer';
@@ -44,8 +46,8 @@ import { BattleTelegraphLayer } from './vfx/BattleTelegraphLayer';
 import { parseChapterFromStageId, resolveBattleScene } from './battle-scene-catalog';
 
 export interface BattleStageProps {
-  /** 权威战报（只读回放数据源） */
-  report: BattleReport;
+  /** 权威战报（只读回放数据源）；休眠保活空壳时为 null */
+  report: BattleReport | null;
   /** unitId -> 英雄模板 ID（heroes 表主键，如 hero_gen_69 / hero_gen_95），用于头像、阵营与品质配色；缺失时回退 'hero_main' */
   templateByUnitId: Record<string, string>;
   /** 已播放到的动作序号：全局 TurnActionFrame 线性序号（从 0 开始）；-1 表示开场待机；>= 动作总数表示已结束。由上层播放引擎按节拍推进 */
@@ -56,6 +58,8 @@ export interface BattleStageProps {
   playbackSpeed?: number;
   /** 显式指定章节战场（非主线回放传 null 避免沿用上次主线选中章节造成串场） */
   sceneChapter?: number | null;
+  /** 退回主城时暂停渲染循环并保留 WebGLRenderer/Shader 缓存，实现下场战斗零重建。 */
+  paused?: boolean;
   /** 画布首帧渲染就绪后回调一次（上层用于隐藏加载态） */
   onReady?: () => void;
 }
@@ -65,6 +69,9 @@ const QUALITY_DPR: Record<QualityLevel, [number, number]> = {
   balanced: [1, 1.5],
   saver: [1, 1],
 };
+
+// 常驻舞台跨战报复用：实例化网格按固定容量分配一次，避免换战报时因单位数变化重建 GPU 缓冲。
+const BATTLE_STAGE_MAX_INSTANCES = 24;
 
 const BASE_CAMERA_POS = [-0.35, 9.7, 12.6] as const;
 const BASE_CAMERA_TARGET = [0.0, 0.95, -0.1] as const;
@@ -77,18 +84,6 @@ const BATTLE_PAN_LIMIT_X = 6.5;
 const BATTLE_PAN_LIMIT_Z = 5.5;
 
 let battleCameraResetCount = 0;
-
-const reportGenerationMap = new WeakMap<BattleReport, number>();
-let nextReportGeneration = 1;
-
-function getReportGeneration(report: BattleReport): number {
-  let gen = reportGenerationMap.get(report);
-  if (gen === undefined) {
-    gen = nextReportGeneration++;
-    reportGenerationMap.set(report, gen);
-  }
-  return gen;
-}
 
 /** 供战斗 HUD 一键平滑重置战场视角（零 React 重渲染）。 */
 export function requestBattleCameraReset(): void {
@@ -457,20 +452,57 @@ function BattleCameraController({
 /**
  * 首帧渲染完成后触发一次 onReady 回调；切换新战报（再战/下一关）时自动重置触发标记。
  */
-function FirstFrameNotifier({ onReady, resetKey }: { onReady?: () => void; resetKey?: unknown }) {
+function FirstFrameNotifier({
+  onReady,
+  resetKey,
+  paused,
+}: {
+  onReady?: () => void;
+  resetKey?: unknown;
+  paused?: boolean;
+}) {
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const firedRef = useRef(false);
 
   useEffect(() => {
     firedRef.current = false;
-  }, [resetKey]);
+  }, [resetKey, paused]);
 
   useFrame(() => {
-    if (firedRef.current) return;
+    if (paused || !resetKey || firedRef.current) return;
     firedRef.current = true;
     onReadyRef.current?.();
   });
+
+  return null;
+}
+
+/**
+ * 着色器异步预编译驱动：
+ * - 首次挂载或切换新战报时调用 WebGLRenderer.compileAsync（支持 KHR_parallel_shader_compile 时零主线程卡顿），
+ *   把 Arena / Pedestal / Halo / VFX / 灵兽材质编译移出首帧与第 1 回合灵兽降临帧。
+ */
+function BattleShaderWarmup({ resetKey, paused }: { resetKey: unknown; paused: boolean }) {
+  const { gl, scene, camera } = useThree();
+  const warmedOnceRef = useRef(false);
+
+  useEffect(() => {
+    const compileAsync = (gl as unknown as {
+      compileAsync?: (s: typeof scene, c: typeof camera) => Promise<typeof scene>;
+    }).compileAsync;
+    if (typeof compileAsync !== 'function') return;
+    // 休眠壳首次挂载时做一次基础 Arena/VFX 着色器预编译；进入真实战报时延后 550ms 再补编，
+    // 避免在进战首帧 16ms 抢跑触发 ANGLE/WebView 同步 getProgramParameter 长任务。
+    if (paused && warmedOnceRef.current) return;
+    warmedOnceRef.current = true;
+    const timer = window.setTimeout(() => {
+      void compileAsync.call(gl, scene, camera).catch(() => {
+        // 浏览器不支持或上下文切换时静默回退正常按需编译
+      });
+    }, paused ? 80 : 550);
+    return () => window.clearTimeout(timer);
+  }, [gl, scene, camera, resetKey, paused]);
 
   return null;
 }
@@ -524,15 +556,27 @@ export const BattleStage = memo(function BattleStage({
   quality,
   playbackSpeed = 1,
   sceneChapter,
+  paused = false,
   onReady,
 }: BattleStageProps): ReactElement {
-  const timeline = useMemo(() => buildBattlePlaybackTimeline(report), [report]);
+  const timeline = useMemo(() => (report ? buildBattlePlaybackTimeline(report) : null), [report]);
   const snapshot = useMemo(
-    () => getSnapshotForActionIndex(timeline, actionIndex),
+    () =>
+      timeline
+        ? getSnapshotForActionIndex(timeline, actionIndex)
+        : { roundNumber: 0, unitsById: {} as Record<string, BattleUnitFrameState> },
     [timeline, actionIndex],
   );
   const playbackInfo = useMemo(
-    () => getActionPlaybackInfo(timeline, actionIndex),
+    () =>
+      timeline
+        ? getActionPlaybackInfo(timeline, actionIndex)
+        : {
+            round: 0,
+            phase: 'opening' as const,
+            action: null,
+            spiritAction: null,
+          },
     [timeline, actionIndex],
   );
 
@@ -657,8 +701,14 @@ export const BattleStage = memo(function BattleStage({
     };
   }, [unitBaseAssets]);
 
-  // 离开战斗场景后释放共享 GLB 场景；延迟一拍以兼容 React StrictMode 的假卸载。
+  // 退出战斗休眠时温和裁剪 GLB 缓存（保留最近 32 套热缓存骨架，避免下场开战 467ms 重解码重上传）；
+  // 仅当省电画质彻底卸载组件时才全量释放 GLB 缓存。
   const glbCacheAliveRef = useRef(false);
+  useEffect(() => {
+    if (paused) {
+      trimHeroGlbCache(32);
+    }
+  }, [paused]);
   useEffect(() => {
     glbCacheAliveRef.current = true;
     return () => {
@@ -671,17 +721,33 @@ export const BattleStage = memo(function BattleStage({
 
   const unitPositions = useMemo(() => {
     const map: Record<string, readonly [number, number, number]> = {};
+    if (!report) return map;
     for (const unit of report.finalUnits) {
       map[unit.id] = slotToBattleWorldPosition(unit.side, unit.slot, unit.gridRow, unit.gridCol);
     }
     return map;
-  }, [report.finalUnits]);
+  }, [report]);
 
-  // Ch.80：本场战报实际出现的技能集合（skillId + skillName），仅供技能级 VFX 预热（不参与任何结算）。
-  const skillQueries = useMemo<Array<{ skillId: string | null; skillName: string | null }>>(() => {
+  // Ch.80：本场战报实际出现的技能集合（优先排布灵兽技能，再排武将技能），仅供技能级 VFX 预热。
+  const { skillQueries, spiritSkillNames } = useMemo(() => {
     const seen = new Set<string>();
     const list: Array<{ skillId: string | null; skillName: string | null }> = [];
-    for (const round of report.rounds ?? []) {
+    const spiritSeen = new Set<string>();
+    const spiritNames: string[] = [];
+    for (const round of report?.rounds ?? []) {
+      for (const spiritAction of round.spiritActions ?? []) {
+        const sName = spiritAction.skillName?.trim() || null;
+        if (!sName) continue;
+        if (!spiritSeen.has(sName)) {
+          spiritSeen.add(sName);
+          spiritNames.push(sName);
+        }
+        const key = `null|${sName}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push({ skillId: null, skillName: sName });
+        }
+      }
       for (const action of round.actions ?? []) {
         const skillId = action.skillId ?? null;
         const skillName = action.skillName ?? null;
@@ -692,7 +758,7 @@ export const BattleStage = memo(function BattleStage({
         list.push({ skillId, skillName });
       }
     }
-    return list;
+    return { skillQueries: list, spiritSkillNames: spiritNames };
   }, [report]);
 
   const clockRef = useRef<PlaybackClockState>({
@@ -774,10 +840,11 @@ export const BattleStage = memo(function BattleStage({
   }, []);
 
   const orderedUnits = useMemo(() => {
+    if (!report) return [];
     return report.finalUnits
       .map((meta) => snapshot.unitsById[meta.id])
       .filter((u): u is NonNullable<typeof u> => u !== undefined);
-  }, [report.finalUnits, snapshot.unitsById]);
+  }, [report, snapshot.unitsById]);
 
   // 背光神环实例槽位：GOD（环+外环+六芒星）/ RED（单环）各占一个桶，同桶共用 1 次绘制。
   const haloSlots = useMemo(() => {
@@ -819,7 +886,7 @@ export const BattleStage = memo(function BattleStage({
   // 本场参战灵兽（按权威战报 spiritActions 去重，每侧一只，用于 3D 舞台挂点渲染）。
   const battleSpirits = useMemo(() => {
     const bySide = new Map<'PLAYER' | 'ENEMY', { side: 'PLAYER' | 'ENEMY'; beastId: number; beastName: string }>();
-    for (const round of report.rounds ?? []) {
+    for (const round of report?.rounds ?? []) {
       for (const spiritAction of round.spiritActions ?? []) {
         if (!bySide.has(spiritAction.side)) {
           bySide.set(spiritAction.side, {
@@ -831,7 +898,14 @@ export const BattleStage = memo(function BattleStage({
       }
     }
     return [...bySide.values()];
-  }, [report.rounds]);
+  }, [report]);
+
+  // 提前预热本场参战灵兽 3D 模型，避免第 1 回合灵兽降临帧才按需加载触发卡顿或动作错拍。
+  useEffect(() => {
+    for (const spirit of battleSpirits) {
+      preloadSpiritBeastModel(spirit.beastId, undefined, quality);
+    }
+  }, [battleSpirits, quality]);
 
   const selectedStageId = useCampaignStore((state) => state.selectedStageId);
   const effectiveSceneChapter =
@@ -848,8 +922,6 @@ export const BattleStage = memo(function BattleStage({
     return { bg: '#14233f', fog: '#384e73' }; // 三国篇（落日烽火）
   }, [effectiveSceneChapter]);
 
-  const reportGeneration = getReportGeneration(report);
-
   return (
     <div
       className="absolute inset-0 overflow-hidden"
@@ -857,9 +929,11 @@ export const BattleStage = memo(function BattleStage({
       data-battle-round={playbackInfo.round}
       data-battle-phase={playbackInfo.phase}
       data-battle-scene={battleScene.id}
+      data-battle-paused={paused ? 'true' : undefined}
     >
       <Canvas
         className="h-full w-full"
+        frameloop={paused ? 'never' : 'always'}
         dpr={QUALITY_DPR[quality]}
         gl={createBattleRenderer}
         camera={{
@@ -871,14 +945,17 @@ export const BattleStage = memo(function BattleStage({
         onCreated={handleCreated}
       >
         <BattleSceneDisposal geometries={sharedGeometries} textureManager={textureManager} />
-        <FirstFrameNotifier onReady={onReady} resetKey={report} />
+        <BattleShaderWarmup resetKey={report} paused={paused} />
+        <FirstFrameNotifier onReady={onReady} resetKey={report} paused={paused} />
         <ActionClockDriver clockRef={clockRef} />
         <BattleCameraController traumaRef={traumaRef} clockRef={clockRef} />
 
         <color attach="background" args={[arenaMood.bg]} />
         <fog attach="fog" args={[arenaMood.fog, 28, 92]} />
 
-        <BattleSceneBackdrop key={battleScene.url} url={battleScene.url} sceneId={battleScene.id} />
+        {report ? (
+          <BattleSceneBackdrop key={battleScene.url} url={battleScene.url} sceneId={battleScene.id} />
+        ) : null}
         <BattleArena
           quality={quality}
           geometries={sharedGeometries}
@@ -889,21 +966,21 @@ export const BattleStage = memo(function BattleStage({
 
         <instancedMesh
           ref={shadowMeshRef}
-          args={[unitBaseAssets.shadowGeometry, unitBaseAssets.shadowMaterial, Math.max(1, orderedUnits.length)]}
+          args={[unitBaseAssets.shadowGeometry, unitBaseAssets.shadowMaterial, BATTLE_STAGE_MAX_INSTANCES]}
           frustumCulled={false}
           dispose={null}
         />
 
         <instancedMesh
           ref={pedestalMeshRef}
-          args={[unitBaseAssets.pedestalGeometry, unitBaseAssets.pedestalMaterial, Math.max(1, orderedUnits.length)]}
+          args={[unitBaseAssets.pedestalGeometry, unitBaseAssets.pedestalMaterial, BATTLE_STAGE_MAX_INSTANCES]}
           frustumCulled={false}
           dispose={null}
         />
 
         <instancedMesh
           ref={haloRedMeshRef}
-          args={[unitBaseAssets.haloRedGeometry, unitBaseAssets.haloMaterial, Math.max(1, haloSlots.redCount)]}
+          args={[unitBaseAssets.haloRedGeometry, unitBaseAssets.haloMaterial, BATTLE_STAGE_MAX_INSTANCES]}
           frustumCulled={false}
           renderOrder={3}
           dispose={null}
@@ -911,7 +988,7 @@ export const BattleStage = memo(function BattleStage({
 
         <instancedMesh
           ref={haloGodMeshRef}
-          args={[unitBaseAssets.haloGodGeometry, unitBaseAssets.haloMaterial, Math.max(1, haloSlots.godCount)]}
+          args={[unitBaseAssets.haloGodGeometry, unitBaseAssets.haloMaterial, BATTLE_STAGE_MAX_INSTANCES]}
           frustumCulled={false}
           renderOrder={3}
           dispose={null}
@@ -919,7 +996,7 @@ export const BattleStage = memo(function BattleStage({
 
         <instancedMesh
           ref={auraMeshRef}
-          args={[sharedGeometries.unitPedestalRing, auraMaterial, Math.max(1, orderedUnits.length)]}
+          args={[sharedGeometries.unitPedestalRing, auraMaterial, BATTLE_STAGE_MAX_INSTANCES]}
           frustumCulled={false}
           renderOrder={2}
           dispose={null}
@@ -933,7 +1010,7 @@ export const BattleStage = memo(function BattleStage({
             const haloInfo = haloSlots.slots.get(unit.id);
             return (
               <BattleUnitNode
-                key={`${reportGeneration}:${unit.id}`}
+                key={`${unit.side}:${unit.slot}`}
                 unit={unit}
                 templateId={templateId}
                 geometries={sharedGeometries}
@@ -958,7 +1035,7 @@ export const BattleStage = memo(function BattleStage({
           <group name="battle-spirits">
             {battleSpirits.map((spirit) => (
               <SpiritBeastNode
-                key={`${reportGeneration}:spirit:${spirit.side}:${spirit.beastId}`}
+                key={`spirit:${spirit.side}:${spirit.beastId}`}
                 side={spirit.side}
                 beastId={spirit.beastId}
                 quality={quality}
@@ -977,6 +1054,7 @@ export const BattleStage = memo(function BattleStage({
             traumaRef={traumaRef}
             resetKey={report}
             skillQueries={skillQueries}
+            spiritSkillNames={spiritSkillNames}
             playbackSpeed={playbackSpeed}
           />
         </VfxIsolationBoundary>

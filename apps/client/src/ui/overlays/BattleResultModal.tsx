@@ -277,7 +277,7 @@ export function BattleResultModal({
 
   return (
     <div
-      className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/58 p-2.5 backdrop-blur-[3px] hud-safe"
+      className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-slate-950/58 p-2.5 backdrop-blur-[3px] hud-safe"
       data-testid="battle-result"
       role="dialog"
       aria-modal="true"

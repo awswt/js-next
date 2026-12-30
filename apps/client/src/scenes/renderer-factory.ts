@@ -35,6 +35,11 @@ export function createGameRenderer(parameters: WebGLRendererParameters = {}): We
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.setClearColor('#071d24', 1);
+  // 生产环境关闭着色器错误日志读取：每次程序链接后同步调用 getProgramInfoLog/getShaderInfoLog
+  // 在 Android WebView 驱动上会阻塞数百毫秒（进战首帧卡顿主因），仅开发期保留诊断输出。
+  if (import.meta.env.PROD) {
+    renderer.debug.checkShaderErrors = false;
+  }
 
   return renderer;
 }

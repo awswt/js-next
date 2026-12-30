@@ -25,6 +25,9 @@ const BattleOverlay = lazy(() => import('./ui/overlays/BattleOverlay').then((m) 
 const SpectateBattleOverlay = lazy(() =>
   import('./ui/overlays/SpectateBattleOverlay').then((m) => ({ default: m.SpectateBattleOverlay })),
 );
+const BattleStageHost = lazy(() =>
+  import('./scenes/battle/BattleStageHost').then((m) => ({ default: m.BattleStageHost })),
+);
 
 function BattleLazyFallback({ label }: { label: string }) {
   return (
@@ -182,16 +185,29 @@ export function App({ sharedVersion }: AppProps) {
     setSceneReady(false);
   };
 
-  // 主城首帧与资产清单稳定后，在空闲窗口预热战斗分包，消除点击出征时的代码加载停顿。
+  // 主城首帧与资产清单稳定后，在空闲窗口预热战斗分包、灵兽模型与休眠战斗 WebGLRenderer，
+  // 消除首场/连战开战前 1.6 秒的 WebGLRenderer 重建与着色器同步编译卡顿。
+  const [battleWarmMounted, setBattleWarmMounted] = useState(false);
   useEffect(() => {
     if (!sceneReady || !assetsReady) return undefined;
     let cancelled = false;
     const warm = () => {
-      if (!cancelled) {
-        void import('./ui/overlays/BattleOverlay').catch(() => {
+      if (cancelled) return;
+      void Promise.all([import('./ui/overlays/BattleOverlay'), import('./scenes/battle/BattleStageHost')])
+        .then(() => {
+          if (!cancelled && quality !== 'saver') {
+            setBattleWarmMounted(true);
+          }
+        })
+        .catch(() => {
           // 弱网/离线时静默忽略预热失败，真正进入战斗时再由 Suspense/ErrorBoundary 处理
         });
-      }
+      // 动态导入预热默认首阶灵兽模型（虬龙），零首屏包体增量。
+      void import('./scenes/battle/spirit-beast-assets')
+        .then((mod) => {
+          if (!cancelled) mod.preloadSpiritBeastModel(1, undefined, quality);
+        })
+        .catch(() => {});
     };
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
@@ -209,11 +225,15 @@ export function App({ sharedVersion }: AppProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [sceneReady, assetsReady]);
+  }, [sceneReady, assetsReady, quality]);
 
   const isCapitalVisible = activeScene === 'capital' && !hasSpectateSession;
-  // 省电画质下切战斗卸载主城以控制显存峰值，其余画质保活主城实现回城零重建。
+  const isBattleVisible = activeScene === 'battle' && hasBattleSession && !hasSpectateSession;
+  // 省电画质下切战斗卸载主城与休眠战斗壳以控制显存峰值，其余画质双保活实现进战/回城零重建。
   const keepCapitalMounted = isCapitalVisible || quality !== 'saver';
+  const keepBattleMounted = isBattleVisible || (quality !== 'saver' && battleWarmMounted);
+  const stageLayerVisible = isBattleVisible || hasSpectateSession;
+  const keepStageHostMounted = stageLayerVisible || (quality !== 'saver' && battleWarmMounted);
 
   return (
     <div
@@ -245,22 +265,37 @@ export function App({ sharedVersion }: AppProps) {
 
         {activeScene === 'capital' ? <HudRoot /> : null}
         <ModalHost />
-        {activeScene === 'battle' && hasBattleSession && !hasSpectateSession ? (
-          <div className="fixed inset-0 z-50">
-            {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
+        {keepStageHostMounted ? (
+          <div
+            className={stageLayerVisible ? 'fixed inset-0 z-50' : 'fixed inset-0 z-0'}
+            style={{
+              visibility: stageLayerVisible ? 'visible' : 'hidden',
+              pointerEvents: stageLayerVisible ? 'auto' : 'none',
+            }}
+            aria-hidden={!stageLayerVisible}
+            data-testid="battle-stage-host-layer"
+          >
+            {/* 全局唯一战斗 Canvas：征战与观战共用同一 WebGLRenderer，休眠时仅暂停循环不卸载 */}
             <SceneErrorBoundary variant="battle">
-              <Suspense fallback={<BattleLazyFallback label="战场载入中…" />}>
-                <BattleOverlay />
+              <Suspense fallback={stageLayerVisible ? <BattleLazyFallback label="战场载入中…" /> : null}>
+                <BattleStageHost />
               </Suspense>
             </SceneErrorBoundary>
           </div>
         ) : null}
+        {keepBattleMounted ? (
+          <SceneErrorBoundary variant="battle">
+            <Suspense fallback={isBattleVisible ? <BattleLazyFallback label="战场载入中…" /> : null}>
+              <BattleOverlay paused={!isBattleVisible} externalStage />
+            </Suspense>
+          </SceneErrorBoundary>
+        ) : null}
         {hasSpectateSession ? (
-          <div className="fixed inset-0 z-[70]">
-            {/* Phase 5 观战回放（神将榜 / 实时 PK）：覆盖在面板之上，使用同一套 3D 舞台与导演状态机 */}
+          <div className="fixed inset-0 z-[70] pointer-events-none">
+            {/* Phase 5 观战回放（神将榜 / 实时 PK）：覆盖在面板之上，与征战共用同一个 3D 舞台 */}
             <SceneErrorBoundary variant="battle">
               <Suspense fallback={<BattleLazyFallback label="战报演算中…" />}>
-                <SpectateBattleOverlay />
+                <SpectateBattleOverlay externalStage />
               </Suspense>
             </SceneErrorBoundary>
           </div>

@@ -24,6 +24,8 @@ import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
 import {
   collectSkillVfxAssets,
   dispatchSkillVfx,
+  findSkillVfxAssetByStem,
+  resolveSpiritFallbackVfxStems,
   type SkillVfxAsset,
   type SkillVfxQuery,
   type SkillVfxRole,
@@ -275,7 +277,9 @@ function createProVfxMaterial(
 }
 
 const MAX_ACTIVE_FX = 10;
-const MAX_CONCURRENT_PRELOADS = 3;
+// 串行低并发预热并让出帧间隙：防止进战首秒并发 Blob/createObjectURL/createImageBitmap 形成 LongTask。
+const MAX_CONCURRENT_PRELOADS = 1;
+const PRELOAD_GAP_MS = 45;
 const MAX_POOL_PER_KEY = 2;
 const MAX_TOTAL_POOLED_FX = 18;
 
@@ -288,6 +292,46 @@ const sharedMetaCache = new Map<string, UnityFxMeta>();
 const sharedMetaInflight = new Map<string, Promise<UnityFxMeta | null>>();
 const sharedPrebakedTracks = new Map<string, UnityPrebakedTracks>();
 const pendingPrebakePairs = new Map<string, { glbUrl: string; metaUrl: string }>();
+
+type IdleWarmTask = () => void;
+const idleWarmQueue: IdleWarmTask[] = [];
+let idleWarmScheduled = false;
+
+/** 单任务串行空闲调度：把 VFX 预烘焙与对象池预建拆到逐帧空闲槽，避免多个任务挤在同一帧形成长任务。 */
+function scheduleIdleWarmDrain(): void {
+  if (idleWarmScheduled || idleWarmQueue.length === 0) return;
+  idleWarmScheduled = true;
+  const runOne = () => {
+    idleWarmScheduled = false;
+    const task = idleWarmQueue.shift();
+    if (task) {
+      try {
+        task();
+      } catch {
+        // 单个预热任务失败不影响后续队列
+      }
+    }
+    if (idleWarmQueue.length > 0) scheduleIdleWarmDrain();
+  };
+  if (typeof window === 'undefined') {
+    runOne();
+    return;
+  }
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(runOne, { timeout: 150 });
+  } else {
+    window.setTimeout(runOne, 16);
+  }
+}
+
+function enqueueIdleWarmTask(task: IdleWarmTask, highPriority = false): void {
+  if (highPriority) idleWarmQueue.unshift(task);
+  else idleWarmQueue.push(task);
+  scheduleIdleWarmDrain();
+}
 
 function getOrPrebakeTracks(
   glbUrl: string,
@@ -311,16 +355,11 @@ function schedulePrebakeIfReady(glbUrl: string, metaUrl: string | undefined): vo
   const meta = sharedMetaCache.get(metaUrl);
   if (cached && meta) {
     pendingPrebakePairs.delete(key);
-    // 异步在浏览器空闲或下一个宏任务预烘焙，避免与加载解析挤在同一帧
     const run = () => {
       if (sharedPrebakedTracks.has(key)) return;
       getOrPrebakeTracks(glbUrl, metaUrl, cached, meta);
     };
-    if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-      window.setTimeout(run, 0);
-    } else {
-      run();
-    }
+    enqueueIdleWarmTask(run);
     return;
   }
   pendingPrebakePairs.set(key, { glbUrl, metaUrl });
@@ -462,7 +501,10 @@ function drainCatalogPreloadQueue(): void {
     activeCatalogPreloads += 1;
     void loadSharedFxAsset(nextUrl).finally(() => {
       activeCatalogPreloads = Math.max(0, activeCatalogPreloads - 1);
-      drainCatalogPreloadQueue();
+      if (catalogPreloadQueue.length > 0) {
+        if (typeof window !== 'undefined') window.setTimeout(drainCatalogPreloadQueue, PRELOAD_GAP_MS);
+        else drainCatalogPreloadQueue();
+      }
     });
   }
 }
@@ -494,7 +536,10 @@ function drainPreloadQueue(): void {
     activePreloads += 1;
     void loadSharedFxAsset(nextUrl).finally(() => {
       activePreloads = Math.max(0, activePreloads - 1);
-      drainPreloadQueue();
+      if (preloadQueue.length > 0) {
+        if (typeof window !== 'undefined') window.setTimeout(drainPreloadQueue, PRELOAD_GAP_MS);
+        else drainPreloadQueue();
+      }
     });
   }
 }
@@ -539,6 +584,7 @@ export class OriginalFxProPlayer {
   private readonly active: ActiveFxInstance[] = [];
   private readonly pool = new Map<string, ActiveFxInstance[]>();
   private readonly poolLru: ActiveFxInstance[] = [];
+  private readonly prewarmRequested = new Set<string>();
   private disposed = false;
 
   constructor() {
@@ -555,9 +601,12 @@ export class OriginalFxProPlayer {
     enqueuePreloadUrls(collectFxUrlsForProfiles(profiles));
     for (const profile of profiles) {
       const normalEntry = MANIFEST.normal[profile.normalKind];
-      if (normalEntry?.unityMetaUrl) {
-        void loadSharedFxMeta(normalEntry.unityMetaUrl);
-        schedulePrebakeIfReady(normalEntry.glbUrl, normalEntry.unityMetaUrl);
+      if (normalEntry) {
+        if (normalEntry.unityMetaUrl) {
+          void loadSharedFxMeta(normalEntry.unityMetaUrl);
+          schedulePrebakeIfReady(normalEntry.glbUrl, normalEntry.unityMetaUrl);
+        }
+        this.requestPrewarm(normalEntry.glbUrl, normalEntry.unityMetaUrl, Boolean(normalEntry.keepSolid), true);
       }
       const ultEntry = MANIFEST.ult[profile.ultKind];
       if (ultEntry) {
@@ -565,14 +614,17 @@ export class OriginalFxProPlayer {
           void loadSharedFxMeta(ultEntry.castUnityMetaUrl);
           schedulePrebakeIfReady(ultEntry.castGlbUrl, ultEntry.castUnityMetaUrl);
         }
+        this.requestPrewarm(ultEntry.castGlbUrl, ultEntry.castUnityMetaUrl, Boolean(ultEntry.castKeepSolid), true);
         const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
         const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
         const impactGlbUrl = sigEntry?.glbUrl ?? ultEntry.impactGlbUrl;
         const impactMetaUrl = sigEntry?.unityMetaUrl ?? ultEntry.impactUnityMetaUrl;
+        const impactKeepSolid = sigEntry ? Boolean(sigEntry.keepSolid) : Boolean(ultEntry.impactKeepSolid);
         if (impactMetaUrl) {
           void loadSharedFxMeta(impactMetaUrl);
           schedulePrebakeIfReady(impactGlbUrl, impactMetaUrl);
         }
+        this.requestPrewarm(impactGlbUrl, impactMetaUrl, impactKeepSolid, false);
       }
     }
   }
@@ -586,16 +638,129 @@ export class OriginalFxProPlayer {
     const assets = collectSkillVfxAssets(queries);
     enqueueCatalogPreloadPaths(assets.map((asset) => asset.glbPath));
     for (const asset of assets) {
-      const metaUrl = `/assets/${asset.metaPath}`;
+      const metaUrl = normalizeFxAssetUrl(asset.metaPath);
       void loadSharedFxMeta(metaUrl);
       schedulePrebakeIfReady(normalizeFxAssetUrl(asset.glbPath), metaUrl);
+      this.requestPrewarm(normalizeFxAssetUrl(asset.glbPath), metaUrl, Boolean(asset.keepSolid), false);
     }
+  }
+
+  /**
+   * 预热本场灵兽技能对应的 3D 特效（含 skill-vfx-index 精确命中与回退 zhao_* 灵兽特效 + 9dragon_hit 保底）。
+   */
+  public preloadForSpiritSkills(skillNames: readonly (string | null | undefined)[]): void {
+    if (this.disposed) return;
+    const paths = new Set<string>();
+    const assetsToMeta: SkillVfxAsset[] = [];
+    for (const rawName of skillNames) {
+      const name = (rawName ?? '').trim();
+      const dispatch = name ? dispatchSkillVfx(null, name) : null;
+      if (dispatch && dispatch.cues.length > 0) {
+        for (const cue of dispatch.cues) {
+          paths.add(cue.asset.glbPath);
+          assetsToMeta.push(cue.asset);
+        }
+      } else {
+        for (const stem of resolveSpiritFallbackVfxStems(name)) {
+          const asset = findSkillVfxAssetByStem(stem);
+          if (asset) {
+            paths.add(asset.glbPath);
+            assetsToMeta.push(asset);
+          }
+        }
+      }
+    }
+    const fallbackDragon = findSkillVfxAssetByStem('9dragon_hit');
+    if (fallbackDragon) {
+      paths.add(fallbackDragon.glbPath);
+      assetsToMeta.push(fallbackDragon);
+    }
+    enqueueCatalogPreloadPaths(paths);
+    for (const asset of assetsToMeta) {
+      const metaUrl = normalizeFxAssetUrl(asset.metaPath);
+      void loadSharedFxMeta(metaUrl);
+      schedulePrebakeIfReady(normalizeFxAssetUrl(asset.glbPath), metaUrl);
+      this.requestPrewarm(normalizeFxAssetUrl(asset.glbPath), metaUrl, Boolean(asset.keepSolid), false);
+    }
+  }
+
+  /**
+   * 空闲期预建 1 个池化特效实例（含 unity_ctrl 控制器 / 粒子缓冲 / 预热节点轨迹），
+   * 把首次出招帧上的同步构建与预烘焙前移到进战后的空闲窗口，消除出招瞬间长任务。
+   */
+  private requestPrewarm(
+    glbUrl: string,
+    metaUrl: string | undefined,
+    keepSolid: boolean,
+    highPriority: boolean,
+  ): void {
+    if (this.disposed) return;
+    const requestKey = `${glbUrl}|${metaUrl ?? ''}|${keepSolid ? '1' : '0'}`;
+    if (this.prewarmRequested.has(requestKey)) return;
+    this.prewarmRequested.add(requestKey);
+    enqueueIdleWarmTask(() => {
+      void this.preparePrewarm(glbUrl, metaUrl, keepSolid, requestKey);
+    }, highPriority);
+  }
+
+  private async preparePrewarm(
+    glbUrl: string,
+    metaUrl: string | undefined,
+    keepSolid: boolean,
+    requestKey: string,
+  ): Promise<void> {
+    if (this.disposed) {
+      this.prewarmRequested.delete(requestKey);
+      return;
+    }
+    const cached = sharedFxCache.get(glbUrl) ?? (await this.loadAsset(glbUrl).catch(() => null));
+    if (!cached) {
+      this.prewarmRequested.delete(requestKey);
+      return;
+    }
+    const meta = metaUrl
+      ? sharedMetaCache.get(metaUrl) ?? (await loadSharedFxMeta(metaUrl).catch(() => null))
+      : null;
+    if (this.disposed) {
+      this.prewarmRequested.delete(requestKey);
+      return;
+    }
+    const unityMeta = meta ?? null;
+    const poolKey = `${glbUrl}|${unityMeta ? (metaUrl ?? 'meta') : ''}|${keepSolid ? '1' : '0'}`;
+    if ((this.pool.get(poolKey)?.length ?? 0) > 0 || this.poolLru.length >= MAX_TOTAL_POOLED_FX) return;
+    // 真正构建放到独立空闲槽位串行执行，避免多个资源同时就绪后集中在同一帧
+    enqueueIdleWarmTask(() => {
+      if (this.disposed) return;
+      if ((this.pool.get(poolKey)?.length ?? 0) > 0 || this.poolLru.length >= MAX_TOTAL_POOLED_FX) return;
+      if (unityMeta && metaUrl && !sharedPrebakedTracks.has(`${glbUrl}|${metaUrl}`)) {
+        getOrPrebakeTracks(glbUrl, metaUrl, cached, unityMeta);
+      }
+      const inst = this.acquireOrCreateInstance(
+        glbUrl,
+        cached,
+        unityMeta,
+        metaUrl,
+        keepSolid,
+        '#ffffff',
+        '#ffffff',
+        0,
+        -999,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0.4,
+      );
+      this.releaseInstance(inst);
+    });
   }
 
   private loadAsset(url: string): Promise<CachedFxAsset | null> {
     if (this.disposed) return Promise.resolve(null);
-    if (url.startsWith('vfx/upgraded_pro/') || url.startsWith('vfx/skill_fx/')) return loadCatalogFxAsset(url);
-    return loadSharedFxAsset(url);
+    return loadSharedFxAsset(normalizeFxAssetUrl(url));
   }
 
   public spawnNormal(
@@ -956,6 +1121,98 @@ export class OriginalFxProPlayer {
     return spawned;
   }
 
+  /**
+   * 播放灵兽专属 3D 技能特效（原版 zhao_* 升级特效 + 粒子/拖尾）：
+   * 1. 优先命中 skill-vfx-index（覆盖 352/365 条灵兽技能名，如全军鼓舞/毁灭波动/寒冰波动等）；
+   * 2. 未命中时按灵兽回退表派发已内置 zhao_* 3D 特效（如再生神术 → zhao_drheal1）；
+   * 3. 若刚触发首次懒加载尚未就绪，则以核心升级 9dragon_hit / dragon_storm 3D 特效保底，绝不空窗。
+   */
+  public spawnSpiritSkill(
+    skillName: string | null | undefined,
+    profile: HeroVfxProfile,
+    mountX: number,
+    mountY: number,
+    mountZ: number,
+    centerX: number,
+    centerY: number,
+    centerZ: number,
+    rotY: number,
+    qualityScale: number,
+  ): boolean {
+    if (this.disposed) return false;
+    const catalogHit = this.spawnSkillCatalog(
+      null,
+      skillName,
+      'ULTIMATE_SKILL',
+      profile,
+      mountX,
+      mountY,
+      mountZ,
+      centerX,
+      centerY,
+      centerZ,
+      rotY,
+      qualityScale * 1.18,
+    );
+    if (catalogHit) return true;
+
+    let fallbackHit = false;
+    const fallbackStems = resolveSpiritFallbackVfxStems(skillName);
+    fallbackStems.forEach((stem, idx) => {
+      const asset = findSkillVfxAssetByStem(stem);
+      if (!asset) return;
+      const isCast = idx === 0 && fallbackStems.length > 1;
+      const ready = this.spawnCatalogAsset(
+        asset,
+        profile.outerHex,
+        isCast ? profile.accentHex : profile.hotHex,
+        isCast ? mountX : centerX,
+        isCast ? mountY + 1.4 : centerY + 0.2,
+        isCast ? mountZ : centerZ,
+        rotY,
+        (isCast ? 2.8 : 3.6) * qualityScale,
+        isCast ? 0.85 : 1.2,
+        isCast ? 0.0 : 0.14,
+        isCast ? 2.1 : 2.4,
+        1.45,
+      );
+      if (ready) fallbackHit = true;
+    });
+    if (fallbackHit) return true;
+
+    const dragonAsset = findSkillVfxAssetByStem('9dragon_hit');
+    if (dragonAsset) {
+      const ready = this.spawnCatalogAsset(
+        dragonAsset,
+        profile.outerHex,
+        profile.hotHex,
+        centerX,
+        centerY + 0.25,
+        centerZ,
+        rotY,
+        3.8 * qualityScale,
+        1.25,
+        0.12,
+        2.35,
+        1.4,
+      );
+      if (ready) return true;
+    }
+
+    this.spawnUlt(
+      profile,
+      mountX,
+      mountY,
+      mountZ,
+      centerX,
+      centerY,
+      centerZ,
+      rotY,
+      qualityScale,
+    );
+    return false;
+  }
+
   private spawnByUrl(
     url: string,
     outerHex: string,
@@ -1108,5 +1365,6 @@ export class OriginalFxProPlayer {
     }
     this.poolLru.length = 0;
     this.pool.clear();
+    this.prewarmRequested.clear();
   }
 }

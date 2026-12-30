@@ -32,7 +32,7 @@ import type { TurnActionFrame } from '@js/shared';
 import { getHeroCatalogEntry, type HeroQualityKey } from '../../assets/hero-visuals';
 import { drawFloatingCalloutCanvas } from './battle-textures';
 import { ARENA_DECK_Y } from './battle-timeline';
-import { spiritMountWorldPosition } from './spirit-beast-assets';
+import { spiritCastWorldPosition, spiritMountWorldPosition } from './spirit-beast-assets';
 import type { PlaybackClockState } from './BattleUnitNode';
 import { createVfxTextureAtlas } from './vfx/ProceduralVfxTextures';
 import { OriginalParticlePulsePlayer } from './vfx/OriginalParticlePulsePlayer';
@@ -67,6 +67,8 @@ export interface BattleVfxLayerProps {
   resetKey?: unknown;
   /** Ch.80：本场权威战报里出现过的技能查询集合（skillId + skillName，用于 `skill_animations` 技能级 VFX 预热）。 */
   skillQueries?: readonly SkillVfxQuery[];
+  /** 本场战报中出现过的灵兽技能名列表，用于提前预热 zhao_* 灵兽 3D 特效与粒子。 */
+  spiritSkillNames?: readonly string[];
   /** 战斗回放倍速（1 / 2 / 3），用于让技能四槽 VFX 延迟与时长同音频倍速保持同步。 */
   playbackSpeed?: number;
 }
@@ -182,6 +184,7 @@ export const BattleVfxLayer = memo(function BattleVfxLayer({
   traumaRef,
   resetKey,
   skillQueries: skillQueriesProp,
+  spiritSkillNames: spiritSkillNamesProp,
   playbackSpeed = 1,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
@@ -472,14 +475,18 @@ export const BattleVfxLayer = memo(function BattleVfxLayer({
     };
   }, [proFxPlayer]);
 
-  // Ch.80：按本场战报的技能查询集合限流预热 `skill_animations` 命中的已内置技能级特效（不触碰 cdn 索引分片）。
+  // Ch.80：灵兽开场 VFX 立即预热避免首回合漏播；普通技能 VFX 延后 650ms 错开进战首秒长任务峰值。
   useEffect(() => {
-    if (typeof window === 'undefined' || !skillQueriesProp || skillQueriesProp.length === 0) return;
+    if (typeof window === 'undefined') return undefined;
+    if (spiritSkillNamesProp && spiritSkillNamesProp.length > 0) {
+      proFxPlayer.preloadForSpiritSkills(spiritSkillNamesProp);
+    }
+    if (!skillQueriesProp || skillQueriesProp.length === 0) return undefined;
     const timer = window.setTimeout(() => {
       proFxPlayer.preloadForSkills(skillQueriesProp);
-    }, 120);
+    }, 650);
     return () => window.clearTimeout(timer);
-  }, [proFxPlayer, skillQueriesProp]);
+  }, [proFxPlayer, skillQueriesProp, spiritSkillNamesProp]);
 
   // 切换新战报（再战/下一关）时清空上一场残留的所有特效池与飘字，避免带入新战场开局。
   useEffect(() => {
@@ -1324,8 +1331,9 @@ export const BattleVfxLayer = memo(function BattleVfxLayer({
       const clock = clockRef.current;
       const isPlayerSide = spiritAction.side === 'PLAYER';
       const profile = getHeroVfxProfile('hero_main', spiritAction.skillName);
-      const [mountX, , mountZ] = spiritMountWorldPosition(spiritAction.side);
-      traumaRef.current = Math.max(traumaRef.current, 0.24);
+      const [mountX, , mountZ] = spiritCastWorldPosition(spiritAction.side);
+      const qScale = QUALITY_VFX_SCALE[profile.quality] ?? QUALITY_VFX_SCALE.GOD;
+      traumaRef.current = Math.max(traumaRef.current, 0.3 * qScale.scale);
       const targetCoords: Array<readonly [number, number, number]> = [];
       for (const tid of spiritAction.targetIds) {
         const p = clock.unitPositions[tid];
@@ -1343,6 +1351,19 @@ export const BattleVfxLayer = memo(function BattleVfxLayer({
         centerX /= targetCoords.length;
         centerZ /= targetCoords.length;
       }
+      const spiritYaw = Math.atan2(centerX - mountX, centerZ - mountZ);
+      proFxPlayer.spawnSpiritSkill(
+        spiritAction.skillName,
+        profile,
+        mountX,
+        ARENA_DECK_Y + 1.8,
+        mountZ,
+        centerX,
+        ARENA_DECK_Y,
+        centerZ,
+        spiritYaw,
+        qScale.scale,
+      );
       const accentHex = isPlayerSide ? '#6ee7b7' : '#fb7185';
       kit.pulsePlayer.spawn({
         kind: 'blastwave',

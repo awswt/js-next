@@ -54,6 +54,7 @@ const argValue = (name) => {
 
 function detectArtRoot() {
   const explicit = argValue('art-root');
+  const explicitSrc = argValue('src-dir');
   const candidates = [
     explicit,
     process.env.WAVE_R3_ART_ROOT,
@@ -61,7 +62,7 @@ function detectArtRoot() {
     resolve(repoRoot, '..', 'art'),
     resolve(repoRoot, 'art'),
   ].filter(Boolean);
-  return candidates.find((dir) => existsSync(stagingRigsDir(dir)) && existsSync(modelMapPath(dir))) ?? null;
+  return candidates.find((dir) => (explicitSrc ? existsSync(resolve(repoRoot, explicitSrc)) : existsSync(stagingRigsDir(dir))) && existsSync(modelMapPath(dir))) ?? null;
 }
 
 // 与客户端 HeroGlbCache.HERO_GLB_CLIP_ALIASES 保持严格一致的动作别名契约（脚本为 .mjs，不能直接 import TS）。
@@ -164,7 +165,8 @@ function main() {
     console.error('[r3d] 未找到仓外离线产物目录（需要 art/unified_upgrade_runs/_compressed_staging/rigs 与 art/vfx_base/hero_original_model_map.json）');
     process.exit(2);
   }
-  const srcDir = stagingRigsDir(artRoot);
+  const explicitSrc = argValue('src-dir');
+  const srcDir = explicitSrc ? resolve(repoRoot, explicitSrc) : stagingRigsDir(artRoot);
   const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : null;
   const reportItems = new Map((report?.rigs?.items ?? []).map((item) => [item.stem, item]));
   const brokenMap = new Map((report?.rigs?.brokenOrIncompleteRigs ?? []).map((item) => [item.stem, item]));

@@ -239,6 +239,32 @@ export function findSkillVfxAssetByGlbPath(glbPath: string): SkillVfxAsset | und
   return GLB_PATH_TO_ASSET.get(glbPath);
 }
 
+/** 按 stem 精确查询已内置技能级 VFX 资产（供灵兽技能与保底特效按表派发）。 */
+export function findSkillVfxAssetByStem(stem: string): SkillVfxAsset | undefined {
+  return ASSET_CACHE.get(stem);
+}
+
+/**
+ * 灵兽技能回退表（仅在 skill-vfx-index 未命中时生效，例如 13 条「再生神术」系列）：
+ * - 全部映射到已内置且 0 缺失的 zhao_* 3D 灵兽技能特效，确保 365/365 灵兽技能均有真实 3D 特效。
+ */
+const SPIRIT_FALLBACK_RULES: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
+  [/再生|回血|治愈|疗伤|复苏|回天/, ['zhao_drheal1', 'zhao_buffjiaxue']],
+  [/寒冰|冰冻|霜|雪/, ['zhao_hanbing', 'zhao_hanbinghit']],
+  [/飞沙|风沙|狂沙|沙暴/, ['zhao_feisha', 'zhao_feishahit']],
+  [/鼓舞|战意|士气|狂暴|怒/, ['zhao_drmorale', 'zhao_drbufflv3']],
+  [/减伤|护盾|格挡|铁壁|守护|回避/, ['zhao_jianshang', 'zhao_drblock']],
+  [/破法|驱散|净化/, ['zhao_pofa', 'zhao_jinghua']],
+];
+
+export function resolveSpiritFallbackVfxStems(skillName: string | null | undefined): readonly string[] {
+  const name = (skillName ?? '').trim();
+  for (const [pattern, stems] of SPIRIT_FALLBACK_RULES) {
+    if (pattern.test(name)) return stems;
+  }
+  return ['zhao_longbo', 'zhao_longwei', '9dragon_hit'];
+}
+
 /** 供预热使用：按技能查询集合收集可能用到的已内置技能级 VFX 资产（按 GLB 路径去重）。 */
 export function collectSkillVfxAssets(queries: readonly SkillVfxQuery[]): SkillVfxAsset[] {
   const out = new Map<string, SkillVfxAsset>();
