@@ -1,7 +1,7 @@
 # PARITY-F04 · 珍宝阁 / 英雄帖商店（`hero_shops` 100 行 / `ChestRoomUI` / `CSHeroTokenBuy_0x37C`）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-04（P0）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f04-hero-treasure`（独立 worktree；只涉及 wp13 跨服争霸展示、英雄帖钱包映射、珍宝阁购买）
 - **原版查证真源**：`js-origin`（`origin_query.py table hero_shops --all-fields --rows`、`table treasure_types --id 54,56`、`sem ui ChestRoomUI`、`proto 0x37C`）
 - **预估改动面**：共享公式 / schema 映射、双栈迁移、`services/wp13-guild-nation.ts`（或新 `services/hero-treasure.ts` 挂 wp13 路由）、`routes/wp13-guild-nation.ts`、客户端 `Wp13CrossServerSection.tsx` / 独立面板、测试
@@ -55,7 +55,8 @@
 
 - `open_time` 与 `craft_match` 在 `js-next` 对应字段（跨服争霸赛季轮次 / `craft_times` 的 id / 已结束赛季计数）需核对 `wp13` 现有 `craft` 状态。
 - `twomonth_time` 与 `Getdays`/开服时间之间如何共同决定周期展示（客户端仅在绘制/排序可能用到 `Getdays`）；服务端是否校验 `twomonth_time` 未知（`inferred`）。
-- 宝石槽位上限 `gem_slot_count()/gem_slot_max()` 在 `js-next` 对应 `wp10` 宝石系统容量计算（需检索 `wp10-equipment-tech.ts` 中 gemSlot 相关字段）。
+- 宝石槽位上限 `gem_slot_count()/gem_slot_max()`：`apps/server/src/services/wp10-equipment-tech.ts:208-221` 已有宝石槽位配置（`gem.sockets: t.gem_sockets`、`gem.slotOpens: t.gem_slot_opens`），但全仓无珍宝阁同名的 `gem_slot_count()/gem_slot_max()` 校验；开工前需核对能否复用 wp10 槽位模型，若产品决定不复用则明确 `slotAvailable` 恒为 `true`。
+- 另实测 F-08 中 `craft_shop_items`（9 行）前 8 行售卖与 `hero_shops` 相同的特殊宝石（`treasure_type=54, param0=7/263/.../1799, param1=43`，`cost=1200`），后续可协同评估是否一并接入。
 
 ---
 
@@ -82,7 +83,7 @@
 
 ### 4.2 数据库（双栈）
 
-新增迁移（SQLite `0030_*` / PG `0028_*`，按最新号顺延）+ schema 扩展：
+新增迁移（SQLite `00XX_*` / PG `00XX_*`，按最新号顺延）+ schema 扩展：
 
 - `p9_wp13_hero_treasure_purchases`：`player_id`、`hero_shop_id` int、`purchased_at` bigint、`cost` int；主键 `(player_id, hero_shop_id)`（一次性购买天然幂等）；
 - `hero_token` 余额：优先使用现有 wp7 货币仓库（`wp7.currencies.get(playerId, 'hero_token')`，若该仓库支持字符串 key），否则新增专用字段/表并在 rewards 中打通；**禁止**在未核对的情况下从 0 开始扣导致永远不够（需核对发放入口）。
@@ -155,7 +156,7 @@
 ## 七、待拍板 / 风险
 
 - `craft_match` 在 `js-next` 的对应值（赛季轮次）与 `twomonth_time` 是否参与服务端校验。
-- 宝石槽位容量的现有实现（`wp10` 宝石/`gemSlotCount` 相关）与 `gem_slot_max()` 对齐。
+- 宝石槽位容量：wp10 已有 `gem_sockets/gem_slot_opens` 配置但无珍宝阁 `gem_slot_count()/gem_slot_max()` 口径，需产品确认「复用 wp10 槽位模型」「不设槽位拦截」或「新增统一宝石背包上限」。
 - 英雄帖是否已有产出路径（若没有，需产品决定补发/补产出）。
 - `quality` 与图标：`ChestRoomUI.cs:170` 使用 `ui_icon_baoshi{id%4+1}`，`js-next` 宝石图标可沿用 wp10 宝石资源映射。
 

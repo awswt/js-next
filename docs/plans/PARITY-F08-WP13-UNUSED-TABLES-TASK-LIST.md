@@ -1,7 +1,7 @@
 # PARITY-F08 · wp13 种子中 36 张未消费表（8,787 行）逐项核对与处置任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-08（P2）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f08-wp13-unused-tables`（可拆 2~3 个 PR，按域归属；本单是**核对/分诊任务单**，默认不直接改玩法经济）
 - **原版查证真源**：`js-origin`（`origin_query.py table <表>` 逐表核对字段/取表点/协议；`sem search`/`sem ui` 找旧 UI 引用）
 - **预估改动面**：核对报告 + seed/schema 清理或拆分子任务单；不直接改运行逻辑（若某表经核实确属遗漏功能，再单独开对应 F 系列扩展单）
@@ -75,9 +75,9 @@
 
 ## 三、逐域核对要点（开工前即可做的初步判断）
 
-### 3.1 已被 F-03 / F-05 / F-06 覆盖（17 张）
+### 3.1 已被 F-03 / F-05 / F-06 覆盖（15 张，剩余 21 张待本单核对）
 
-`assault_shop_items`（F-03）；rescue 7 张（F-05）；nation 7 张（F-06）；可直接在这些任务单里闭环，本单只需标记 `ADOPT→对应单` 并在清理时注意不要误删。
+`assault_shop_items`（1 张，F-03）；rescue 7 张（F-05）；nation 7 张（F-06）；共 **15 张**可直接在对应任务单里闭环，本单只需标记 `ADOPT→对应单` 并在清理时注意不要误删，对其余 **21 张**表执行逐表分诊。
 
 ### 3.2 天梯域（3 张）
 
@@ -92,7 +92,7 @@
 
 - `craft_bonuss`、`craft_shop_items`、`craftworld_bet_bonuss`、`craftworld_bet_choices`、`craftworld_bet_point_params`：
   - 新版 `wave7-craft-bet.ts` 使用 `data/tables/seed/wave7-craft-bet.json`（`loadCraftBetSeed`），字段与 wp13 表不同源；核对 `wave7-craft-bet.json` 是否已覆盖 `choices/bonuss/point_params` 的语义（可能由 T7-D3 重写等价规则）→ `EQUIVALENT` 或 `DEFER`；
-  - `craft_shop_items`（9 行）核对 `ShopUI.cs` 是否确为打造商店 → 若是则 `ADOPT` 补打造商店。
+  - `craft_shop_items`（9 行）已实测前 8 行为 `treasure_type=54, param0=7/263/.../1799, param1=43, cost=1200`（与 F-04 `hero_shops` 售卖同批特殊宝石），第 9 行为 `treasure_type=88, cost=600`；建议与 F-04 协同评估是否合并或拆单。
 
 ### 3.5 军团域（8 张）
 
@@ -117,7 +117,7 @@
 
 ## 五、实施步骤（建议）
 
-1. 先登记 F-03/F-05/F-06 已认领的 17 张，避免重复处理；
+1. 先登记 F-03/F-05/F-06 已认领的 15 张，避免重复处理，对其余 21 张按域分诊；
 2. 按域依次核对：天梯 → 大乱斗 → 打造/竞猜 → 军团 → 通用（每域 1 次 PR / 1 段核对记录）；
 3. 对 `ADOPT` 项按优先级再排后续单；对 `CLEANUP` 项集中清理并回归 schema 行数断言；
 4. 最终把结论回写本单「附录：结论表」并汇报。

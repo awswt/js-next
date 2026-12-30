@@ -1,8 +1,8 @@
 # PARITY-F01 · 主界面「练功 / 试炼」（TrialUI · 战役类型 3「试炼」）落地任务单
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-01（P0）
-- **基线**：`js-next` `main` HEAD `d53a13d`（不含 `feat/backlog-v2-parity-closure` 工作区未提交改动）
-- **建议分支**：`feat/parity-f01-trial`（独立 worktree；不修改 `hero-systems.ts` 的 training 既有链路，避免与 v2 `D-01`/`Q-01` 分支互踩）
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
+- **建议分支与拆单**：体量较大，建议拆 2 个串行 PR：`feat/parity-f01a-trial-data`（提取脚本 + `trial.json` + Schema + 共享公式与单测）→ `feat/parity-f01b-trial-runtime`（双栈迁移 + 服务端服务/路由 + 前端面板 + `activityId 14` 埋点迁移）；不修改 `hero-systems.ts` 的 training 既有链路
 - **原版查证真源**：`js-origin`（只读，经 `origin_query.py`：`table` / `sem ui TrialUI` / `proto 0x330..0x337`）
 - **预估改动面**：新增 seed + schema + 服务端服务/路由 + 双栈迁移 + 前端面板/入口 + 测试；不改动现有 `p7-pve-towers` `trials`（精英试炼）与 `wp11-pve` `trials`（试炼塔）模式
 
@@ -39,8 +39,8 @@
 | `campaign_copy_categorys` | 118（type 3 占 60） | `id(uint) / idcampaign(uint) / idcategory(uint) / name(string)`；例：`123` 下 `1538 夏侯惇(idcategory=0)`、`1539 张郃(1)`、`1540 夏侯渊(2)`、`1541 小乔(3)`、`1542 程昱(4)`、`1543 关羽(5)`、`1544 张飞(6)`、`1545 赵云(7)`…（同战役共 13 个分类） | 试炼名将分类；`post_load` 后并入 `campaign.m_copy.m_categorys` |
 | `campaign_copy_troops` | 1,396（type 3 占 600） | `id / idcampaign / idcategory / idtroop / name / difficulty / ratio`；例 `123` 共 130 行：`14794 护卫(idcategory=0,idtroop=0,difficulty=0,ratio=1)`、`14795 护卫(0,1)`、`14796 护卫(0,2)`… | 每个「战役×名将分类」下的 3 个 troop（`TrialCampaign` 取 `idtroop1..3`）；`difficulty==5` 为主将（`TrialInfo.setParam` 图标取值） |
 | `campaign_copy_troop_armys` | 10,198 | `id / idcampaign / location / captain / idarmy / army_name / idname`；例 `123`：`97700 location=1 captain=true idarmy=2563 长枪兵 idname=34`、`97701 location=4 idarmy=2565`… | 每个 troop 的敌方士兵配置（`idarmy` 需映射到 `js-next` hero/兵种） |
-| `trial_battle_bonuss` | 5 | `level(主键 1..5)`、`exp="4*l*5*l"`、`stone_amount="0"`、`stone_amount_max="0"`、`enchant=45`、`enchant_amount="3"`、`enchant_amount_max="7"`、`money=50`、`money_amount="100*l+3600"`、`money_amount_max="200*l+7200"`、`fruit=5`、`fruit_amount="5"`、`fruit_amount_max="15"`（5 行数值/公式完全一致） | 5 档试炼宝箱奖励公式；客户端仅以 `enchant>0/fruit>0/money>0/stone>0` 决定拼接哪些掉落名文案（`TrialUI.cs:187-206`），数值由服务端按公式计算 |
-| `server_open_trial_awards` | 14 | 主键 `day`（缺省 0）：`day=0 exp=50000`、`day=1 100000`、`day=2 150000` … `day=13 700000`（每档 +50000）；触发：`TrialUI.cs:494,592` 在 `chest_got == 5` 时调用 `MainUI.CalcServerOpenRefreshDays()` 取 `day`，若该行存在则记录 `trialawards[day]={finished:1,day}` | 开服试炼嘉奖（经验） |
+| `trial_battle_bonuss` | 5 | `level(主键 1..5)`、`exp="4*l*5*l"`、`stone_amount="0"`、`stone_amount_max="0"`、`enchant=45`、`enchant_amount="3"`、`enchant_amount_max="7"`、`money=50`、`money_amount="100*l+3600"`、`money_amount_max="200*l+7200"`、`fruit=5`、`fruit_amount="5"`、`fruit_amount_max="15"`（5 行数值/公式完全一致） | 5 档试炼宝箱奖励公式；`enchant(45) + money(50) + fruit(5) = 100` 为概率权重（非 `treasure_types` ID），真实 `treasure_type` 已在 `TrialUI.cs:535-561` 证实：`exp→8`、`stone→30`、`enchantpick→37`、`money→4`、`gold(对应 fruit)→7` |
+| `server_open_trial_awards` | 14 | 主键 `day`（缺省 0）：`day=0 exp=50000`、`day=1 100000`、`day=2 150000` … `day=13 700000`（每档 +50000）；触发：`TrialUI.cs:494,592` 在 `chest_got == 5` 时调用 `MainUI.CalcServerOpenRefreshDays()`（`MainUI.cs:5525-5530`：`int((get_Last_RefreshTime(Now) - server_open_time) / 86400 + 1)`，日切点 05:00 = `ThisDay + 18000`）取 `day`，若该行存在则记录 `trialawards[day]={finished:1,day}` | 开服试炼嘉奖（经验） |
 
 ### 2.3 协议链
 
@@ -51,15 +51,14 @@
 | `CSTrialBattle_0x334` → `SCTrialBattle_0x334` | 0x334=820 | CS: `idtroop`；SC: `result / idtroop / iswin / report:byte[] / exp / killall / cooldown / soldiers:List<DemonArmySoldier> / stamina` | 攻击单个 troop（消耗 1 体力），战败保留敌方兵力 |
 | `CSTrialChest_0x335` → `SCTrialChest_0x335` | 0x335=821 | SC: `exp / stone / enchantpick / money / gold / operate` | 领取经验宝箱（使用 `trial_battle_bonuss` 对应层） |
 | `CSTrialBossBattle_0x336` → `SCTrialBossBattle_0x336` | 0x336=822 | CS: 空；SC: `result / idtroop / iswin / report / cooldown` | BOSS 试炼 |
-| `CSTrialRapid_0x337` → `SCTrialRapid_0x337` | 0x337=823 | SC: `exp / stone / enchantpick / money / gold / operate / stamina` | 快速通关（`TrialUI.cs` 中 VIP<5 扣 40 金币；`texts#432`） |
+| `CSTrialRapid_0x337` → `SCTrialRapid_0x337` | 0x337=823 | SC: `exp / stone / enchantpick / money / gold / operate / stamina` | 快速通关（`TrialUI.cs:562-576`：VIP<5 扣 40 金币；同时扣玩家大体力 `character_.stamina -= sc.stamina`；`chest_got++`、`cur_level++` 并重置试炼体力 `trialinfo.stamina = 4u`） |
 
 ### 2.4 未证实边界（服务端权威、静态源码未给出）
 
 - 公式变量 `l` 的实际取值（推测为当前试炼层/关卡等级，`derived`，需产品/抓包确认）。
-- `enchant=45 / money=50 / fruit=5` 等整数字段语义（客户端只判 `>0` 拼接文案，未读其数值作为掉落 id；`inferred`，需核对是否对应 `treasure_types` 行）。
-- `*_amount` 与 `*_amount_max` 的区间随机规则（推测为 `[min,max]` 均匀随机，`inferred`）。
-- 每日刷新时间、`cur_level` 递增条件（全 5 箱后升层？）、`trial_rank` 的计算来源（推测按开服天数/玩家等级，`inferred`）。
-- `MainUI.CalcServerOpenRefreshDays()` 的具体日期算法（需在实现时 `Read` 该方法原文 40~150 行核对）。
+- `enchant(45) / money(50) / fruit(5)` 已确认和为 100（概率权重，对应 `treasure_type` 37/4/7，见 `TrialUI.cs:535-561`），但单次开箱是「三选一按权重抽一项」还是「独立概率判定」以及 `*_amount..*_amount_max` 区间随机规则属服务端逻辑（`inferred`，需确认）。
+- 每日刷新时间（原版日切基准 `05:00`，见 `MainUI.cs:5539`）、`cur_level` 初始值（按 `TrialUI.cs:220 if (i > cur_level - 1)` 的 UI 判定反推为 `1`，属 `derived`，服务端下发初始值未证实）与次日重置/升层条件、`trial_rank` 的计算来源（推测按开服天数/玩家等级，`inferred`）。
+- `MainUI.CalcServerOpenRefreshDays()`（`MainUI.cs:5525-5530`）返回值从 `1` 起算，需确认 `server_open_trial_awards` 中 `day=0`（50000 经验）是否为开服首日（0-based）或兜底行。
 
 ---
 
@@ -94,10 +93,10 @@
 
 ### 4.2 数据库（双栈）
 
-新增迁移（SQLite `apps/server/drizzle/0030_*.sql`、PG `apps/server/drizzle-pg/0028_*.sql`，按开工时最新号顺延）与 Drizzle schema `apps/server/src/db/trial.schema.ts`：
+新增迁移（SQLite `apps/server/drizzle/00XX_*.sql`、PG `apps/server/drizzle-pg/00XX_*.sql`，按开工时最新号顺延）与 Drizzle schema `apps/server/src/db/trial.schema.ts`：
 
 - `p9_trial_profiles`（每人一行）：
-  - `player_id` PK、`cur_level` int default 0、`trial_rank` int default 0、`chest_got` int default 0、`stamina` int default 5、`boss_id` int、`boss_killed` int default 0、`boss_cd` int default 0、`boss_lose_times` int default 0、`refresh_date_key` text、`server_open_award_days_json` text、`updated_at`。
+  - `player_id` PK、`cur_level` int default 1（1..5，初始 1 为按 `TrialUI.cs:220` UI 反推的 `derived` 假设，待确认）、`trial_rank` int default 0、`chest_got` int default 0、`stamina` int default 4（与 `TrialUI.cs:575` 保持一致；若首进给 5 需产品确认）、`boss_id` int、`boss_killed` int default 0、`boss_cd` int default 0、`boss_lose_times` int default 0、`refresh_date_key` text、`server_open_award_days_json` text、`updated_at`。
 - `p9_trial_enemy_state`（持久化每个 troop 的战损兵力，以便战败不回复、连续攻击）：
   - `player_id + campaign_id + category_id + idtroop` 唯一、`soldiers_json`、`finished` bool、`updated_at`。
 - 也可以按「每日」维度拆 `p9_trial_daily`（`player_id + date_key`：`stamina`、`cur_level`、`chest_got`、`boss_killed`、`bosscd`）——**推荐**：`p9_trial_profiles` 存长期状态（`trial_rank`、已领开服嘉奖日集合、`herotreasures` 无），`p9_trial_daily` 存每日状态；具体字段以开工时对 `TrialUI` 刷新逻辑的核对为准。
@@ -125,7 +124,7 @@
 
 ### 4.5 清理与埋点纠偏
 
-- `routes/p7-pve-towers.ts:322`、`routes/wp11-pve.ts:55` 的 `activityId: 14`（名将试炼）改为由新 `/trial/battle` / 试炼通关触发，避免「精英试炼/试炼塔」冒充名将试炼。
+- `routes/p7-pve-towers.ts:322`、`routes/wp11-pve.ts:55` 的 `activityId: 14`（名将试炼）改为由新 `/trial/battle` / 试炼通关触发，避免「精英试炼/试炼塔」冒充名将试炼；同步检查并更新 `apps/server/src/__tests__/quests-mail.test.ts:237,245,257` 中对 `activityId: 14` 的既有断言。
 - `wp11-pve.json` 的 `config.trialBattleBonuss`、`config.serverOpenTrialAwards` 如新 seed 已接管，则从 `wp11-pve` 提取脚本与 schema 中移除（`campaign_copy_*` 保留给 Q-04 幻境/试炼复用）。
 
 ---
@@ -142,9 +141,9 @@
 
 1. `data/tables/seed/trial.json`：`campaigns.length === 7`、`categories.length === 60`、`bonusLevels.length === 5`、`serverOpenAwards.length === 14`；写死断言 `campaigns[2] = { id: 125, name: '晋级挑战', troopCount: 56 }`、`bonusLevels[0].exp === '4*l*5*l'`、`serverOpenAwards[0] = { day: 0, exp: 50000 }`、`serverOpenAwards[13] = { day: 13, exp: 700000 }`（附 `// ref: js-origin device/trial_battle_bonuss.json` 注释）。
 2. `evalTrialFormula('4*l*5*l', 10) === 2000`、`evalTrialFormula('100*l+3600', 10) === 4600`、`evalTrialFormula('200*l+7200', 10) === 9200`。
-3. 进入 `/trial/state` 初始 `stamina = 5`、`curLevel = 0`；`POST /trial/battle` 每次扣 1 体力并返回战报；体力 0 返回 `CONFLICT`；战败后再次请求同一 troop 时敌方 `currentSoldiers` 保持上次剩余（不回复）；全部击杀后 `finish = true`。
-4. `/trial/chest` 连续 5 次领取后 `chestGot === 5`，第 6 次拒绝；经验/道具产出与 `trial_battle_bonuss` 5 行公式一致（测试写死原表字面值，不调用被测 helper 反推期望）。
-5. `/trial/rapid`：VIP<5 扣 40 金币并写 `p97_consume_ledger`（`spendKind` 必须为元宝类且不与返利统计混淆）；VIP≥5 不扣金币（按 `TrialUI.cs` 分支核对）。
+3. 进入 `/trial/state` 初始 `curLevel = 1`（第 1 关解锁；初始值属 `derived` 假设，产品/抓包确认后固化）、试炼体力按拍板初始值（默认 `4`）；`POST /trial/battle` 每次扣 1 试炼体力并返回战报；体力 0 返回 `CONFLICT`；战败后再次请求同一 troop 时敌方 `currentSoldiers` 保持上次剩余（不回复）；全部击杀后 `finish = true`。
+4. `/trial/chest` 连续 5 次领取后 `chestGot === 5`，第 6 次拒绝；经验/道具产出与 `trial_battle_bonuss` 5 行公式及 `treasure_type`（`8/30/37/4/7`）一致（测试写死原表字面值，不调用被测 helper 反推期望）。
+5. `/trial/rapid`：VIP<5 扣 40 金币并写 `p97_consume_ledger`（`spendKind` 必须为元宝类且不与返利统计混淆），VIP≥5 不扣金币；同时扣玩家大体力 `stamina` 并将试炼体力重置为 `4`、`curLevel++`、`chestGot++`（对齐 `TrialUI.cs:562-576`）。
 6. `activityId 14` 事件仅由 `/trial/*` 产生；移除 `p7-pve-towers` / `wp11-pve` 的 `activityId 14` 埋点后，原活动计数不再增长。
 7. 三包串行门禁：`packages/shared`、`apps/server`、`apps/client` `typecheck` + `vitest run`（`--maxWorkers=10` 串行）通过；新增/修改测试符合 `docs/AGENTS.md` §5.7 反锚定规则。
 
@@ -162,9 +161,9 @@
 ## 八、待产品 / 抓包拍板项
 
 1. 公式变量 `l` 取值口径（当前按「试炼层数/关卡等级」实现前先确认）。
-2. 每日 5 次体力重置时间与 `cur_level` 升层条件（每日重置 / 全清升层 / 固定不重置）。
-3. `trial_battle_bonuss` 的整数字段 `enchant=45`、`money=50`、`fruit=5` 的掉落 id 语义与区间随机规则。
-4. `trial_rank` 与 `server_open_trial_awards` 中 `day` 的计算口径（确认 `MainUI.CalcServerOpenRefreshDays` 原文）。
+2. 试炼体力初始值（`4` vs `5`）与 `cur_level` 初始值（当前按 UI 反推 `1`）及次日重置/升层条件（原版日切点 `05:00`）。
+3. `trial_battle_bonuss` 权重 `enchant(45)/money(50)/fruit(5)` 是单次三选一抽取还是独立概率判定，以及 `*_amount..*_amount_max` 区间随机规则。
+4. `trial_rank` 计算口径与 `server_open_trial_awards` 中 `day=0` 行的触发边界（`CalcServerOpenRefreshDays` 已证实从 1 起算）。
 
 ---
 

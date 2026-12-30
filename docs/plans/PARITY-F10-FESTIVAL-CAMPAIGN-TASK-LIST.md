@@ -1,7 +1,7 @@
 # PARITY-F10 · 节日活动关卡与 `campaign_festivals`（77 行，2014–2026）时间窗落地/归档任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-10（P2）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f10-festival-windows`（或并入 Q-04 幻境排期评估）
 - **原版查证真源**：`js-origin`（`origin_query.py table campaign_festivals --rows`、`table campaigns --where idcampaign_type=1`、`code 'm_fests'`、`sem ui FairySelectUI`）
 - **预估改动面**：产品决策前仅文档评估；若做：抽取脚本 + 共享日期窗口公式 + 幻境/活动入口过滤 + 对应 Q-04 联动
@@ -59,7 +59,7 @@
 
 - 提取：在 `scripts/extract/build-wp11-pve.py` 已有 `campaign_festivals` 基础上，补充提取 `campaigns` 中 type 1 的 9 部关卡 + 40 余部节日幻境（与 Q-04 共用提取脚本，输出到 `data/tables/seed/wp11-pve.json` 或新 `fairy-festivals.json`）。
 - 共享公式 `packages/shared/src/formulas/campaign-festivals.ts`：
-  - `isFestivalCampaignOpen(row, nowMs, tzOffsetMinutes)`：解析 `start_year/start_month/start_day` 与 `end_year/end_month/end_day` 为本地日界时间（含跨年：如 738 的 2014-12-25~2014-01-25，表示 start 年 12-25 至次年 01-25 需按原版 `FairySelectUI` 代码口径核对——**先 `Read FairySelectUI.cs:50-80,450-480` 确认比较逻辑再实现**）；
+  - `isFestivalCampaignOpen(row, nowMs, tzOffsetMinutes)`：已核对原版 `FairySelectUI.cs:460-490`（`checkFestival`），原版严格校验 `start_year <= year <= end_year`，且其跨年分支（`start_month > end_month`，如 `738` 2014-12-25～2014-01-25）存在把起止年写死同年及 `b <= end_month && b2 <= end_day` 的日期比较 Bug；**若选方案 B 须修复为标准跨年日期区间判断（禁止照搬原版 Bug）**；
   - `filterOpenCampaigns(rows, campaigns, nowMs)`：返回当日在窗的 campaignId 集合。
 - 注意：`campaign_festivals` 的字段是 `uint` 月份/日期，不做 ZigZag 二次解码（已解码真值）。
 
@@ -73,7 +73,7 @@
 
 - 公式单测（若走方案 B）：
   - `261` 在 2014-01-28 00:00（本地）开、2014-08-31 23:59:59 仍在窗、2014-09-01 00:00 关；
-  - 跨年窗口 `738`（2014-12-25~2014-01-25）按 `FairySelectUI` 原口径断言（开工前补齐）；
+  - 跨年窗口 `738` 按修复后的标准区间断言：2014-12-25 00:00 至 2015-01-25 23:59:59 为 open，2014-12-24 23:59:59 与 2015-01-26 00:00 为 closed（时区按拍板结果）；原版 2014-01-25 提前误开属已知 Bug，不复刻；
   - 2026 年窗口（如 `923` 2026-10-01~11-01）在 2026-10-15 为 open、2026-11-02 为 closed；
   - 时区偏移测试。
 - 若方案 A：仅更新文档/清理 seed 记录（如需清理则重生成 seed 并同步 `wp11-pve` schema 测试）。

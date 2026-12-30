@@ -1,7 +1,7 @@
 # PARITY-F07 · 八卦双倍活动日配置（`bagua_activitys` 9 行）核对与处置任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-07（P2 · 复核降级）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：`feat/parity-f07-bagua-activity`（或并入 wp11 清理 PR；不需独立 worktree，改动面小）
 - **原版查证真源**：`js-origin`（`origin_query.py table bagua_activitys --all-fields/--rows --fields id,type,day`、`Read Global.cs:1162-1200`、`table ui_buttons` 等）
 - **预估改动面**：`data/tables/seed/wp11-pve.json`（清理或启用）、`scripts/extract/build-wp11-pve.py`、`packages/shared/src/schemas/wp11-pve.schema.ts`、如启用则 `wp11-pve.ts` 结算处

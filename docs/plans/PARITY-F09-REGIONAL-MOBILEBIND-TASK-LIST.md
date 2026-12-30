@@ -1,7 +1,7 @@
 # PARITY-F09 · 区域化内容与手机绑定（ui_buttons 68/69/79 + `vietnam_pc_online_awards` 3 行）核对与处置任务单（P2）
 
 - **来源**：`audit/bugs/2026-12-30-special-old-gameplay-activity-parity-gap-audit.md` §F-09（P2）
-- **基线**：`js-next` `main` HEAD `d53a13d`
+- **基线**：`js-next` `main` HEAD `4287106`（已含 `feat/backlog-v2-parity-closure`）
 - **建议分支**：视产品决策而定（`feat/parity-f09-mobile-bind` 或仅文档标注区域化下线）
 - **原版查证真源**：`js-origin`（`origin_query.py table ui_buttons --id 68,69,79`、`table vietnam_pc_online_awards --rows`、`sem ui MobileBindUI`、`proto 0x717`、`Read MobileBindUI.cs`）
 - **预估改动面**：若做手机绑定：双栈迁移（绑定状态/领奖记录）+ service/route + 前端入口；越南项如不做则仅文档登记
