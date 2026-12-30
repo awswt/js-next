@@ -49,7 +49,7 @@ export type P97ShopLimitItemSourceRow = z.infer<typeof P97ShopLimitItemSourceRow
 export const P97LimitedShopSeedSchema = z
   .object({
     version: z.literal(1),
-    source: z.literal('raw_assets/_decoded_tables.pkl'),
+  source: z.literal('js-origin/extracted/tables/device'),
     meta: z
       .object({
         wp: z.literal('WP16'),

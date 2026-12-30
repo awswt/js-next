@@ -84,8 +84,9 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
     const headers = { authorization: `Bearer ${auth.token}` };
 
     const initial = await readState(app, headers);
-    expect(initial.generalStar.dailyLimit).toBe(10);
-    expect(initial.generalStar.maxRound).toBe(10);
+    // ref: js-origin device general_star_params.max_round=5（已解码原表）
+    expect(initial.generalStar.dailyLimit).toBe(5);
+    expect(initial.generalStar.maxRound).toBe(5);
     expect(initial.generalUpgrades.configRows).toBe(8800);
     expect(initial.shengjie.totalCards).toBe(0);
 
@@ -245,7 +246,8 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
 
     const refreshed = await action(app, headers, '/api/v1/p7/general-star/refresh');
     expect(refreshed.state.generalStar.pool).toHaveLength(6);
-    expect(Number(refreshed.result.cost && (refreshed.result.cost as { amount: number }).amount)).toBe(2000);
+    // ref: general_star_refresh_costs.param1=1000（已解码原表）
+    expect(Number(refreshed.result.cost && (refreshed.result.cost as { amount: number }).amount)).toBe(1000);
     const pool = refreshed.state.generalStar.pool;
     const selected = await action(app, headers, '/api/v1/p7/general-star/select', {
       poolId: pool[0]!.id,
@@ -254,7 +256,7 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
 
     const challenged = await action(app, headers, '/api/v1/p7/general-star/challenge', {});
     const battleReport = challenged.result.battleReport as { maxRounds: number };
-    expect(battleReport.maxRounds).toBe(10);
+    expect(battleReport.maxRounds).toBe(5);
     expect(challenged.state.generalStar.dailyUsed).toBe(1);
     expect(typeof challenged.result.won).toBe('boolean');
 
@@ -269,7 +271,7 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
         round: 1,
         usedRevives: 0,
         won: false,
-        rounds: 10,
+        rounds: 5,
         createdAt: currentNow,
       };
       await repos.wp8.generalStar.upsert({
@@ -317,7 +319,8 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
     });
     const beforeCopper = (await readState(app, headers)).player.copper;
     const paid = await action(app, headers, '/api/v1/p7/general-star/challenge', {});
-    expect(beforeCopper - paid.state.player.copper).toBe(40_000);
+    // ref: general_star_challenge_costs idchallenge_time=2 param1=50000（已解码原表；免费次数 challenge_free_times=1）
+    expect(beforeCopper - paid.state.player.copper).toBe(50_000);
   });
 
   it('将星录注入/升级与神将培养/兑换/任务/星图：失败回滚且加成进战力', async () => {

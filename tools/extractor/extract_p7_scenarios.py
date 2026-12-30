@@ -1,18 +1,32 @@
-"""Phase 7 WT-1 剧情提取脚本：原版 _decoded_tables.pkl (scenarios + scenario_sections) -> data/tables/seed/p7-scenarios.json。
+"""Phase 7 WT-1 剧情提取脚本：原版已解码 device JSON (scenarios + scenario_sections) -> data/tables/seed/p7-scenarios.json。
 
-只读读取 E:\\google\\workspace\\js\\raw_assets\\_decoded_tables.pkl，
+只读读取 js-origin/extracted/tables/device，
 清洗富文本颜色标签并映射至当前 75 章 450 关与 395 名武将，输出紧凑规范 JSON。
 """
 from __future__ import annotations
 
 import argparse
 import json
-import pickle
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
-from config import RAW_ASSETS_DIR, REPO_ROOT
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from config import REPO_ROOT  # noqa: E402
+
+_EXTRACT_DIR = REPO_ROOT / "scripts" / "extract"
+if str(_EXTRACT_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXTRACT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    load_table,
+    resolve_origin_dir,
+    table_exists,
+)
 
 SEED_DIR = REPO_ROOT / "data" / "tables" / "seed"
 DEFAULT_OUT = SEED_DIR / "p7-scenarios.json"
@@ -215,9 +229,18 @@ def map_troop_to_stage(
     return ch_stages[bucket]["id"]
 
 
-def extract_scenarios(pkl_path: Path, stages_path: Path, heroes_path: Path) -> list[dict[str, Any]]:
-    with pkl_path.open("rb") as fh:
-        tables: dict[str, list[dict[str, Any]]] = pickle.load(fh)
+def extract_scenarios(source_dir: Path | None, stages_path: Path, heroes_path: Path) -> list[dict[str, Any]]:
+    origin = resolve_origin_dir(source_dir)
+    needed = (
+        "general_templates",
+        "campaigns",
+        "campaign_troops",
+        "scenarios",
+        "scenario_sections",
+    )
+    tables: dict[str, list[dict[str, Any]]] = {
+        name: load_table(name, origin) for name in needed if table_exists(name, origin)
+    }
 
     stages: list[dict[str, Any]] = json.loads(stages_path.read_text(encoding="utf-8"))
     heroes: list[dict[str, Any]] = json.loads(heroes_path.read_text(encoding="utf-8"))
@@ -451,11 +474,10 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="输出 JSON 路径")
     args = parser.parse_args()
 
-    pkl_path = RAW_ASSETS_DIR / "_decoded_tables.pkl"
     stages_path = SEED_DIR / "stages.json"
     heroes_path = SEED_DIR / "heroes.json"
 
-    rows = extract_scenarios(pkl_path, stages_path, heroes_path)
+    rows = extract_scenarios(None, stages_path, heroes_path)
     total_lines = sum(len(r["lines"]) for r in rows)
     covered_chapters = len({r["chapter"] for r in rows})
     covered_stages = len({r["stageId"] for r in rows})

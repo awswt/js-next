@@ -152,22 +152,6 @@ export const wp9Api = {
       schema: Wp9GeneralQuestActionResponseSchema,
     }),
 
-  /** 精彩活动新闻领取（premium_quest_news 写接口）。 */
-  claimPremiumNews: (newsId: number): Promise<Wp9QuestSupportActionResult> =>
-    apiRequest('/general-quests/premium-news/claim', {
-      method: 'POST',
-      body: { newsId },
-      schema: Wp9QuestSupportActionResultSchema,
-    }),
-
-  /** 至尊任务链激活（premium_general_quests 写接口）。 */
-  activatePremiumChain: (generalTemplateId: number): Promise<Wp9QuestSupportActionResult> =>
-    apiRequest('/general-quests/premium-chain/activate', {
-      method: 'POST',
-      body: { generalTemplateId },
-      schema: Wp9QuestSupportActionResultSchema,
-    }),
-
   /** 免费紫将领取（purple_gen_frees 写接口）。 */
   claimPurpleFreeGen: (generalTemplateId: number): Promise<Wp9QuestSupportActionResult> =>
     apiRequest('/general-quests/purple-free-gen/claim', {

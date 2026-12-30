@@ -647,7 +647,7 @@ export const playerSpiritState = pgTable('player_spirit_state', {
   goldFruit: int64('gold_fruit').notNull().default(0),
   dragonSoul: int64('dragon_soul').notNull().default(2000),
   fruitInventoryJson: text('fruit_inventory_json').notNull().default('[5,3,2,1,1]'),
-  treasuresJson: text('treasures_json').notNull().default('{"150":5,"152":2,"154":1}'),
+  treasuresJson: text('treasures_json').notNull().default('{"75":5,"76":2,"77":1}'),
   skillUpgradesJson: text('skill_upgrades_json').notNull().default('{}'),
   ascendSalaryDate: text('ascend_salary_date'),
   updatedAt: int64('updated_at').notNull(),
@@ -1300,8 +1300,9 @@ export const p9Wp15Profiles = pgTable('p9_wp15_profiles', {
     .primaryKey()
     .references(() => players.id, { onDelete: 'cascade' }),
   duelPermission: text('duel_permission').notNull().default('EVERYONE'),
-  iconId: text('icon_id').notNull().default('2002'),
-  ownedIconIdsJson: text('owned_icon_ids_json').notNull().default('["2000","2002"]'),
+  // ref: device/icon_templates.json icon=1000/1001（默认拥有两枚头像；旧值 2000/2002 为 *2 残留）
+  iconId: text('icon_id').notNull().default('1001'),
+  ownedIconIdsJson: text('owned_icon_ids_json').notNull().default('["1000","1001"]'),
   friendIdsJson: text('friend_ids_json').notNull().default('[]'),
   guildIdsJson: text('guild_ids_json').notNull().default('[]'),
   blockedIdsJson: text('blocked_ids_json').notNull().default('[]'),

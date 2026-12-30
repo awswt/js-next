@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Phase 9.5 WP3 — 从原版 `_decoded_tables.pkl`（只读）幂等生成灵兽全量配置：
+Phase 9.5 WP3 — 从原版已解码 device JSON（`js-origin/extracted/tables/device`，只读）幂等生成灵兽全量配置：
   data/tables/seed/spirits-parity.json
 
 覆盖原版灵兽 25 张相关表：
@@ -14,21 +14,58 @@ Phase 9.5 WP3 — 从原版 `_decoded_tables.pkl`（只读）幂等生成灵兽�
   spirit_exchanges
 
 约定：
-- 不修改 `_decoded_tables.pkl`、`data/tables/extracted/`；
+- 不修改 `js-origin/extracted/tables/device`、`data/tables/extracted/`；
 - 输出完全确定（无时间戳），二次运行 diff = 0；
 - 365 个灵兽技能保留原版 idskill / skill_type / quality / cost 等全部字段，
   并附带由 `skills` 表行归一化出的确定性战斗描述（target / damageKind / buff 等）。
 """
-import hashlib
 import json
-import os
-import pickle
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    load_table,
+    resolve_origin_dir,
+    source_sha256,
+)
+
 SEED_DIR = ROOT / "data" / "tables" / "seed"
 OUT_PATH = SEED_DIR / "spirits-parity.json"
-PKL_PATH = Path(os.environ.get("SPIRITS_PKL_PATH", r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl"))
+
+SPIRIT_TABLES: tuple[str, ...] = (
+    "spirit_beasts",
+    "spirits",
+    "exp_require_spirits",
+    "spirit_trainings",
+    "spirit_beast_awards",
+    "spirit_skills",
+    "spirit_skill_types",
+    "spirit_skill_energy_templates",
+    "campaign_spirit_beasts",
+    "skytower_spirit_beasts",
+    "earthpavilion_spirit_beasts",
+    "spirit_fruit_types",
+    "spirit_fruit_skills",
+    "spirit_fruit_specs",
+    "spirit_fruit_transforms",
+    "spirit_spec_types",
+    "spirit_specs",
+    "spirit_spec_exps",
+    "spirit_ascend_campaigns",
+    "spirit_ascend_salarys",
+    "spirit_ascend_salary_costs",
+    "spirit_ascend_stamina_costs",
+    "spirit_skill_upgrade_chances",
+    "spirit_skill_upgrade_treasures",
+    "spirit_exchanges",
+    "skills",
+)
 
 
 def pick(row, keys):
@@ -56,27 +93,42 @@ def bool_or(value, fallback=False):
 def normalize_skill(spirit_skill, raw_skill, type_name):
     """把 spirit_skills + skills 行归并为引擎可执行的确定性灵兽技能描述。"""
     st = int_or(spirit_skill.get("skill_type"), 1)
-    damage_type = int_or(raw_skill.get("damage_type"), 12)
-    target_select = int_or(raw_skill.get("target_select"), 6)
+    # js-origin/extracted/tables/device 已按 proto 解码为逻辑真值（_skill.cs:22-76 枚举原值）：
+    # DAMAGE_TYPE PHYSICAL=1, SPELL=2, FIXED=3, RECOVERY=4, INSPIRE=5, STATE=6, SHIELD=7, REVIVE=8
+    damage_type = int_or(raw_skill.get("damage_type"), 0)
+    # TARGET_SELECT NORMAL=1, SNEAK=2, SELF=3, FRIEND_RANDOM=4, ENEMY_RANDOM=5, FRIEND_LOWEST_HP=6,
+    # ENEMY_LOWEST_HP=7, ENEMY_HIGHEST_RAGE=8, CHASE=9, ENRAGE_UNIT=10, FRONT=11, ENEMY_HIGHEST_HP=12,
+    # ENEMY_NEXT_ACTION=13, FRIEND_NEXT_ACTION=14, FRIEND_MAINCHAR=15, ENEMY_MAINCHAR=16,
+    # FRIEND_FRONT=17, FRIEND_RANDOM_DEAD=18, ENEMY_MARKED=19
+    target_select = int_or(raw_skill.get("target_select"), 1)
+    # ATTACK_AREA_TYPE NONE=1, ROW=2, COLUMN=3, BLOCK=4, CROSS=5, X=6, V=7, U=8, T=9, ALL=10,
+    # RANDOM=11, RANDOM_LASTME=12, BARRIER=13, TRICOLUMN=14
+    area_type = int_or(raw_skill.get("attack_area_type"), 1)
 
-    # 目标范围：6=全体友军，10=全体敌军，26=敌军横排，34=全体友军(反伤/护盾类)，30=自身，2/4=单体敌军
-    if target_select == 10 or target_select == 26:
-        target = "FRONT_ROW_ENEMY" if target_select == 26 else "ALL_ENEMY"
-    elif target_select == 30:
-        # 灵兽本体不进入九宫格，自身向技能（如「二龙戏珠·再动」）落在全体友军
+    # 目标范围：按原版 target_select 语义 + attack_area_type 展开；灵兽本体不进入九宫格，
+    # 自身/友方类技能统一落到友军，敌方类技能按区域是否 ALL 归并为全体或单体。
+    if target_select == 3:
+        target = "ALL_ALLY" if area_type == 10 else "SELF"
+    elif target_select in (4, 6, 14, 18):
+        target = "ALL_ALLY" if area_type == 10 else "SINGLE_ALLY"
+    elif target_select == 15:
+        target = "SELF"
+    elif target_select == 17:
         target = "ALL_ALLY"
-    elif target_select == 6 or target_select == 34:
-        target = "ALL_ALLY"
+    elif target_select == 11:
+        target = "FRONT_ROW_ENEMY"
     else:
-        target = "SINGLE_ENEMY"
+        target = "ALL_ENEMY" if area_type == 10 else "SINGLE_ENEMY"
 
     # 伤害/治疗类别
-    if damage_type == 6:
-        damage_kind = "FIXED"
-    elif damage_type == 2:
+    if damage_type == 1:
         damage_kind = "PHYSICAL"
-    elif damage_type == 4:
+    elif damage_type == 2:
         damage_kind = "MAGICAL"
+    elif damage_type == 3:
+        damage_kind = "FIXED"
+    elif damage_type == 4:
+        damage_kind = "HEAL"
     elif damage_type == 8:
         damage_kind = "HEAL"
     else:
@@ -175,10 +227,10 @@ def normalize_skill(spirit_skill, raw_skill, type_name):
         "buffDuration": duration if buff_type else None,
         "buffChance": buff_chance,
         "rageDelta": rage_delta,
-        "rawSkillType": int_or(raw_skill.get("type"), 4),
+        "rawSkillType": int_or(raw_skill.get("type"), 2),
         "rawDamageType": damage_type,
         "rawTargetSelect": target_select,
-        "rawAttackAreaType": int_or(raw_skill.get("attack_area_type"), 20),
+        "rawAttackAreaType": area_type,
         "rawBuffId": int_or(raw_skill.get("buff_id"), 0) or None,
         "rawBufferHitrate": round(float_or(raw_skill.get("buffer_hitrate"), 0.0), 4),
     }
@@ -186,10 +238,9 @@ def normalize_skill(spirit_skill, raw_skill, type_name):
 
 
 def main():
-    raw_bytes = PKL_PATH.read_bytes()
-    source_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-    with PKL_PATH.open("rb") as f:
-        tables = pickle.load(f)
+    origin = resolve_origin_dir()
+    source_hash = source_sha256(origin)
+    tables = {name: load_table(name, origin) for name in SPIRIT_TABLES}
 
     raw_skills = {int_or(row.get("id")): row for row in tables["skills"]}
     type_names = {int_or(row.get("id")): str(row.get("name", "")) for row in tables["spirit_skill_types"]}
@@ -232,8 +283,8 @@ def main():
 
     payload = {
         "meta": {
-            "source": "_decoded_tables.pkl",
-            "sourceSha256": source_sha256,
+            "source": SOURCE_LABEL,
+            "sourceSha256": source_hash,
             "spiritTableCount": 25,
             "tableCounts": {
                 "spiritBeasts": len(beasts),

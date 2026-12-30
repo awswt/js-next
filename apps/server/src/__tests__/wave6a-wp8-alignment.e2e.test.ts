@@ -105,7 +105,9 @@ afterEach(async () => {
 });
 
 describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
-  it('T6A-5 橙魂档位：tierId 2 (120→240) 与 tierId 4 (120→480) 严格按表，橙魂不足/非法档位回滚', async () => {
+  it('T6A-5 橙魂档位：tierId 1 (60→120/50%) 与 tierId 2 (60→240/50%) 严格按已解码原表，橙魂不足/非法档位回滚', async () => {
+    // ref: js-origin/extracted/tables/device/orange_soul_exchanges.json
+    //   [{id:1,orange_cost:60,skill_point:120,chance:50},{id:2,orange_cost:60,skill_point:240,chance:50}]
     let seedValue = 700;
     const app = await openApp(() => Date.UTC(2026, 11, 22, 8, 0, 0), () => ++seedValue);
     const auth = await login(app);
@@ -119,55 +121,73 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
     expect(state.divineGeneral.soul).toBe(360);
     expect(state.divineGeneral.orangeSoulTiers).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ tierId: 2, orangeCost: 120, skillPoint: 240, chance: 100 }),
-        expect.objectContaining({ tierId: 4, orangeCost: 120, skillPoint: 480, chance: 100 }),
+        expect.objectContaining({ tierId: 1, orangeCost: 60, skillPoint: 120, chance: 50 }),
+        expect.objectContaining({ tierId: 2, orangeCost: 60, skillPoint: 240, chance: 50 }),
       ]),
     );
     const spBefore = state.divineGeneral.skillPoints;
 
+    // 档位 1：扣 60 橙魂，按 chance=50% roll 1 次，命中(1)则得 120 技能点
+    const tier1 = await action(app, headers, '/api/v1/p7/divine-general/exchange', {
+      kind: 'skill',
+      tierId: 1,
+    });
+    expect(tier1.result.tierId).toBe(1);
+    expect(tier1.result.chance).toBe(50);
+    expect(tier1.result.soulCost).toBe(60);
+    const hits1 = Number(tier1.result.hits);
+    const gain1 = Number(tier1.result.skillPointsGained);
+    expect(hits1 === 0 || hits1 === 1).toBe(true);
+    expect(gain1).toBe(hits1 * 120);
+    expect(tier1.state.divineGeneral.soul).toBe(300);
+    const spAfterTier1 = spBefore + gain1;
+    expect(tier1.state.divineGeneral.skillPoints).toBe(spAfterTier1);
+
+    // 档位 2：扣 60 橙魂，命中(1)得 240 技能点
     const tier2 = await action(app, headers, '/api/v1/p7/divine-general/exchange', {
       kind: 'skill',
       tierId: 2,
     });
     expect(tier2.result.tierId).toBe(2);
-    expect(tier2.result.soulCost).toBe(120);
-    expect(tier2.result.skillPointsGained).toBe(240);
+    expect(tier2.result.chance).toBe(50);
+    expect(tier2.result.soulCost).toBe(60);
+    const hits2 = Number(tier2.result.hits);
+    const gain2 = Number(tier2.result.skillPointsGained);
+    expect(hits2 === 0 || hits2 === 1).toBe(true);
+    expect(gain2).toBe(hits2 * 240);
     expect(tier2.state.divineGeneral.soul).toBe(240);
-    expect(tier2.state.divineGeneral.skillPoints).toBe(spBefore + 240);
+    const spAfterTier2 = spAfterTier1 + gain2;
+    expect(tier2.state.divineGeneral.skillPoints).toBe(spAfterTier2);
 
-    const tier4 = await action(app, headers, '/api/v1/p7/divine-general/exchange', {
-      kind: 'skill',
-      tierId: 4,
-    });
-    expect(tier4.result.tierId).toBe(4);
-    expect(tier4.result.soulCost).toBe(120);
-    expect(tier4.result.skillPointsGained).toBe(480);
-    expect(tier4.state.divineGeneral.soul).toBe(120);
-    expect(tier4.state.divineGeneral.skillPoints).toBe(spBefore + 240 + 480);
-
-    // amount=2 按份数倍乘 orange_cost 与 skill_point（chance=100 必中）
+    // amount=2 按份数倍乘 orange_cost 并 roll 2 次（每命中 1 次 +120）
     await setDivineSoul(app, auth.playerId, 360);
-    const tier2x2 = await action(app, headers, '/api/v1/p7/divine-general/exchange', {
+    const tier1x2 = await action(app, headers, '/api/v1/p7/divine-general/exchange', {
       kind: 'skill',
-      tierId: 2,
+      tierId: 1,
       amount: 2,
     });
-    expect(tier2x2.result.soulCost).toBe(240);
-    expect(tier2x2.result.skillPointsGained).toBe(480);
-    expect(tier2x2.state.divineGeneral.soul).toBe(120);
+    expect(tier1x2.result.soulCost).toBe(120);
+    expect(tier1x2.result.count).toBe(2);
+    const hits12 = Number(tier1x2.result.hits);
+    const gain12 = Number(tier1x2.result.skillPointsGained);
+    expect(hits12 === 0 || hits12 === 1 || hits12 === 2).toBe(true);
+    expect(gain12).toBe(hits12 * 120);
+    expect(tier1x2.state.divineGeneral.soul).toBe(240);
+    const spAfterTier1x2 = spAfterTier2 + gain12;
+    expect(tier1x2.state.divineGeneral.skillPoints).toBe(spAfterTier1x2);
 
-    // 橙魂不足（需 120 仅有 119）→ 400 回滚
-    await setDivineSoul(app, auth.playerId, 119);
+    // 橙魂不足（需 60 仅有 59）→ 400 回滚
+    await setDivineSoul(app, auth.playerId, 59);
     const poor = await app.inject({
       method: 'POST',
       url: '/api/v1/p7/divine-general/exchange',
       headers,
-      payload: { kind: 'skill', tierId: 4 },
+      payload: { kind: 'skill', tierId: 2 },
     });
     expect(poor.statusCode).toBe(400);
     state = await readState(app, headers);
-    expect(state.divineGeneral.soul).toBe(119);
-    expect(state.divineGeneral.skillPoints).toBe(tier2x2.state.divineGeneral.skillPoints);
+    expect(state.divineGeneral.soul).toBe(59);
+    expect(state.divineGeneral.skillPoints).toBe(spAfterTier1x2);
 
     // 非法档位 → 404 回滚
     const badTier = await app.inject({
@@ -177,7 +197,7 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
       payload: { kind: 'skill', tierId: 999 },
     });
     expect(badTier.statusCode).toBe(404);
-    expect((await readState(app, headers)).divineGeneral.soul).toBe(119);
+    expect((await readState(app, headers)).divineGeneral.soul).toBe(59);
 
     // 不传 tierId 的旧逻辑保持 1 橙魂 → >=100 技能点
     await setDivineSoul(app, auth.playerId, 1);
@@ -405,7 +425,7 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
     expect(SHENGJIE_SEAL_CURRENCY).toBe('general_seal');
   });
 
-  it('T6A-7 将星 poolIds 多选上阵、10 轮进度与指定 poolId/heroId 定向复活（4 次免费后 40 元宝）', async () => {
+  it('T6A-7 将星 poolIds 多选上阵、5 轮进度与指定 poolId/heroId 定向复活（2 次免费后 20 元宝）', async () => {
     let seedValue = 5000;
     const now = Date.UTC(2026, 11, 22, 8, 0, 0);
     const app = await openApp(() => now, () => ++seedValue);
@@ -439,12 +459,12 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
     expect(badSelect.statusCode).toBe(404);
     expect((await readState(app, headers)).generalStar.lineupPoolIds).toEqual(lineup);
 
-    // 多将上阵挑战：maxRounds 仍为 10，轮次进度在 1..10 内
+    // 多将上阵挑战：maxRounds 按已解码原表为 5，轮次进度在 1..5 内
     const challenged = await action(app, headers, '/api/v1/p7/general-star/challenge', {});
-    expect((challenged.result.battleReport as { maxRounds: number }).maxRounds).toBe(10);
+    expect((challenged.result.battleReport as { maxRounds: number }).maxRounds).toBe(5);
     expect(challenged.state.generalStar.dailyUsed).toBe(1);
     expect(challenged.state.generalStar.currentRound).toBeGreaterThanOrEqual(1);
-    expect(challenged.state.generalStar.currentRound).toBeLessThanOrEqual(10);
+    expect(challenged.state.generalStar.currentRound).toBeLessThanOrEqual(5);
 
     // 构造带阵亡标记的未结算失败挑战（新字段 + 旧 active 兼容）
     const dead = [pool[0]!.id, pool[1]!.id];
@@ -472,7 +492,7 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
             round: 1,
             usedRevives,
             won: false,
-            rounds: 10,
+            rounds: 5,
             createdAt: now,
             deadPoolIds: dead,
           }),
@@ -494,11 +514,11 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
     expect(midState.generalStar.lineupPoolIds).toEqual(lineup);
     expect(midState.generalStar.currentRound).toBe(1);
 
-    // 前 4 次免费定向复活：poolId 与 heroId（匹配 templateId）均支持
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    // 前 2 次免费定向复活（ref: general_star_params.revive_free_times=2）：poolId 与 heroId（匹配 templateId）均支持
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       await writeFailedChallenge(attempt);
       const payload: Record<string, unknown> =
-        attempt === 3
+        attempt === 1
           ? { challengeId: 'wp8-failed-6a', heroId: pool[0]!.templateId }
           : { challengeId: 'wp8-failed-6a', poolId: pool[0]!.id };
       const revived = await action(app, headers, '/api/v1/p7/general-star/revive', payload);
@@ -508,7 +528,7 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
         maxRounds: number;
         finalUnits: Array<{ id: string; alive: boolean }>;
       };
-      expect(report.maxRounds).toBe(10);
+      expect(report.maxRounds).toBe(5);
       if (revived.result.won === true) {
         expect(revived.result.deadPoolIds).toEqual([]);
       } else {
@@ -545,17 +565,17 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
     });
     expect(refreshDuringActive.statusCode).toBe(409);
 
-    // 第 5 次复活（usedRevives=4 已达免费上限）→ 扣 40 元宝
-    await writeFailedChallenge(4);
+    // 第 3 次复活（usedRevives=2 已达免费上限，ref: general_star_params.revive_gold_cost=20）→ 扣 20 元宝
+    await writeFailedChallenge(2);
     await setPlayer(app, auth.playerId, { gold: 10_000_000 });
     const paidRevive = await action(app, headers, '/api/v1/p7/general-star/revive', {
       challengeId: 'wp8-failed-6a',
       poolId: pool[0]!.id,
     });
     expect(paidRevive.result.free).toBe(false);
-    expect(paidRevive.result.cost).toMatchObject({ currency: 'gold', amount: 40 });
-    expect(paidRevive.state.player.gold).toBe(10_000_000 - 40);
-    expect((paidRevive.result.battleReport as { maxRounds: number }).maxRounds).toBe(10);
+    expect(paidRevive.result.cost).toMatchObject({ currency: 'gold', amount: 20 });
+    expect(paidRevive.state.player.gold).toBe(10_000_000 - 20);
+    expect((paidRevive.result.battleReport as { maxRounds: number }).maxRounds).toBe(5);
 
     // 未结算失败存在时，不在候选池的 poolId 定向复活 → 404
     await writeFailedChallenge(0);

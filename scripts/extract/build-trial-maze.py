@@ -10,6 +10,8 @@
 
 约束：不补造缺失行；表达式字段 `param1_min_expr/param1_max_expr` 原样保留；
 输出按固定键顺序序列化，二次运行字节一致。
+若源目录上级存在 `manifest.json` 且标记 `zigzagDecoded: true`（新版 js-origin 07_decode_tables.py 导出），
+输入已是解码后的逻辑值，不再二次 ZigZag 解码；旧版未解码导出目录仍按线格式 varint 解码。
 
 用法:
     python scripts/extract/build-trial-maze.py [--origin DIR] [--out FILE]
@@ -86,10 +88,10 @@ def _int(value: Any, default: int = 0) -> int:
 
 
 def _zz(value: Any) -> int:
-    """解码 protobuf DataFormat.ZigZag 编码的 int32：x = (n >>> 1) ^ -(n & 1)。
+    """解码 protobuf 线格式中未解码的 DataFormat.ZigZag varint：(n >> 1) ^ -(n & 1)。
 
-    原始抽取表 `js-origin/extracted/tables/device/*.json` 保存的是未解码的 varint，
-    凡 C# proto 字段标注 DataFormat.ZigZag 的（坐标/类型/模板 id）都必须先解码。
+    仅供旧版未解码的原始导出目录使用；新版导出已由 `07_decode_tables.py` 完成解码，
+    由 `build` 根据源目录上级 `manifest.json` 的 `zigzagDecoded` 标记决定是否跳过。
     connect 位掩码为 TwosComplement 无符号位，不做 ZigZag 解码。
     """
     n = _int(value)
@@ -101,16 +103,38 @@ def _zz_opt(value: Any) -> int | None:
     return decoded if decoded != 0 else None
 
 
+def _int_opt(value: Any) -> int | None:
+    decoded = _int(value)
+    return decoded if decoded != 0 else None
+
+
+def _source_zigzag_decoded(origin: Path) -> bool:
+    """读取 `extracted/tables/manifest.json` 判断源 JSON 是否已完成 ZigZag 解码。"""
+    manifest_path = origin.parent / "manifest.json"
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest, dict) and (
+        manifest.get("zigzagDecoded") is True or manifest.get("dataFormatDecoded") is True
+    )
+
+
 def build(origin: Path) -> dict[str, Any]:
     tables = {name: _load(origin, name) for name in TABLES}
+    input_decoded = _source_zigzag_decoded(origin)
+    dec = _int if input_decoded else _zz
+    dec_opt = _int_opt if input_decoded else _zz_opt
 
     buy_templates = [
         {
             "id": _int(row.get("id")),
-            "type": _zz(row.get("type")),
-            "countMin": _zz(row.get("count_min")),
-            "countMax": _zz(row.get("count_max")),
-            "gold": _zz(row.get("gold")),
+            "type": dec(row.get("type")),
+            "countMin": dec(row.get("count_min")),
+            "countMax": dec(row.get("count_max")),
+            "gold": dec(row.get("gold")),
         }
         for row in tables["buy_templates"]
         if _int(row.get("id")) > 0
@@ -147,7 +171,7 @@ def build(origin: Path) -> dict[str, Any]:
         maze: dict[str, Any] = {
             "trialId": trial_id,
             "name": str(row.get("name", "")),
-            "type": _zz(row.get("type")),
+            "type": dec(row.get("type")),
             "level": _int(row.get("level"), 1),
             "enterLevel": _int(row.get("enter_level"), 1),
             "nextTrial": _int(row.get("next_maze")) if row.get("next_maze") not in (None, 0) else None,
@@ -155,7 +179,7 @@ def build(origin: Path) -> dict[str, Any]:
             "settingId": _int(setting.get("idsetting")),
             "startHp": _int(setting.get("start_hp"), 5),
             "godTurnNum": _int(setting.get("god_turn_num"), 5),
-            "turnLimit": _zz(setting.get("turn_limit")),
+            "turnLimit": dec(setting.get("turn_limit")),
             "schedule": schedules.get(trial_id),
         }
         mazes.append(maze)
@@ -165,10 +189,10 @@ def build(origin: Path) -> dict[str, Any]:
         template_id = _int(row.get("idmaze_template"))
         templates.setdefault(str(template_id), []).append(
             {
-                "x": _zz(row.get("x")),
-                "y": _zz(row.get("y")),
+                "x": dec(row.get("x")),
+                "y": dec(row.get("y")),
                 "connect": _int(row.get("connect")),
-                "type": _zz(row.get("type")),
+                "type": dec(row.get("type")),
             }
         )
     for cells in templates.values():
@@ -193,7 +217,7 @@ def build(origin: Path) -> dict[str, Any]:
         setting_id = str(_int(row.get("idsetting")))
         block_settings.setdefault(setting_id, []).append(
             {
-                "assetType": _zz(row.get("block_type")),
+                "assetType": dec(row.get("block_type")),
                 "weight": _int(row.get("rnd_ratio"), 10),
                 "resourceId": _int(row.get("idresource")) if row.get("idresource") not in (None, 0) else None,
             }
@@ -215,7 +239,7 @@ def build(origin: Path) -> dict[str, Any]:
         {
             "id": _int(row.get("id")),
             "name": str(row.get("desc", "")),
-            "type": _zz(row.get("type")),
+            "type": dec(row.get("type")),
         }
         for row in tables["maze_resources"]
     ]
@@ -225,9 +249,9 @@ def build(origin: Path) -> dict[str, Any]:
         {
             "id": _int(row.get("id")),
             "resourceId": _int(row.get("idresource")),
-            "type": _zz(row.get("type")),
-            "idtemplate": _zz_opt(row.get("idtemplate")),
-            "param0": _zz_opt(row.get("param0")),
+            "type": dec(row.get("type")),
+            "idtemplate": dec_opt(row.get("idtemplate")),
+            "param0": dec_opt(row.get("param0")),
             "minExpr": str(row.get("param1_min_expr", "0")),
             "maxExpr": str(row.get("param1_max_expr", "0")),
             "weight": max(1, _int(row.get("rnd_ratio"), 1)),

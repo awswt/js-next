@@ -298,29 +298,30 @@ export interface HeroStatueProfile {
   description: string;
 }
 
+// ref: device/hero_statue_bonuss.json id 1..4 → idbuilding 137..140（解码真值，原键 2/4/6/8 为旧 *2 残留）
 const HERO_STATUE_PROFILES: Readonly<Record<string, HeroStatueProfile>> = Object.freeze({
-  '2:137': Object.freeze({
+  '1:137': Object.freeze({
     mode: 'GLOBAL',
     modeLabel: '全服膜拜',
     grade: '全服金身',
     name: '全服膜拜 · 武道金身',
     description: '每日参拜全服武道冠军雕像，领取金钻香火奖励。',
   }),
-  '4:138': Object.freeze({
+  '2:138': Object.freeze({
     mode: 'SERVER_GLORY',
     modeLabel: '本服荣耀',
     grade: '荣耀金身',
     name: '本服荣耀 · 冠军金身',
     description: '参拜本服荣耀冠军，共享本服武道气运。',
   }),
-  '6:139': Object.freeze({
+  '3:139': Object.freeze({
     mode: 'SOLITARY',
     modeLabel: '独孤求败',
     grade: '求败金身',
     name: '独孤求败 · 无冕金身',
     description: '参拜独孤求败雕像，领取每日膜拜奖励。',
   }),
-  '8:140': Object.freeze({
+  '4:140': Object.freeze({
     mode: 'SOLITARY',
     modeLabel: '独孤求败',
     grade: '独孤金身',

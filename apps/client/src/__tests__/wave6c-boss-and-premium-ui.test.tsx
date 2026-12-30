@@ -18,7 +18,6 @@ import {
   type GuildBossChallengeResponse,
   type GuildBossStateResponse,
   type PremiumQuestLineState,
-  type PremiumQuestNeedKind,
   type PremiumQuestAwardKind,
   type PremiumPurpleMilestoneState,
   type PremiumQuestStateResponse,
@@ -34,11 +33,11 @@ vi.mock('../net/http', () => ({ apiRequest: apiRequestMock }));
 vi.mock('../ui/panels/wp15/Wp15Shared', () => ({ openReportReplay: openReportReplayMock }));
 
 import { wave6cGuildBossApi } from '../net/wave6c-guild-boss-api';
-import { wave6cPremiumQuestsApi } from '../net/wave6c-premium-quests-api';
+import { premiumQuestsApi } from '../net/premium-quests-api';
 import { Wp13BossSection, defaultBossReplay } from '../ui/panels/wp13/Wp13BossSection';
 import { PremiumQuestPanel } from '../ui/panels/premium/PremiumQuestPanel';
 import type { Wave6cGuildBossApi } from '../net/wave6c-guild-boss-api';
-import type { Wave6cPremiumQuestsApi } from '../net/wave6c-premium-quests-api';
+import type { PremiumQuestsApi } from '../net/premium-quests-api';
 
 const FIXED_NOW = 1_700_000_000_000;
 
@@ -91,9 +90,8 @@ function bossState(overrides: Partial<GuildBossStateResponse> = {}): GuildBossSt
 function step(
   index: number,
   questId: number,
-  need: { treasure: number | null; amount: number; kind: PremiumQuestNeedKind; label: string },
+  need: { label: string },
   award: {
-    treasure: number | null;
     param: number | null;
     amount: number;
     kind: PremiumQuestAwardKind;
@@ -104,17 +102,12 @@ function step(
   return {
     index,
     questId,
-    needTreasure: need.treasure,
-    needAmount: need.amount,
-    needKind: need.kind,
     needLabel: need.label,
-    awardTreasure: award.treasure,
     awardParam: award.param,
     awardAmount: award.amount,
     awardKind: award.kind,
     awardLabel: award.label,
     descId: null,
-    friendship: 0,
     goldCost: 0,
     goldPaid: false,
     done: false,
@@ -127,21 +120,21 @@ function step(
 const MINGYUE_STEPS: PremiumQuestStep[] = [
   step(
     0, 1,
-    { treasure: 4, amount: 100_000, kind: 'spend', label: '铜钱' },
-    { treasure: 18, param: null, amount: 500, kind: 'resource', label: '声望 × 500' },
-    { descId: 20625, friendship: 30, goldCost: 50 },
+    { label: '消耗 铜钱 × 100,000' },
+    { param: null, amount: 500, kind: 'resource', label: '声望 × 500' },
+    { descId: 20625, goldCost: 50 },
   ),
   step(
     1, 2,
-    { treasure: 10, amount: 200, kind: 'spend', label: '强化石' },
-    { treasure: 8, param: null, amount: 150_000, kind: 'resource', label: '玩家经验 × 150,000' },
-    { descId: 20626, friendship: 20, goldCost: 100 },
+    { label: '消耗 强化石 × 200' },
+    { param: null, amount: 150_000, kind: 'resource', label: '玩家经验 × 150,000' },
+    { descId: 20626, goldCost: 100 },
   ),
   step(
     2, 3,
-    { treasure: 39, amount: 6000, kind: 'spend', label: '紫魂' },
-    { treasure: null, param: 211, amount: 1, kind: 'general', label: '武将 明月仙子' },
-    { descId: 20627, friendship: 10, goldCost: 1600 },
+    { label: '消耗 紫魂 × 6,000' },
+    { param: 211, amount: 1, kind: 'general', label: '武将 明月仙子' },
+    { descId: 20627, goldCost: 1600 },
   ),
 ];
 
@@ -151,42 +144,36 @@ const MINGYUE_STEPS: PremiumQuestStep[] = [
 const ZHAOYUN_STEPS: PremiumQuestStep[] = [
   step(
     0, 4,
-    { treasure: 255, amount: 70, kind: 'points', label: '活动积分' },
-    { treasure: 18, param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
+    { label: '玩家等级达到 70 级（不消耗资源）' },
+    { param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
     { descId: 20855, goldCost: 500 },
   ),
   step(
     1, 5,
-    { treasure: null, amount: 69, kind: 'progress', label: '活动累计进度' },
-    { treasure: 18, param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
+    { label: '拥有武将 赵云（模板 69）' },
+    { param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
     { descId: 20856, goldCost: 500 },
   ),
   step(
     2, 6,
-    { treasure: 10, amount: 3000, kind: 'spend', label: '强化石' },
-    { treasure: 18, param: null, amount: 5000, kind: 'resource', label: '声望 × 5,000' },
+    { label: '消耗 强化石 × 3,000' },
+    { param: null, amount: 5000, kind: 'resource', label: '声望 × 5,000' },
     { descId: 20857, goldCost: 1000 },
   ),
   step(
     3, 7,
-    { treasure: 40, amount: 2000, kind: 'spend', label: '橙魂' },
-    { treasure: 255, param: null, amount: 0, kind: 'none', label: '无（原版空奖励）' },
+    { label: '消耗 橙魂 × 2,000' },
+    { param: null, amount: 0, kind: 'none', label: '无（原版空奖励）' },
     { descId: 20858, goldCost: 2000 },
   ),
   step(
     4, 8,
-    { treasure: 255, amount: 70, kind: 'points', label: '活动积分' },
-    { treasure: null, param: 234, amount: 1, kind: 'general', label: '武将 赵子龙' },
+    { label: '完成前置步骤（无需额外条件）' },
+    { param: 234, amount: 1, kind: 'general', label: '武将 赵子龙' },
   ),
 ];
 
 // ref: 2026-12-29 重导真源 premium_purple_gens：{num1,type9,amount10}/{num2,type10,amount100}/{num3,type30,amount1000}
-const PURPLE_GENS = [
-  { num: 1, type: 9, amount: 10 },
-  { num: 2, type: 10, amount: 100 },
-  { num: 3, type: 30, amount: 1000 },
-];
-
 function milestoneState(
   overrides: Partial<PremiumPurpleMilestoneState> = {},
 ): PremiumPurpleMilestoneState {
@@ -282,7 +269,6 @@ function premiumState(overrides: Partial<PremiumQuestStateResponse> = {}): Premi
   return {
     serverTime: FIXED_NOW,
     lines: [lineState('mingyue'), lineState('zhaoyun')],
-    purpleGens: PURPLE_GENS,
     purpleMilestone: milestoneState(),
     ...overrides,
   };
@@ -298,7 +284,7 @@ function stubBossApi(overrides: Partial<Wave6cGuildBossApi> = {}): Wave6cGuildBo
   };
 }
 
-function stubPremiumApi(overrides: Partial<Wave6cPremiumQuestsApi> = {}): Wave6cPremiumQuestsApi {
+function stubPremiumApi(overrides: Partial<PremiumQuestsApi> = {}): PremiumQuestsApi {
   return {
     getState: vi.fn().mockReturnValue(new Promise(() => {})),
     advance: vi.fn().mockReturnValue(new Promise(() => {})),
@@ -479,7 +465,7 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
       lines: [lineState('mingyue', { currentStep: 1 }), lineState('zhaoyun')],
     });
     const html = renderToStaticMarkup(
-      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} vipLevel={3} />,
     );
     // ref: premium_general_quests hero_gen_22 行 {quest_startid:1, quest_maxstep:3}；premium_quests id 1..3
     expect(html).toContain('data-testid="premium-line-mingyue"');
@@ -497,7 +483,6 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     // ref: premium_quests id=2 need_treasure=10×200 / award_treasure=8×150000 / friendship=20 / gold_cost=100
     expect(html).toContain('条件：消耗 强化石 × 200');
     expect(html).toContain('奖励：玩家经验 × 150,000');
-    expect(html).toContain('好感度 +20');
     expect(html).toContain('元宝领取 · 100');
     expect(isDisabled(html, 'premium-advance-btn')).toBe(false);
     expect(isDisabled(html, 'premium-gold-btn')).toBe(false);
@@ -510,6 +495,40 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     expect(isDisabled(html, 'premium-claim-btn')).toBe(false);
     expect(html).toContain('领取第 1 档奖励');
     expect(html).not.toContain('data-testid="premium-claimed-badge"');
+  });
+
+  it('P0 VIP 门槛：明月需 VIP3、赵云需 VIP5；不足时元宝按钮禁用并展示门槛提示（原版 PremiumUI.cs:5854/3443/3457）', () => {
+    const mingyue = premiumState({
+      lines: [lineState('mingyue', { currentStep: 1 }), lineState('zhaoyun', { currentStep: 0 })],
+    });
+    // ref: PremiumUI.cs:5854 明月元宝按钮 VIPLEVEL >= 3
+    const vip0Mingyue = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={mingyue} api={stubPremiumApi()} vipLevel={0} />,
+    );
+    expect(isDisabled(vip0Mingyue, 'premium-gold-btn')).toBe(true);
+    expect(vip0Mingyue).toContain('VIP3 解锁元宝领取');
+    expect(vip0Mingyue).toContain('元宝直领需要 VIP3（当前 VIP0）');
+    // ref: PremiumUI.cs:3443 / :3457 赵云元宝按钮 VIPLEVEL >= 5
+    const vip4Zhaoyun = renderToStaticMarkup(
+      <PremiumQuestPanel
+        initialState={premiumState({ lines: [lineState('mingyue'), lineState('zhaoyun', { currentStep: 1 })] })}
+        initialLine="zhaoyun"
+        api={stubPremiumApi()}
+        vipLevel={4}
+      />,
+    );
+    expect(isDisabled(vip4Zhaoyun, 'premium-gold-btn')).toBe(true);
+    expect(vip4Zhaoyun).toContain('元宝直领需要 VIP5（当前 VIP4）');
+    const vip5Zhaoyun = renderToStaticMarkup(
+      <PremiumQuestPanel
+        initialState={premiumState({ lines: [lineState('mingyue'), lineState('zhaoyun', { currentStep: 1 })] })}
+        initialLine="zhaoyun"
+        api={stubPremiumApi()}
+        vipLevel={5}
+      />,
+    );
+    expect(isDisabled(vip5Zhaoyun, 'premium-gold-btn')).toBe(false);
+    expect(vip5Zhaoyun).toContain('元宝领取 · 500');
   });
 
   it('赵云线（initialLine=zhaoyun）：5 步进度，id5 只读进度/id7 空奖励/id8 无元宝档禁用', () => {
@@ -531,9 +550,9 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     expect(html).toContain('条件：消耗 橙魂 × 2,000');
     expect(html).toContain('奖励：无（原版空奖励）');
     // ref: premium_quests id=5 无 need_treasure → 只读累计进度 69（不扣进度）
-    expect(html).toContain('活动累计进度达到 69（只读校验，不扣除进度）');
+    expect(html).toContain('拥有武将 赵云（模板 69）');
     // ref: premium_quests id=4/id8 need_treasure=255 need_amount=70 → 扣活动积分 70
-    expect(html).toContain('消耗活动积分 × 70');
+    expect(html).toContain('玩家等级达到 70 级（不消耗资源）');
     // ref: premium_quests id=8 award_param=234 → heroes.json hero_gen_234 赵子龙
     expect(html).toContain('武将 赵子龙');
     // ref: premium_quests id=8 无 gold_cost 字段 → goldCost=0 → 元宝档禁用，推进仍可用
@@ -638,7 +657,6 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     const emptyState: PremiumQuestStateResponse = {
       serverTime: FIXED_NOW,
       lines: [],
-      purpleGens: [],
       purpleMilestone: emptyMilestone(),
     };
     const empty = renderToStaticMarkup(
@@ -705,7 +723,7 @@ describe('Wave 6C 客户端网络层 · 路径 / 方法 / 请求体 / Zod Schema
   });
 
   it('高级招募任务线：state GET，advance/gold/claim 按线 POST 且绑定共享 Schema', async () => {
-    await wave6cPremiumQuestsApi.getState();
+    await premiumQuestsApi.getState();
     // ref: T6C-8 端点 GET /premium-quests/state + PremiumQuestStateResponseSchema
     expect(apiRequestMock).toHaveBeenNthCalledWith(1, '/premium-quests/state', {
       schema: PremiumQuestStateResponseSchema,
@@ -714,7 +732,7 @@ describe('Wave 6C 客户端网络层 · 路径 / 方法 / 请求体 / Zod Schema
     for (const line of ['mingyue', 'zhaoyun'] as const) {
       for (const action of ['advance', 'gold', 'claim'] as const) {
         apiRequestMock.mockClear();
-        await wave6cPremiumQuestsApi[action](line);
+    await premiumQuestsApi[action](line);
         // ref: T6C-8 端点 POST /premium-quests/:line/{advance,gold,claim} + PremiumQuestActionResponseSchema
         expect(apiRequestMock).toHaveBeenCalledWith(`/premium-quests/${line}/${action}`, {
           method: 'POST',

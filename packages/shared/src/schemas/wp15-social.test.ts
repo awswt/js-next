@@ -59,11 +59,12 @@ describe('WP15 提取结果 wp15-pvp-social.json 契约', () => {
     ]);
     expect(seed.valueCategories[0]?.thresholds).toEqual({ b: 0.4, a: 0.7, s: 1 });
     expect(seed.valueCategories[1]?.thresholds).toEqual({ b: 0.3, a: 0.6, s: 0.9 });
+    // ref: js-origin/extracted/tables/device/hero_statue_bonuss.json（ZigZag 已解码：id 1..4，buildingId 137..140，param1 15）
     expect(seed.heroStatueBonuses.map((item) => [item.id, item.buildingId, item.param1])).toEqual([
-      [2, 137, 15],
-      [4, 138, 15],
-      [6, 139, 15],
-      [8, 140, 15],
+      [1, 137, 15],
+      [2, 138, 15],
+      [3, 139, 15],
+      [4, 140, 15],
     ]);
   });
 });

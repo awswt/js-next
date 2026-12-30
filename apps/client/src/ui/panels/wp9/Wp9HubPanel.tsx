@@ -581,6 +581,7 @@ function TrainingTab() {
 function Wp9HubPanelBody() {
   const [tab, setTab] = useState<HubTab>('salary');
   const closeModal = useUiStore((store) => store.closeModal);
+  const openModal = useUiStore((store) => store.openModal);
 
   return (
     <div
@@ -617,6 +618,26 @@ function Wp9HubPanelBody() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="mx-auto max-w-4xl">
+          <div
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-300/25 bg-gold-300/10 p-2.5"
+            data-testid="wp9-fairy-entry"
+          >
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-gold-100">橙将幻境</p>
+              <p className="text-[11px] leading-snug text-mist-300">
+                挑战关羽 / 杨戬 / 斗姆元君神将试炼节点，领取三档星位奖励与战役宝箱。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openModal({ type: 'orange-fairy' })}
+              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-gold-300/50 bg-gold-300/20 px-3 text-[12px] font-semibold text-gold-100 ${FOCUS_RING}`}
+              data-testid="wp9-open-fairy"
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              进入幻境
+            </button>
+          </div>
           {tab === 'salary' ? <SalaryTab /> : null}
           {tab === 'faction' ? <FactionTab /> : null}
           {tab === 'meditation' ? <MeditationTab /> : null}

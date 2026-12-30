@@ -127,8 +127,11 @@ describe('WP9 武将成长与门派 E2E', () => {
     });
     expect(bondRes.statusCode, bondRes.body).toBe(200);
     const bond = Wp9BondStateResponseSchema.parse(bondRes.json());
-    expect(bond.activeGroupIds).toContain(40);
-    expect(bond.activeBonuses.percentage.dmgBonus).toBeGreaterThan(0);
+    // ref: 已解码 seed wp9-hero-systems.json general_groups：idgen 18/19 属于 idgroup=20（原未解码值 40 已除以 2）。
+    expect(bond.activeGroupIds).toContain(20);
+    // ref: 已解码 seed wp9-hero-systems.json general_group_bonuss id=20：param1_type=4(param1=200)→defPct=2，param2_type=10(param2=6)→flat ATK=6。
+    expect(bond.activeBonuses.percentage.defPct).toBe(2);
+    expect(bond.activeBonuses.flat).toContainEqual({ stat: 'ATK', value: 6 });
     const powerAfterBond = PlayerStateResponseSchema.parse(
       (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
     ).player.combatPower;
@@ -221,7 +224,8 @@ describe('WP9 武将成长与门派 E2E', () => {
     });
     expect(soulRes.statusCode, soulRes.body).toBe(200);
     const soulInitial = Wp9SoulStateResponseSchema.parse(soulRes.json());
-    expect(soulInitial.recruitCosts).toEqual({ blue: 6, purple: 8, orange: 10, red: 12 });
+    // ref: 已解码 seed wp9-hero-systems.json general_recruit_costs.idcost_type 真值（蓝 3 / 紫 4 / 橙 5 / 红 6）；与 shared getRecruitCosts 契约测试一致。
+    expect(soulInitial.recruitCosts).toEqual({ blue: 3, purple: 4, orange: 5, red: 6 });
     const harvestRes = await app.inject({
       method: 'POST',
       url: '/api/v1/soul/harvest',
@@ -358,7 +362,8 @@ describe('WP9 武将成长与门派 E2E', () => {
     });
     expect(contributeRes.statusCode, contributeRes.body).toBe(200);
     const contributed = Wp9FactionExchangeResponseSchema.parse(contributeRes.json());
-    expect(contributed.state.contribution).toBeGreaterThanOrEqual(20_000);
+    // ref: 已解码 seed wp9-hero-systems.json factions 默认行（初入师门，无 level/reputation）contribution_limit=10000；当前声望未达一级弟子 1500，贡献按上限封顶 10000。
+    expect(contributed.state.contribution).toBe(10_000);
     const drop = faction.drops.find(
       (item) => item.factionSide === 1 && item.treasureType === 18,
     );
@@ -396,7 +401,8 @@ describe('WP9 武将成长与门派 E2E', () => {
     const questState = Wp9GeneralQuestsResponseSchema.parse(
       (await app.inject({ method: 'GET', url: '/api/v1/general-quests', headers })).json(),
     );
-    expect(questState.quests).toHaveLength(24);
+    // ref: 已解码 seed wp9-hero-systems.json general_quests 仅 15 行（3 条神将链 × 5 步）；高级招募旧线已由 P-01 下线为统一 /api/v1/premium-quests，不再混入 general-quests 视图。
+    expect(questState.quests).toHaveLength(15);
     const claimQuest1 = await app.inject({
       method: 'POST',
       url: '/api/v1/general-quests',

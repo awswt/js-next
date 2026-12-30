@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministically extract the 29 Phase 9.7 commercialization/event tables.
 
-The read-only source is ``raw_assets/_decoded_tables.pkl``.  Running this
+The read-only source is the decoded device JSON (``js-origin/extracted/tables/device``).  Running this
 script twice must produce byte-identical JSON under
 ``data/tables/seed/p97-monetization-events.json``.
 """
@@ -9,12 +9,21 @@ script twice must produce byte-identical JSON under
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
-import pickle
+import sys
 from pathlib import Path
 from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    load_table,
+    resolve_origin_dir,
+    source_sha256,
+)
 
 
 EXPECTED_COUNTS: dict[str, int] = {
@@ -52,24 +61,8 @@ EXPECTED_COUNTS: dict[str, int] = {
 EXPECTED_ROW_TOTAL = 885
 
 
-def find_pkl(explicit: str | None) -> Path:
-    if explicit:
-        candidate = Path(explicit).expanduser().resolve()
-        if candidate.is_file():
-            return candidate
-        raise FileNotFoundError(f"explicit pkl not found: {candidate}")
-    env_pkl = os.environ.get("DECODED_TABLES_PKL")
-    if env_pkl:
-        candidate = Path(env_pkl).expanduser().resolve()
-        if candidate.is_file():
-            return candidate
-        raise FileNotFoundError(f"DECODED_TABLES_PKL not found: {candidate}")
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        candidate = parent / "raw_assets" / "_decoded_tables.pkl"
-        if candidate.is_file():
-            return candidate
-    raise FileNotFoundError("raw_assets/_decoded_tables.pkl not found; pass --pkl")
+def find_source_dir(explicit: str | None) -> Path:
+    return resolve_origin_dir(explicit)
 
 
 def default_output() -> Path:
@@ -83,19 +76,12 @@ def default_output() -> Path:
 
 
 def build_payload(source: Path) -> dict[str, Any]:
-    raw_bytes = source.read_bytes()
-    decoded = pickle.loads(raw_bytes)
-    if not isinstance(decoded, dict):
-        raise TypeError("decoded tables pkl must contain a dict")
+    origin = resolve_origin_dir(source)
 
     tables: dict[str, list[dict[str, Any]]] = {}
     table_counts: dict[str, int] = {}
     for table, expected_count in EXPECTED_COUNTS.items():
-        raw_rows = decoded.get(table)
-        if not isinstance(raw_rows, list):
-            raise TypeError(f"{table} missing or not a list in decoded pkl")
-        if any(not isinstance(row, dict) for row in raw_rows):
-            raise TypeError(f"{table} contains a non-object row")
+        raw_rows = load_table(table, origin)
         if len(raw_rows) != expected_count:
             raise ValueError(
                 f"{table}: expected {expected_count} rows, got {len(raw_rows)}"
@@ -114,8 +100,8 @@ def build_payload(source: Path) -> dict[str, Any]:
     return {
         "schemaVersion": 1,
         "meta": {
-            "source": "raw_assets/_decoded_tables.pkl",
-            "sourceSha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "source": SOURCE_LABEL,
+            "sourceSha256": source_sha256(origin),
             "tableCount": len(EXPECTED_COUNTS),
             "tableCounts": table_counts,
             "rowTotal": row_total,
@@ -130,7 +116,7 @@ def serialize(payload: dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pkl", help="path to raw_assets/_decoded_tables.pkl")
+    parser.add_argument("--pkl", help=f"decoded device JSON dir (default {SOURCE_LABEL})")
     parser.add_argument("--out", help="output JSON path")
     parser.add_argument(
         "--check",
@@ -139,7 +125,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    source = find_pkl(args.pkl)
+    source = find_source_dir(args.pkl)
     output = Path(args.out).resolve() if args.out else default_output()
     content = serialize(build_payload(source))
 

@@ -50,15 +50,17 @@ describe('P9.7 WP18 29 张商业化表提取契约', () => {
           (key.includes('treasure') && key.includes('type')) ||
           key === 'award_type'
         ) {
-          if (typeof child === 'number') referencedTypes.add(child);
+          // ref: extracted/tables/device 已解码原表用 -1 作为空槽位哨兵（first_recharge_awards / lottery_event_type_chances），非真实宝物类型
+          if (typeof child === 'number' && child >= 0) referencedTypes.add(child);
         } else {
           visit(child);
         }
       }
     };
     visit(seed.tables);
-    const unmapped = [...referencedTypes].filter(
-      (type) => !resolveTreasureReward(type, 1).ok,
+    // ref: treasure_types.json id=91 god_list_element 需 param0（元素类型）才能入账；其余类型无 param0 约束
+    const unmapped = [...referencedTypes].filter((type) =>
+      type === 91 ? !resolveTreasureReward(type, 1, 1).ok : !resolveTreasureReward(type, 1).ok,
     );
     expect(unmapped).toEqual([]);
   });

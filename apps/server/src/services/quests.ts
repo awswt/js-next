@@ -108,9 +108,9 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     refreshTypesById,
     rewardsByQuest: new Map(),
     newbieById: new Map(parity.newbieQuests.map((row) => [String(row.idnewbie_quest), row])),
-    // Original newbie rows use ordinal 1..14 while the type table stores even IDs 2..24.
+    // device 表已 ZigZag 解码：newbie_quest_type 直接使用 1..14，不再做 /2 或 *2 映射。
     newbieTypesByTypeId: new Map(
-      parity.newbieQuestTypes.map((row) => [row.idnewbie_quest_type / 2, row]),
+      parity.newbieQuestTypes.map((row) => [row.idnewbie_quest_type, row]),
     ),
     activityById: new Map(parity.activitys.map((row) => [row.id, row])),
     activityRewardsById: new Map(parity.activityRewards.map((row) => [row.id, row])),
@@ -613,7 +613,7 @@ function toNewbieView(
   const type = index.newbieTypesByTypeId.get(row.newbie_quest_type);
   return {
     id: String(row.idnewbie_quest),
-    typeId: type?.idnewbie_quest_type ?? row.newbie_quest_type * 2,
+    typeId: type?.idnewbie_quest_type ?? row.newbie_quest_type,
     typeName: type?.name ?? `新手任务${row.newbie_quest_type}`,
     name: row.name,
     description: row.desc,

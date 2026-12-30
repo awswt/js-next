@@ -153,11 +153,13 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('经验兑换：严格对表 rate 第1次20%/第2次60%/第3次100%，cri=0/1/2 倍率 1/1.5/2，经验扣减与修为入账一致', async () => {
+  it('经验兑换：严格对表 rate 各次倍率（解码值），cri=0/1/2 倍率 1/1.5/2，经验扣减与修为入账一致', async () => {
     const env = await openApp();
     const player = await loginAtLevel(env, { level: 90 });
     const row90 = findPracticeLevelRow(env.pack, 90)!;
     expect(row90).toBeDefined();
+    // ref: js-origin/extracted/tables/device/practice_exchange_rates.json（已解码真值：id=1 rate=10，id=2 rate=30，id=3 rate=50，id=4 rate=70，id=10 rate=250）
+    // ref: js-origin/extracted/tables/device/practice_exchange_golds.json（已解码真值：times=1 gold=25，times=2 gold=50）
 
     const initial = await readState(env, player.headers);
     expect(initial).toMatchObject({
@@ -169,17 +171,17 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
       moneyLimit: 20,
       expRemaining: 10,
       goldRemaining: 10,
-      ratePct: 20,
+      ratePct: 10, // ref: practice_exchange_rates id=1 rate=10
       basePractice: row90.practice,
       basePracticeGold: row90.practice_gold,
     });
-    expect(initial.nextExpCost).toBe(expCostOf(row90, 20));
-    expect(initial.nextGoldCost).toBe(env.pack.practice_exchange_golds[0]!.gold);
+    expect(initial.nextExpCost).toBe(expCostOf(row90, 10)); // ref: practice_exchange_rates id=1 rate=10
+    expect(initial.nextGoldCost).toBe(25); // ref: practice_exchange_golds times=1 gold=25
 
     const cases: Array<{ rate: number; criSeed: number; cri: 0 | 1 | 2; index: number }> = [
-      { rate: 20, criSeed: SEED_CRI_0, cri: 0, index: 1 },
-      { rate: 60, criSeed: SEED_CRI_1, cri: 1, index: 2 },
-      { rate: 100, criSeed: SEED_CRI_2, cri: 2, index: 3 },
+      { rate: 10, criSeed: SEED_CRI_0, cri: 0, index: 1 }, // ref: practice_exchange_rates id=1 rate=10
+      { rate: 30, criSeed: SEED_CRI_1, cri: 1, index: 2 }, // ref: practice_exchange_rates id=2 rate=30
+      { rate: 50, criSeed: SEED_CRI_2, cri: 2, index: 3 }, // ref: practice_exchange_rates id=3 rate=50
     ];
 
     for (const tc of cases) {
@@ -220,25 +222,23 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
       expect(afterState.practice).toBe(body.practice);
     }
 
-    // 第 4 次预览：expTimes+goldTimes=3 -> rates 数组下标 3（rate=140）
+    // 第 4 次预览：expTimes+goldTimes=3 -> 下一档 id=4
     const s4 = await readState(env, player.headers);
-    expect(s4.ratePct).toBe(env.pack.practice_exchange_rates[3]!.rate);
+    expect(s4.ratePct).toBe(70); // ref: practice_exchange_rates id=4 rate=70
   });
 
-  it('元宝兑换：同时扣元宝与经验，golds 按 goldTimes 下标（非 times 字段）取行，经验与元宝共享 10 次上限返回 409', async () => {
+  it('元宝兑换：同时扣元宝与经验，golds 按 times=goldTimes+1 显式匹配档位，经验与元宝共享 10 次上限返回 409', async () => {
     const env = await openApp();
     const player = await loginAtLevel(env, { level: 90 });
     const row90 = findPracticeLevelRow(env.pack, 90)!;
 
-    // 第 1 次：goldTimes=0 -> golds[0]（times=2 但 gold=50），rate 下标 0 -> 20%
+    // 第 1 次：goldTimes=0 -> times=1（gold=25）；下一档 id=1 -> rate=10
     const before1 = await readPlayerAssets(env, player.playerId);
     const res1 = await postExchange(env, player.headers, 'gold', {}, SEED_CRI_2);
     expect(res1.statusCode).toBe(200);
     const b1 = PracticeExchangeActionResponseSchema.parse(res1.json());
-    const goldRow0 = env.pack.practice_exchange_golds[0]!;
-    expect(goldRow0.times).not.toBe(1); // 证明不能用 times 字段当下标
-    expect(b1.goldCost).toBe(goldRow0.gold);
-    expect(b1.expCost).toBe(expCostOf(row90, 20));
+    expect(b1.goldCost).toBe(25); // ref: practice_exchange_golds times=1 gold=25
+    expect(b1.expCost).toBe(expCostOf(row90, 10)); // ref: practice_exchange_rates id=1 rate=10
     expect(b1.basePractice).toBe(row90.practice_gold);
     expect(b1.cri).toBe(2);
     expect(b1.practiceGained).toBe(row90.practice_gold * 2);
@@ -247,21 +247,21 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
     expect(b1.practice).toBe(before1.practice + b1.practiceGained);
 
     const after1 = await readPlayerAssets(env, player.playerId);
-    expect(after1.gold).toBe(before1.gold - goldRow0.gold);
+    expect(after1.gold).toBe(before1.gold - 25); // ref: practice_exchange_golds times=1 gold=25
     expect(after1.exp).toBe(before1.exp - b1.expCost);
     const ledgerRs = await env.app.context.db.client.execute({
       sql: "SELECT amount FROM player_consume_ledger WHERE player_id = ? AND product_kind = 'practice_exchange_gold'",
       args: [player.playerId],
     });
     expect(ledgerRs.rows).toHaveLength(1);
-    expect(Number((ledgerRs.rows[0] as Record<string, unknown>).amount)).toBe(goldRow0.gold);
+    expect(Number((ledgerRs.rows[0] as Record<string, unknown>).amount)).toBe(25); // ref: practice_exchange_golds times=1 gold=25
 
-    // 第 2 次走元宝：goldTimes=1 -> golds[1].gold=100，经验下标 expTimes+goldTimes=1 -> rate=60%
+    // 第 2 次走元宝：goldTimes=1 -> times=2（gold=50）；下一档 id=2 -> rate=30
     const res2 = await postExchange(env, player.headers, 'gold', {}, SEED_CRI_0);
     expect(res2.statusCode).toBe(200);
     const b2 = PracticeExchangeActionResponseSchema.parse(res2.json());
-    expect(b2.goldCost).toBe(env.pack.practice_exchange_golds[1]!.gold);
-    expect(b2.expCost).toBe(expCostOf(row90, 60));
+    expect(b2.goldCost).toBe(50); // ref: practice_exchange_golds times=2 gold=50
+    expect(b2.expCost).toBe(expCostOf(row90, 30)); // ref: practice_exchange_rates id=2 rate=30
     expect(b2.goldTimes).toBe(2);
 
     // 再补 7 次经验（累计 expTimes=7 + goldTimes=2 = 9）
@@ -275,7 +275,7 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
       goldTimes: 2,
       expRemaining: 1,
       goldRemaining: 1,
-      ratePct: env.pack.practice_exchange_rates[9]!.rate,
+      ratePct: 250, // ref: practice_exchange_rates id=10 rate=250
     });
 
     // 第 10 次成功，第 11 次经验与元宝均 409 CONFLICT 且零变化
@@ -383,14 +383,16 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
       moneyTimes: 0,
       expRemaining: 10,
       copperRemaining: 20,
-      ratePct: 20,
+      ratePct: 10, // ref: practice_exchange_rates id=1 rate=10
     });
 
     const rDay2 = await postExchange(env, player.headers, 'exp');
     expect(rDay2.statusCode).toBe(200);
     const bDay2 = PracticeExchangeActionResponseSchema.parse(rDay2.json());
     expect(bDay2).toMatchObject({ expTimes: 1, goldTimes: 0, moneyTimes: 0, cri: 0 });
-    expect(bDay2.expCost).toBe(expCostOf(findPracticeLevelRow(env.pack, 90)!, 20));
+    expect(bDay2.expCost).toBe(
+      expCostOf(findPracticeLevelRow(env.pack, 90)!, 10), // ref: practice_exchange_rates id=1 rate=10
+    );
 
     const dailyRows = await env.app.context.db.client.execute({
       sql: 'SELECT date_key, exp_times FROM player_practice_exchange_daily WHERE player_id = ? ORDER BY date_key',

@@ -222,16 +222,20 @@ export async function getPracticeExchangeStateInTx(
   const copperRemaining = Math.max(0, PRACTICE_EXCHANGE_MONEY_LIMIT - daily.moneyTimes);
 
   const levelRow = findPracticeLevelRow(pack, player.level);
-  // 原版 rates 按下标 expTimes + goldTimes 取（数组顺序 0-based，而非 id 字段）
+  // ref: device/practice_exchange_rates.json 解码后 id=1..10；已用 expTimes+goldTimes 次后，下一档按 id=expUsed+1 显式查找
   const rateRow =
-    sharedRemaining > 0 ? pack.practice_exchange_rates[expUsed] : undefined;
+    sharedRemaining > 0
+      ? pack.practice_exchange_rates.find((row) => row.id === expUsed + 1)
+      : undefined;
   const ratePct = rateRow ? rateRow.rate : null;
 
   const nextExpCost =
     levelRow && rateRow ? expCostOf(levelRow, rateRow.rate) : null;
-  // golds 按下标 goldTimes 取（数组顺序 0-based，而非 times 字段）
+  // ref: device/practice_exchange_golds.json 解码后 times=1..10；今日已用元宝兑换 goldTimes 次后，下一档按 times=goldTimes+1 显式查找
   const nextGoldRow =
-    sharedRemaining > 0 ? pack.practice_exchange_golds[daily.goldTimes] : undefined;
+    sharedRemaining > 0
+      ? pack.practice_exchange_golds.find((row) => row.times === daily.goldTimes + 1)
+      : undefined;
   const nextGoldCost = levelRow && nextGoldRow ? nextGoldRow.gold : null;
 
   const nextMoneyRow =
@@ -304,13 +308,17 @@ export async function practiceExchangeInTx(
       });
     }
     const expUsed = daily.expTimes + daily.goldTimes;
-    const rateRow = pack.practice_exchange_rates[expUsed];
+    // ref: device/practice_exchange_rates.json id=expUsed+1（已解码真值，禁止再用旧下标/翻倍补偿）
+    const rateRow = pack.practice_exchange_rates.find((row) => row.id === expUsed + 1);
     if (!rateRow) {
       throw appError('CONFLICT', '今日修为兑换次数已用完');
     }
     expCost = expCostOf(levelRow, rateRow.rate);
     if (kind === 'gold') {
-      const goldRow = pack.practice_exchange_golds[daily.goldTimes];
+      // ref: device/practice_exchange_golds.json times=goldTimes+1（已解码真值）
+      const goldRow = pack.practice_exchange_golds.find(
+        (row) => row.times === daily.goldTimes + 1,
+      );
       if (!goldRow) {
         throw appError('CONFLICT', '今日修为兑换次数已用完');
       }

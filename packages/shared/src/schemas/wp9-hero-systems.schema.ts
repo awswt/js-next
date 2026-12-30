@@ -116,6 +116,8 @@ export const Wp9GeneralQuestRowSchema = LooseRow({
   idgeneral: OptionalInt,
   active: OptionalBoolean,
   condition1: OptionalInt,
+  condition2: OptionalInt,
+  condition3: OptionalInt,
   prereq: OptionalInt,
   final: OptionalBoolean,
   name: OptionalString,
@@ -913,7 +915,6 @@ export type Wp9MeditationResponse = z.infer<typeof Wp9MeditationResponseSchema>;
 export const WP9_ORANGE_QUEST_CHAIN_KEYS = [
   'guanyu',
   'yangjian',
-  'zhaozilong',
   'doumuyuanjun',
 ] as const;
 export type Wp9OrangeQuestChainKey = (typeof WP9_ORANGE_QUEST_CHAIN_KEYS)[number];
@@ -946,9 +947,11 @@ export const Wp9OrangeQuestChainViewSchema = z.object({
   generalName: z.string().min(1),
   generalTemplateId: PositiveInt,
   targetOwned: z.boolean(),
+  /** 神将链是否已开放（Q-03 quest_gens 语义：未开放时任务列表置灰且不可领）。 */
+  open: z.boolean().default(true),
   uiButtonId: PositiveInt,
   uiButtonName: z.string().min(1),
-  source: z.enum(['general_quests', 'premium_quests']),
+  source: z.literal('general_quests'),
   questIds: z.array(PositiveInt).min(1),
   totalCount: PositiveInt,
   claimableCount: NonNegativeInt,
@@ -958,67 +961,11 @@ export const Wp9OrangeQuestChainViewSchema = z.object({
 });
 export type Wp9OrangeQuestChainView = z.infer<typeof Wp9OrangeQuestChainViewSchema>;
 
-export const Wp9PremiumQuestViewSchema = z.object({
-  id: PositiveInt,
-  needTreasure: z.number().int().nullable(),
-  needAmount: z.number().nullable(),
-  awardTreasure: z.number().int().nullable(),
-  awardAmount: z.number().nullable(),
-  friendship: z.number().nullable(),
-  goldCost: z.number().nullable(),
-  desc: z.string(),
-  /** 数据驱动条件说明（由配置表解析，不再使用「原版精彩任务 #」占位）。 */
-  conditionText: z.string().default(''),
-  /** 数据驱动奖励说明。 */
-  rewardText: z.string().default(''),
-  /** 精彩活动新闻是否已领取。 */
-  claimed: z.boolean().default(false),
-  /** 精彩活动新闻当前是否满足领取条件。 */
-  claimable: z.boolean().default(false),
-});
-export type Wp9PremiumQuestView = z.infer<typeof Wp9PremiumQuestViewSchema>;
-
-/** 至尊任务链视图（premium_general_quests 派生）。 */
-export const Wp9PremiumChainViewSchema = z.object({
-  generalTemplateId: PositiveInt,
-  generalName: z.string().default(''),
-  startQuestId: PositiveInt,
-  maxStep: PositiveInt,
-  /** 该链覆盖的常规任务 id（quest_startid 起连续 maxStep 步，受表内实际任务约束）。 */
-  questIds: z.array(PositiveInt).default([]),
-  /** 是否已拥有对应武将。 */
-  owned: z.boolean().default(false),
-  /** 该至尊任务链是否已激活（wp9_claims premium_chain）。 */
-  active: z.boolean().default(false),
-  /** 该链内已领取任务数。 */
-  claimedCount: NonNegativeInt.default(0),
-});
-export type Wp9PremiumChainView = z.infer<typeof Wp9PremiumChainViewSchema>;
-
-/** 免费紫将视图（purple_gen_frees 派生）。 */
-export const Wp9PurpleFreeGenViewSchema = z.object({
-  origin: PositiveInt,
-  originName: z.string().default(''),
-  generalTemplateId: PositiveInt,
-  generalName: z.string().default(''),
-  /** 是否已拥有 origin 武将。 */
-  owned: z.boolean().default(false),
-  /** 是否已领取该免费紫将。 */
-  claimed: z.boolean().default(false),
-});
-export type Wp9PurpleFreeGenView = z.infer<typeof Wp9PurpleFreeGenViewSchema>;
-
 export const Wp9GeneralQuestsResponseSchema = z.object({
-  chains: z.array(Wp9OrangeQuestChainViewSchema).length(4),
+  chains: z.array(Wp9OrangeQuestChainViewSchema),
   quests: z.array(Wp9GeneralQuestViewSchema),
-  premiumQuests: z.array(Wp9PremiumQuestViewSchema),
-  premiumNews: z.array(Wp9PremiumQuestViewSchema),
-  premiumChains: z.array(Wp9PremiumChainViewSchema),
-  purpleFreeGens: z.array(Wp9PurpleFreeGenViewSchema),
   orangeSoulCount: NonNegativeInt,
   ownedGeneralIds: z.array(PositiveInt),
-  premiumQuestProgress: NonNegativeInt,
-  premiumQuestPoints: NonNegativeInt,
 });
 export type Wp9GeneralQuestsResponse = z.infer<typeof Wp9GeneralQuestsResponseSchema>;
 
@@ -1052,26 +999,16 @@ export const Wp9GeneralQuestActionResponseSchema = z.object({
   /** 本场真实出战的敌方阵容（配置表派生）。 */
   enemies: z.array(Wp9BattleStageEnemySchema).default([]),
   stageKey: z.string().min(1).nullable().default(null),
+  /** Q-03：领取 final 终步时解锁的下一位神将模板 ID（无后续为 0）。 */
+  endgen: NonNegativeInt.default(0),
   state: Wp9GeneralQuestsResponseSchema,
   playerState: PlayerStateResponseSchema,
 });
 export type Wp9GeneralQuestActionResponse = z.infer<typeof Wp9GeneralQuestActionResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
-/* 10.1 至尊任务扩展：精彩活动新闻 / 至尊任务链 / 免费紫将写入接口              */
+/* 10.1 免费紫将写入接口（原版 purple_gen_frees）                              */
 /* -------------------------------------------------------------------------- */
-
-export const Wp9PremiumNewsClaimRequestSchema = z.object({
-  newsId: PositiveInt,
-});
-export type Wp9PremiumNewsClaimRequest = z.infer<typeof Wp9PremiumNewsClaimRequestSchema>;
-
-export const Wp9PremiumChainActivateRequestSchema = z.object({
-  generalTemplateId: PositiveInt,
-});
-export type Wp9PremiumChainActivateRequest = z.infer<
-  typeof Wp9PremiumChainActivateRequestSchema
->;
 
 export const Wp9PurpleFreeGenClaimRequestSchema = z.object({
   generalTemplateId: PositiveInt,
@@ -1082,7 +1019,7 @@ export type Wp9PurpleFreeGenClaimRequest = z.infer<
 
 /** 至尊任务三张原表写接口共用的权威结果契约。 */
 export const Wp9QuestSupportActionResultSchema = z.object({
-  kind: z.enum(['premium_news', 'premium_chain', 'purple_free_gen']),
+  kind: z.literal('purple_free_gen'),
   targetId: PositiveInt,
   rewards: RewardListSchema,
   unappliedRewards: z.array(Wp9GeneralQuestUnappliedRewardSchema),

@@ -177,7 +177,8 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
 
     const rewardStage = state.campaigns.find((c) => c.id === REWARD_STAGE);
     expect(rewardStage?.rewardId).toBe(REWARD_STAGE);
-    expect(rewardStage?.rewardDays).toBe(4);
+    // 源表 db_anecdote_reward.days 为 ZigZag 字段：解码后 441 行为 2 天（旧版未解码线格式为 4）。
+    expect(rewardStage?.rewardDays).toBe(2);
     expect(rewardStage?.rewardRewards.length).toBe(3);
     expect(rewardStage?.progress.cleared).toBe(false);
 

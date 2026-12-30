@@ -12,6 +12,8 @@ const NonNegInt = z.number().int().min(0);
 const PosInt = z.number().int().positive();
 const OptionalInt = Int.optional();
 const OptionalPosInt = PosInt.optional();
+// 解码后的原表用 -1 表示空槽位（ZigZag 已解码，勿再乘除 2）；仅哨兵字段允许 -1。
+const SentinelInt = z.number().int().min(-1);
 
 export const P97_MONETIZATION_TABLE_COUNTS = Object.freeze({
   first_recharge_awards: 9,
@@ -57,7 +59,8 @@ export const P97FirstRechargeAwardRowSchema = z
     treasure1_type: PosInt,
     treasure1_param0: OptionalInt,
     treasure1_param1: NonNegInt,
-    treasure2_type: OptionalPosInt,
+    // ref: extracted/tables/device/first_recharge_awards.json & first_recharge_award_news.json（已解码：-1 表示无第二档奖励）
+    treasure2_type: SentinelInt.optional(),
     treasure2_param1: OptionalPosInt,
     require_level: OptionalPosInt,
   })
@@ -278,7 +281,8 @@ export const P97LotteryChanceRowSchema = z
     event_type: PosInt,
     desc: z.string().min(1),
     chance: NonNegInt.optional(),
-    cost_treasure_type: OptionalPosInt,
+    // ref: extracted/tables/device/lottery_event_type_chances.json（已解码：-1 表示不消耗宝物）
+    cost_treasure_type: SentinelInt.optional(),
     cost_treasure_param1: OptionalPosInt,
   })
   .strict();
@@ -324,7 +328,7 @@ export const P97MonetizationSeedSchema = z
     schemaVersion: z.literal(1),
     meta: z
       .object({
-        source: z.literal('raw_assets/_decoded_tables.pkl'),
+  source: z.literal('js-origin/extracted/tables/device'),
         sourceSha256: z.string().regex(/^[0-9a-f]{64}$/),
         tableCount: z.literal(29),
         tableCounts: z.record(z.string(), NonNegInt),

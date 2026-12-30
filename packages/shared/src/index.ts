@@ -93,7 +93,7 @@ export * from './schemas/wave6c-patrol.schema.js';
 export * from './schemas/wave6c-capital-monsters.schema.js';
 export * from './schemas/wave6c-guild.schema.js';
 export * from './schemas/wave6c-guild-boss.schema.js';
-export * from './schemas/wave6c-premium-quests.schema.js';
+export * from './schemas/premium-quests.schema.js';
 export * from './schemas/wave7-cooldown.schema.js';
 export * from './formulas/wave7-cooldown.js';
 export * from './schemas/wave7-meditation.schema.js';
@@ -114,3 +114,5 @@ export * from './schemas/wave7-club-groupon.schema.js';
 export * from './formulas/wave7-club-groupon.js';
 export * from './schemas/wave7-anti-addiction.schema.js';
 export * from './formulas/wave7-anti-addiction.js';
+export * from './schemas/orange-fairy.js';
+

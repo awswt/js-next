@@ -150,7 +150,8 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       expect(empty.rewardTracks).toHaveLength(6);
       expect(empty.chests).toHaveLength(4);
       expect(empty.questTemplates).toHaveLength(21);
-      expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([20, 100, 160, 200]);
+      // ref: js-origin/extracted/tables/device/activity_ranks.json req = 10/50/80/100
+      expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([10, 50, 80, 100]);
 
       // Ch.67: the front-end self-report endpoint is retired; activity must
       // come from server-side gameplay accounting only.
@@ -193,10 +194,11 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       });
       expect(recordRes.statusCode).toBe(200);
       const recorded = ActivityResponseSchema.parse(recordRes.json());
-      expect(recorded.score).toBe(20);
+      // ref: activitys.id=14 cond_param=10（device 解码真值，单次记 10 分）
+      expect(recorded.score).toBe(10);
       expect(recorded.tasks.find((task) => task.id === '14')).toMatchObject({
         dailyCount: 1,
-        dailyPoints: 20,
+        dailyPoints: 10,
       });
       expect(recorded.rewardTracks.find((track) => track.id === '4')?.claimable).toBe(true);
       expect(recorded.chests.find((chest) => chest.id === '1')?.claimable).toBe(true);
@@ -237,13 +239,13 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       });
       expect(duplicateTrack.statusCode).toBe(409);
 
-      // Five 20-point events hit exactly 100 and unlock chest 2.
+      // Five 10-point events hit exactly 50 (ref: activitys.id=14 cond_param=10) and unlock chest 2 (req 50).
       for (let index = 0; index < 4; index += 1) {
         await recordActivity();
       }
       const hundredRes = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
       const hundred = ActivityResponseSchema.parse(hundredRes.json());
-      expect(hundred.score).toBe(100);
+      expect(hundred.score).toBe(50);
       expect(hundred.chests.find((chest) => chest.id === '2')?.claimable).toBe(true);
     } finally {
       await app.close();
@@ -261,15 +263,16 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const newbie = NewbieQuestsResponseSchema.parse(newbieRes.json());
       expect(newbie.quests).toHaveLength(22);
       expect(new Set(newbie.quests.map((quest) => quest.typeId)).size).toBeGreaterThanOrEqual(12);
-      expect(newbie.quests.find((quest) => quest.id === '2')?.typeName).toBe('升级星灵');
+      // ref: quests-parity.json newbieQuests id=2 → newbie_quest_type=2 → 装备武器
+      expect(newbie.quests.find((quest) => quest.id === '2')?.typeName).toBe('装备武器');
 
-      // id 34 is type 10 (build in the capital) and is immediately satisfiable.
-      const firstClaimable = newbie.quests.find((quest) => quest.id === '34');
+      // ref: newbie_quests.json idnewbie_quest=17 → newbie_quest_type=10（主城建设），初始即有主城建筑可领
+      const firstClaimable = newbie.quests.find((quest) => quest.id === '17');
       expect(firstClaimable?.claimable).toBe(true);
 
       const newbieClaimRes = await app.inject({
         method: 'POST',
-        url: '/api/v1/newbie-quests/34/claim',
+        url: '/api/v1/newbie-quests/17/claim',
         headers,
         payload: {},
       });
@@ -282,7 +285,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
         method: 'POST',
         url: '/api/v1/newbie-quests',
         headers,
-        payload: { questId: '34' },
+        payload: { questId: '17' },
       });
       expect(duplicateNewbie.statusCode).toBe(409);
 

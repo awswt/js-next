@@ -632,11 +632,13 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
         })
       ).json(),
     );
+    // ref: fund_templates.id=1 cost=1000→10000分; gift_bags.id=2 cost=500→5000分; pack_60=600分 → 15600分
+    // gold: 50000 +60(pack_60) -10000(packgeneral_shops.id=1 price) +300(fund_returns.id=1 day1 元宝) = 40360
     expect(state.wallet).toMatchObject({
       rechargeCount: 3,
-      rechargeCents: 25600,
-      gold: 30060,
-      periodConsumeUnits: 20000,
+      rechargeCents: 15600,
+      gold: 40360,
+      periodConsumeUnits: 10000,
       periodConsumeCount: 1,
     });
     expect(state.giftBags.find((bag) => bag.id === 2)?.purchased).toBe(true);
@@ -653,7 +655,8 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     });
     expect(consumeRows.rows).toEqual([
       expect.objectContaining({
-        amount: 20000,
+        // ref: packgeneral_shops.id=1 price=10000
+        amount: 10000,
         spend_kind: 'gold',
         product_kind: 'packgeneral',
         idempotency_key: 'packgeneral:1',
@@ -740,14 +743,15 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: 'CURRENCY',
-          // Ch.03：法宝奖励改为实例类，不再以钱包货币 artifact 记账。
-          currencyId: 'instance:artifact',
-          amount: 4000,
+          // ref: consume_activity_bonuss.id=1 (treasure_type=18, param1=2000) → 声望×2000
+          currencyId: 'reputation',
+          amount: 2000,
         }),
         expect.objectContaining({
           type: 'CURRENCY',
-          currencyId: 'treasure_120',
-          amount: 2,
+          // ref: consume_activity_bonuss.id=2 (treasure_type=60, param0=2, param1=1 → 符石×1)
+          currencyId: 'instance:rune',
+          amount: 1,
         }),
       ]),
     );
@@ -777,15 +781,14 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     expect(joinInsufficient.json().code).toBe('INSUFFICIENT_RESOURCES');
 
     await execute(app, 'UPDATE players SET gold = 30000 WHERE id = ?', [guest.playerId]);
-    for (let index = 0; index < 6; index += 1) {
-      const join = await app.inject({
-        method: 'POST',
-        url: '/api/v1/events/liveops/groupon/join',
-        headers: headers(guest.token),
-        payload: { grouponType: 6 },
-      });
-      expect(join.statusCode, join.body).toBe(200);
-    }
+    // ref: groupon_new_templates.json groupon_type=6 各档 self_need_num 最大值为 1
+    const join = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/groupon/join',
+      headers: headers(guest.token),
+      payload: { grouponType: 6 },
+    });
+    expect(join.statusCode, join.body).toBe(200);
     const grouponReady = P97LiveOpsStateResponseSchema.parse(
       (
         await app.inject({
@@ -796,8 +799,8 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       ).json(),
     ).groupon.find((pool) => pool.grouponType === 6);
     expect(grouponReady).toMatchObject({
-      selfContribution: 6,
-      maxContribution: 6,
+      selfContribution: 1,
+      maxContribution: 1,
       canJoin: false,
     });
     const joinAtLimit = await app.inject({
@@ -815,14 +818,15 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       method: 'POST',
       url: '/api/v1/events/liveops/groupon/claim',
       headers: headers(guest.token),
-      payload: { grouponType: 6, tierId: 16 },
+      // ref: groupon_new_templates.json id=29（groupon_type=6, rank=1, need_num=5, self_need_num=1）
+      payload: { grouponType: 6, tierId: 29 },
     });
     expect(grouponClaim.statusCode, grouponClaim.body).toBe(200);
     const grouponDup = await app.inject({
       method: 'POST',
       url: '/api/v1/events/liveops/groupon/claim',
       headers: headers(guest.token),
-      payload: { grouponType: 6, tierId: 16 },
+      payload: { grouponType: 6, tierId: 29 },
     });
     expect(grouponDup.statusCode).toBe(409);
 
@@ -901,11 +905,17 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       payload: {},
     });
     expect(lotteryDup.statusCode).toBe(409);
-    const currencies = await app.context.db.client.execute({
-      sql: "SELECT amount FROM wp7_player_currencies WHERE player_id = ? AND currency = 'treasure_108'",
+    // ref: lottery_event_settings.json id=1 (bonus_type=54 → 宝石实例, bonus_param1=43) → 43 个宝石实例
+    expect(lotteryBody.rewards).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'CURRENCY', currencyId: 'instance:gem', amount: 43 }),
+      ]),
+    );
+    const gems = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS count FROM p9_wp10_player_gems WHERE player_id = ?',
       args: [guest.playerId],
     });
-    expect(Number((currencies.rows[0] as unknown as { amount: number }).amount)).toBe(43);
+    expect(Number((gems.rows[0] as unknown as { count: number }).count)).toBe(43);
     const afterLottery = P97LiveOpsStateResponseSchema.parse(
       (
         await app.inject({

@@ -1,7 +1,7 @@
 """P1-6 配置表正式提取脚本：原版 db_template1~3 → 标准化 JSON（pydantic 强校验）。
 
 数据来源（只读）：
-  raw_assets/_decoded_tables.pkl       由原版 db_template1~3.unity3d 的 TextAsset 解码得到的 551 张表；
+  js-origin/extracted/tables/device    由原版 db_template1~3.unity3d 解码得到的 551 张表（已解码 JSON）；
   raw_assets/_all_fields.json 等       protobuf 字段定义（当 pkl 不存在时由本脚本内置解码器现场重建）。
 
 输出去向（Git 忽略）：
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import pickle
 import struct
 import sys
 from pathlib import Path
@@ -22,10 +21,24 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from config import EXTRACTED_TABLES_DIR, RAW_ASSETS_DIR
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from config import EXTRACTED_TABLES_DIR, RAW_ASSETS_DIR, REPO_ROOT  # noqa: E402
+
+_EXTRACT_DIR = REPO_ROOT / "scripts" / "extract"
+if str(_EXTRACT_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXTRACT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL as ORIGIN_SOURCE_LABEL,
+    load_tables as load_decoded_tables,
+    resolve_origin_dir,
+)
 
 # --------------------------------------------------------------------------- #
-# 1. 解码层（优先复用已解码 pkl；缺失时用 UnityPy 现场解码 db_template1~3）
+# 1. 数据层（读取已解码 device JSON；保留 UnityPy 现场解码函数作历史参考）
 # --------------------------------------------------------------------------- #
 
 
@@ -137,11 +150,8 @@ def _decode_from_bundles() -> dict[str, list[dict[str, Any]]]:
 
 
 def load_tables() -> tuple[dict[str, list[dict[str, Any]]], str]:
-    pkl = RAW_ASSETS_DIR / "_decoded_tables.pkl"
-    if pkl.exists():
-        with pkl.open("rb") as fh:
-            return pickle.load(fh), "raw_assets/_decoded_tables.pkl (UnityPy 预解码缓存)"
-    return _decode_from_bundles(), "UnityPy 现场解码 db_template1~3.unity3d"
+    origin = resolve_origin_dir()
+    return load_decoded_tables(origin), f"{ORIGIN_SOURCE_LABEL} (已解码 device JSON 真源)"
 
 
 # --------------------------------------------------------------------------- #

@@ -637,8 +637,19 @@ export function describeGeneralQuestCondition(
   const type = condition.condition_type;
   const param0 = typeof condition.param0 === 'number' ? Math.floor(condition.param0) : null;
   if (type === 1) {
-    const required = Math.max(1, Math.floor(finite(condition.param1) / 2));
-    return { conditionType: 1, requiredProgress: required, text: `缴纳 ${required} 橙魂`, param0 };
+    // ref: js-origin/source/Assembly-CSharp/GeneralQuestUI.cs:255-275
+    // param0: 4=钱币, 38=蓝魂, 39=紫魂, 40=橙魂, 41=红魂；param1 即所需数量（device JSON 已解码为真值，禁止再 /2）
+    const required = Math.max(1, Math.floor(finite(condition.param1)));
+    const resourceLabels: Record<number, string> = {
+      4: '钱币',
+      38: '蓝魂',
+      39: '紫魂',
+      40: '橙魂',
+      41: '红魂',
+    };
+    const resourceLabel =
+      param0 !== null ? (resourceLabels[param0] ?? `资源 #${param0}`) : '资源';
+    return { conditionType: 1, requiredProgress: required, text: `缴纳 ${required} ${resourceLabel}`, param0 };
   }
   if (type === 2) {
     return {
@@ -648,6 +659,7 @@ export function describeGeneralQuestCondition(
       param0,
     };
   }
+  // ref: js-origin/source/Assembly-CSharp/GeneralQuestUI.cs:142-171 / general_quest_condition_types.json（id 与 condition_type 直接相等）
   const typeLabel = tables.tables.general_quest_condition_types.find((row) => row.id === type)?.desc;
   return {
     conditionType: type,

@@ -1080,15 +1080,16 @@ describe('WP15 战力构成/对比 与 战报收藏/分享/脱敏', () => {
         headers: a.headers,
       });
       expect(icons.icons).toHaveLength(2);
-      expect(icons.currentIconId).toBe('2002');
+      // ref: device/icon_templates.json icon=1000（默认女性英雄头像）/1001（默认男性英雄头像），profile 默认 1001
+      expect(icons.currentIconId).toBe('1001');
       const switched = await inject(ctx.app, IconsResponseSchema, {
         method: 'POST',
         url: '/api/v1/player/icon',
         headers: a.headers,
-        payload: { iconId: 2000 },
+        payload: { iconId: 1000 },
       });
-      expect(switched.currentIconId).toBe('2000');
-      expect(switched.icons.find((item) => item.id === '2000')?.active).toBe(true);
+      expect(switched.currentIconId).toBe('1000');
+      expect(switched.icons.find((item) => item.id === '1000')?.active).toBe(true);
 
       const missing = await ctx.app.inject({
         method: 'POST',
@@ -1101,7 +1102,7 @@ describe('WP15 战力构成/对比 与 战报收藏/分享/脱敏', () => {
       await ctx.app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await repos.wp15.profiles.update(a.playerId, {
-          ownedIconIdsJson: '["2002"]',
+          ownedIconIdsJson: '["1001"]',
           updatedAt: ctx.now(),
         });
       });
@@ -1109,7 +1110,7 @@ describe('WP15 战力构成/对比 与 战报收藏/分享/脱敏', () => {
         method: 'POST',
         url: '/api/v1/player/icon',
         headers: a.headers,
-        payload: { iconId: '2000' },
+        payload: { iconId: '1000' },
       });
       expect(unowned.statusCode).toBe(400);
       expect(unowned.json().code).toBe('PREREQUISITE_NOT_MET');

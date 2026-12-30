@@ -244,15 +244,16 @@ function rawView(input: RawRewardInput): P97RawRewardView {
 }
 
 function toRawViews(inputs: readonly RawRewardInput[]): P97RawRewardView[] {
+  // ref: 已解码种子中 treasure_type<=0（如 -1）为「空奖励槽」哨兵，视图层不输出（P97RawRewardViewSchema.treasureType 为正整数）。
   return inputs
-    .filter((input) => input.amount > 0)
+    .filter((input) => input.amount > 0 && input.treasureType > 0)
     .map((entry) => rawView(entry));
 }
 
 function toPreviewRewards(inputs: readonly RawRewardInput[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const input of inputs) {
-    if (input.amount <= 0) continue;
+    if (input.amount <= 0 || input.treasureType <= 0) continue;
     const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) continue;
     const { kind, key } = resolved.grant;
@@ -1620,7 +1621,8 @@ export async function getLiveOpsState(
               eventType: row.event_type,
               desc: row.desc,
               chance,
-              ...(row.cost_treasure_type !== undefined
+              // ref: 已解码种子中 cost_treasure_type=-1 表示「不消耗宝物」，视图按 P97ChanceViewSchema.costTreasureType 正整数契约省略该字段。
+              ...(row.cost_treasure_type !== undefined && row.cost_treasure_type > 0
                 ? { costTreasureType: row.cost_treasure_type }
                 : {}),
               ...(row.cost_treasure_param1 !== undefined

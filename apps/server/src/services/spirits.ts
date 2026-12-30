@@ -53,13 +53,23 @@ const DEFAULT_ENERGY_LEVELS = '[1,1,1,1,1]';
 const DEFAULT_EQUIPPED = '[2,3,null,null,null]';
 const DEFAULT_OWNED = '[1,2,3]';
 const DEFAULT_FRUIT_INVENTORY = '[5,3,2,1,1]';
-const DEFAULT_TREASURES = '{"150":5,"152":2,"154":1}';
+const DEFAULT_TREASURES = '{"75":5,"76":2,"77":1}';
 
+// ref: js-origin/extracted/tables/device/spirit_skill_upgrade_treasures.json (75/76/77 三阶精魄)
+//      + spirit_ascend_salarys.json (74 龙灵)；JSON 已 ZigZag 解码，代码不得再按旧的双倍编码取值。
 export const TREASURE_NAMES: Readonly<Record<number, string>> = Object.freeze({
-  148: '龙灵',
-  150: '蓝精魄',
-  152: '紫精魄',
-  154: '橙精魄',
+  74: '龙灵',
+  75: '蓝精魄',
+  76: '紫精魄',
+  77: '橙精魄',
+});
+
+/** 旧存档（ZigZag 二次编码时代）宝藏键 → 解码后真值键。 */
+const LEGACY_TREASURE_KEY_MAP: Readonly<Record<string, string>> = Object.freeze({
+  '148': '74',
+  '150': '75',
+  '152': '76',
+  '154': '77',
 });
 
 function todayKey(now: number): string {
@@ -125,8 +135,10 @@ function parseStateRow(row: PlayerSpiritStateRow): ParsedSpiritState {
   }
   const rawTreasures = parseJson<Record<string, number>>(row.treasuresJson, {});
   const treasures: Record<string, number> = {};
-  for (const [key, value] of Object.entries(rawTreasures)) {
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) treasures[key] = Math.floor(value);
+  for (const [rawKey, value] of Object.entries(rawTreasures)) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
+    const key = LEGACY_TREASURE_KEY_MAP[rawKey] ?? rawKey;
+    treasures[key] = (treasures[key] ?? 0) + Math.floor(value);
   }
   const rawUpgrades = parseJson<Record<string, number>>(row.skillUpgradesJson, {});
   const skillUpgrades: Record<string, number> = {};
@@ -303,7 +315,7 @@ export function buildSpiritStateResponse(
     equippedSkillIds: state.equipped,
     ownedSkillIds: state.owned,
     fruitInventory: state.fruitInventory,
-    treasures: [150, 152, 154].map((treasureType) => ({
+    treasures: [75, 76, 77].map((treasureType) => ({
       treasureType,
       count: state.treasures[String(treasureType)] ?? 0,
       name: TREASURE_NAMES[treasureType] ?? `道具${treasureType}`,
@@ -426,10 +438,11 @@ export async function trainSpirit(
   let gold = player.gold;
   let fruitTrainingCount = current.fruitTrainingCount;
   let goldTrainingCount = current.goldTrainingCount;
+  // ref: js-origin/extracted/tables/device/spirit_trainings.json — type=1 仙果培养(900-1100) / type=2 金币培养(5000)
   const training =
     input.mode === 'GOLD'
-      ? (parity.spiritTrainings.find((row) => row.type === 4) ?? parity.spiritTrainings[0]!)
-      : (parity.spiritTrainings.find((row) => row.type === 2) ?? parity.spiritTrainings[0]!);
+      ? (parity.spiritTrainings.find((row) => row.type === 2) ?? parity.spiritTrainings[0]!)
+      : (parity.spiritTrainings.find((row) => row.type === 1) ?? parity.spiritTrainings[0]!);
 
   if (input.mode === 'NORMAL') {
     if (spiritFruit < count) {
@@ -851,21 +864,31 @@ export async function upgradeSpiritSkill(
   if (!state.owned.includes(skillId)) throw appError('PREREQUISITE_NOT_MET', '尚未拥有该技能');
   const currentUpgrade = state.skillUpgrades[String(skillId)] ?? 0;
   if (currentUpgrade >= 3) throw appError('PREREQUISITE_NOT_MET', '该技能已达到升级上限');
-  const neededLevel = skill.needTreasureLevel ?? 2;
-  const treasureRow = [...parity.spiritSkillUpgradeTreasures]
-    .filter((row) => row.treasureLevel <= neededLevel)
-    .sort((a, b) => b.treasureLevel - a.treasureLevel)[0] ?? parity.spiritSkillUpgradeTreasures[0];
-  if (!treasureRow) throw appError('INTERNAL_ERROR', '精魄升级配置缺失');
-  const treasureKey = String(treasureRow.treasureType);
-  const treasureCount = state.treasures[treasureKey] ?? 0;
-  if (treasureCount < 1) {
-    throw appError('INSUFFICIENT_RESOURCES', `${TREASURE_NAMES[treasureRow.treasureType] ?? '精魄'}不足`, {
+  // ref: js-origin SpiritSkillUpgradeUI.cs:406-414（需求等级取自下一阶技能模板的 need_treasure_level）
+  let reqRow = skill;
+  for (let step = 0; step <= currentUpgrade; step += 1) {
+    const nextRow = reqRow.nextId != null ? index.skillById.get(reqRow.nextId) : undefined;
+    if (!nextRow) throw appError('PREREQUISITE_NOT_MET', '该技能已达最高等阶');
+    reqRow = nextRow;
+  }
+  const neededLevel = reqRow.needTreasureLevel;
+  if (neededLevel == null) throw appError('PREREQUISITE_NOT_MET', '该技能无法通过精魄升级');
+  // ref: js-origin SpiritSkillUpgradeUI.cs:468-481（从需求等级起向上寻找持有数量≥1 的精魄作为替换资源）
+  const treasureCandidates = [...parity.spiritSkillUpgradeTreasures]
+    .filter((row) => row.treasureLevel >= neededLevel)
+    .sort((a, b) => a.treasureLevel - b.treasureLevel);
+  const treasureRow = treasureCandidates.find((row) => (state.treasures[String(row.treasureType)] ?? 0) >= 1);
+  if (!treasureRow) {
+    const baseType = treasureCandidates[0]?.treasureType;
+    throw appError('INSUFFICIENT_RESOURCES', `${baseType != null ? (TREASURE_NAMES[baseType] ?? '精魄') : '精魄'}不足`, {
       resource: 'treasure',
-      treasureType: treasureRow.treasureType,
+      treasureType: baseType,
       required: 1,
-      available: treasureCount,
+      available: baseType != null ? (state.treasures[String(baseType)] ?? 0) : 0,
     });
   }
+  const treasureKey = String(treasureRow.treasureType);
+  const treasureCount = state.treasures[treasureKey] ?? 0;
   const chanceRow =
     parity.spiritSkillUpgradeChances.find((row) => row.id === Math.min(5, currentUpgrade + 1)) ??
     parity.spiritSkillUpgradeChances[0];
@@ -1020,10 +1043,11 @@ export async function claimSpiritAscendSalary(
   const rewards: Array<{ type: string; amount: number; itemId?: string }> = [];
   for (const row of effective) {
     if (row.param1 <= 0) continue;
-    if (row.treasureType === 148) {
+    // ref: spirit_ascend_salarys.json treasure_type=74 龙灵 / 75·76·77 三阶精魄
+    if (row.treasureType === 74) {
       dragonSoul += row.param1;
       rewards.push({ type: 'DRAGON_SOUL', amount: row.param1 });
-    } else if ([150, 152, 154].includes(row.treasureType)) {
+    } else if ([75, 76, 77].includes(row.treasureType)) {
       const key = String(row.treasureType);
       treasures[key] = (treasures[key] ?? 0) + row.param1;
       rewards.push({ type: `TREASURE_${row.treasureType}`, amount: row.param1 });

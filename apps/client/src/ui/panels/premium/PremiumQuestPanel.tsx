@@ -15,9 +15,10 @@ import type {
   Reward,
 } from '@js/shared';
 import {
-  wave6cPremiumQuestsApi,
-  type Wave6cPremiumQuestsApi,
-} from '../../../net/wave6c-premium-quests-api';
+  premiumQuestsApi,
+  type PremiumQuestsApi,
+} from '../../../net/premium-quests-api';
+import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell, type StageTab } from '../../kit';
 
@@ -25,15 +26,27 @@ const CARD = 'rounded-2xl border border-gold-300/22 bg-ink-950/48 p-3';
 
 type BusyKind = 'advance' | 'gold' | 'claim';
 
+/**
+ * 原版元宝直领 VIP 门槛：
+ * - 明月：`js-origin/source/Assembly-CSharp/PremiumUI.cs:5854` 元宝按钮 `VIPLEVEL >= 3`；
+ * - 赵云：`PremiumUI.cs:3443` / `:3457` 元宝按钮 `VIPLEVEL >= 5`。
+ */
+const PREMIUM_GOLD_REQUIRED_VIP: Readonly<Record<PremiumQuestLineId, number>> = {
+  mingyue: 3,
+  zhaoyun: 5,
+};
+
 export interface PremiumQuestPanelProps {
   /** 可注入 API（单测/Storybook 用）；默认走真实 REST 客户端。 */
-  api?: Wave6cPremiumQuestsApi;
+  api?: PremiumQuestsApi;
   /** 预置状态：传入即跳过首屏加载（且不触发网络）。 */
   initialState?: PremiumQuestStateResponse;
   /** 初始页签（默认明月线）。 */
   initialLine?: PremiumQuestLineId;
   /** 预置错误提示（单测/Storybook 展示错误态用）。 */
   initialError?: string | null;
+  /** 生效 VIP 等级（服务端按 vip 成长值计算后下发/客户端玩家快照）；缺省读 player-store。 */
+  vipLevel?: number;
   /** 关闭钩子；默认调用全局 closeModal。 */
   onClose?: () => void;
 }
@@ -60,17 +73,8 @@ function formatClaimTime(epochMs: number): string {
 }
 
 function requirementText(step: PremiumQuestStep): string {
-  const amount = formatQuestNumber(step.needAmount);
-  switch (step.needKind) {
-    case 'progress':
-      return `活动累计进度达到 ${amount}（只读校验，不扣除进度）`;
-    case 'points':
-      return `消耗${step.needLabel} × ${amount}`;
-    case 'spend':
-      return `消耗 ${step.needLabel} × ${amount}`;
-    default:
-      return '无条件';
-  }
+  const label = step.needLabel.trim();
+  return label.length > 0 ? label : '无条件';
 }
 
 function awardText(step: PremiumQuestStep): string {
@@ -90,13 +94,16 @@ const STATUS_TEXT: Record<'done' | 'current' | 'locked', string> = {
 };
 
 export function PremiumQuestPanel({
-  api = wave6cPremiumQuestsApi,
+  api = premiumQuestsApi,
   initialState,
   initialLine = 'mingyue',
   initialError = null,
+  vipLevel: vipLevelProp,
   onClose,
 }: PremiumQuestPanelProps = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
+  const storeVipLevel = usePlayerStore((state) => state.snapshot?.player.vipLevel ?? 0);
+  const vipLevel = vipLevelProp ?? storeVipLevel;
   const [state, setState] = useState<PremiumQuestStateResponse | null>(initialState ?? null);
   const [activeLine, setActiveLine] = useState<PremiumQuestLineId>(initialLine);
   const [loading, setLoading] = useState(initialState === undefined);
@@ -196,6 +203,7 @@ export function PremiumQuestPanel({
 
   const handleGold = () => {
     if (!line) return;
+    if (vipLevel < PREMIUM_GOLD_REQUIRED_VIP[line.line]) return;
     const target = line.line;
     void run('gold', () => api.gold(target));
   };
@@ -254,7 +262,9 @@ export function PremiumQuestPanel({
   } else {
     const milestone = state.purpleMilestone;
     const goldCost = currentStep?.goldCost ?? 0;
-    const goldDisabled = busy !== null || !currentStep || goldCost <= 0;
+    const requiredVip = PREMIUM_GOLD_REQUIRED_VIP[line.line];
+    const vipBlocked = vipLevel < requiredVip;
+    const goldDisabled = busy !== null || !currentStep || goldCost <= 0 || vipBlocked;
     const advanceDisabled = busy !== null || !currentStep;
     const claimDisabled = busy !== null || !milestone.canClaim;
     const progressPercent =
@@ -270,6 +280,11 @@ export function PremiumQuestPanel({
               <h3 className="break-words text-[15px] font-bold text-gold-100">
                 {line.generalName === line.title ? line.title : `${line.generalName} · ${line.title}`}
               </h3>
+              <p className="mt-0.5 text-[12px] text-mist-300">
+                {line.line === 'mingyue'
+                  ? '22 明月（奖励 211 明月仙子/橙将形态）'
+                  : '入口 69 赵云、最高可得 234 赵子龙'}
+              </p>
               <p className="mt-0.5 text-[12px] text-mist-300">
                 共 {line.steps.length} 步 · 武将 {line.generalName} · 当前进度第{' '}
                 {Math.min(line.currentStep + 1, line.steps.length)} 步
@@ -332,9 +347,6 @@ export function PremiumQuestPanel({
                 </div>
                 <div className="mt-1 break-words">条件：{requirementText(currentStep)}</div>
                 <div className="break-words">奖励：{awardText(currentStep)}</div>
-                {currentStep.friendship > 0 ? (
-                  <div>好感度 +{formatQuestNumber(currentStep.friendship)}</div>
-                ) : null}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="min-w-0">
@@ -351,9 +363,7 @@ export function PremiumQuestPanel({
                     推进任务
                   </SealButton>
                   <p className="mt-1 text-[11px] leading-snug text-mist-300">
-                    {currentStep.needKind === 'progress'
-                      ? '本步仅只读校验活动累计进度，不消耗进度；达标后领取奖励并进入下一步，不可跳过或越序。'
-                      : '扣除本步所需资源后领取奖励，并进入下一步；不可跳过或越序。'}
+                    满足本步条件后领取奖励并进入下一步，不可跳过或越序；条件不足时服务端会明确拒绝。
                   </p>
                 </div>
                 <div className="min-w-0">
@@ -367,12 +377,18 @@ export function PremiumQuestPanel({
                     data-testid="premium-gold-btn"
                   >
                     <Gift size={15} aria-hidden="true" />
-                    {goldCost > 0 ? `元宝领取 · ${formatQuestNumber(goldCost)}` : '该步不可元宝领取'}
+                    {goldCost <= 0
+                      ? '该步不可元宝领取'
+                      : vipBlocked
+                        ? `VIP${requiredVip} 解锁元宝领取`
+                        : `元宝领取 · ${formatQuestNumber(goldCost)}`}
                   </SealButton>
                   <p className="mt-1 text-[11px] leading-snug text-mist-300">
-                    {goldCost > 0
-                      ? `消耗 ${formatQuestNumber(goldCost)} 元宝直接完成本步并领取奖励；每步仅可支付一次，余额不足会被拒绝。`
-                      : '原表未配置元宝价格，本步只能按条件推进。'}
+                    {goldCost <= 0
+                      ? '原表未配置元宝价格，本步只能按条件推进。'
+                      : vipBlocked
+                        ? `元宝直领需要 VIP${requiredVip}（当前 VIP${vipLevel}），可先按条件推进。`
+                        : `消耗 ${formatQuestNumber(goldCost)} 元宝直接完成本步并领取奖励；每步仅可支付一次，余额不足会被拒绝。`}
                   </p>
                 </div>
               </div>
@@ -439,9 +455,6 @@ export function PremiumQuestPanel({
                       ) : (
                         <span>无元宝档</span>
                       )}
-                      {step.friendship > 0 ? (
-                        <span>好感 +{formatQuestNumber(step.friendship)}</span>
-                      ) : null}
                     </div>
                   </div>
                 </li>

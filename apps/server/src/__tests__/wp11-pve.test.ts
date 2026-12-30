@@ -491,10 +491,11 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
         expect(res.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
       } else {
         expect(res.firstClear).toBe(true);
+        // ref: device/earthpavilion_rewards.json level=202（param1=20→COPPER=20*60=1200，param5=30→SPIRIT=30*30=900，见 scripts/extract/build-wp11-pve.py:719-723）
         expect(res.rewards).toEqual([
           { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
-          { type: 'COPPER', amount: 2400 },
-          { type: 'SPIRIT', amount: 1800 },
+          { type: 'COPPER', amount: 1200 },
+          { type: 'SPIRIT', amount: 900 },
           { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
         ]);
       }
@@ -541,8 +542,8 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
     const heroExpTotal = challenge.rewards
       .filter((r) => r.type === 'HERO_EXP')
       .reduce((sum, r) => sum + r.amount, 0);
-    // 首通 2×60 = 120，加鼓舞 1 层（sealmonster_buffs[0].exp = 40）→ 160
-    expect(heroExpTotal).toBe(160);
+    // ref: device/sealmonster_exps.json id=1 exp=30（首通 2×30=60）；device/sealmonster_buffs.json buff=1 exp=20（鼓舞 1 层）→ 80
+    expect(heroExpTotal).toBe(80);
 
     const refresh = parseJson(
       Wp11ActionResponseSchema,
@@ -602,7 +603,8 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     );
     expect(detail.stages).toHaveLength(50);
     expect(detail.templates).toHaveLength(5);
-    expect(detail.mode.dailyLimit).toBe(6);
+    // ref: device/skytower_settings.json idskytower_setting=1 challenge_times=3（解码真值，见 build-wp11-pve.py:591）
+    expect(detail.mode.dailyLimit).toBe(3);
     expect(detail.mode.bagua!.hpRecoverNum).toBe(0);
     expect(detail.mode.bagua!.reviveNum).toBe(1);
 
@@ -653,19 +655,7 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     });
     expect(dupChest.statusCode).toBe(409);
 
-    // 刷满每日 6 次（已用 3 次，再打 3 次第 1 层）
-    for (let i = 0; i < 3; i += 1) {
-      const res = parseJson(
-        Wp11ChallengeResponseSchema,
-        await app.inject({
-          method: 'POST',
-          url: '/api/v1/wp11/modes/bagua/challenge',
-          headers: g.headers,
-          payload: { targetIndex: 1 },
-        }),
-      );
-      expect(res.completed).toBe(true);
-    }
+    // ref: device/skytower_settings.json idskytower_setting=1 challenge_times=3 → 已打 3 层即达每日上限
     const limitHit = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/bagua/challenge',
@@ -675,7 +665,7 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     expect(limitHit.statusCode).toBe(409);
     expect(errorCode(limitHit)).toBe('CONFLICT');
 
-    // 购买挑战次数：扣 10 元宝，上限 +1
+    // 购买挑战次数：首档（challengeTimeBuys[0] times=1 param=10）扣 10 元宝，上限 3+1=4
     const goldBefore = 1000;
     const buy = parseJson(
       Wp11ActionResponseSchema,
@@ -688,7 +678,7 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     );
     expect(buy.applied).toBe(true);
     expect(buy.costGold).toBe(10);
-    expect(buy.modeState.dailyLimit).toBe(7);
+    expect(buy.modeState.dailyLimit).toBe(4);
     expect(buy.modeState.dailyExtra.extraAttempts).toBe(1);
     expect(buy.playerState.player.gold).toBe(goldBefore - 10);
 
@@ -702,7 +692,7 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
       }),
     );
     expect(afterBuy.completed).toBe(true);
-    expect(afterBuy.modeState.dailyUsed).toBe(7);
+    expect(afterBuy.modeState.dailyUsed).toBe(4);
 
     // 元宝清零后再次购买：扣款失败 → 事务回滚，次数与 extra 都不变
     await app.context.db.client.execute({ sql: 'UPDATE players SET gold = 0 WHERE id = ?', args: [g.playerId] });
@@ -719,9 +709,9 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
       await app.inject({ method: 'GET', url: '/api/v1/wp11/state', headers: g.headers }),
     );
     const bagua = afterBroke.modes.find((m) => m.mode === 'bagua')!;
-    expect(bagua.dailyLimit).toBe(7);
+    expect(bagua.dailyLimit).toBe(4);
     expect(bagua.dailyExtra.extraAttempts).toBe(1);
-    expect(bagua.dailyUsed).toBe(7);
+    expect(bagua.dailyUsed).toBe(4);
   });
 });
 
@@ -1327,6 +1317,21 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     });
     expect(Number(goldAfterClaimedRemove.rows[0]!.gold)).toBe(gold);
 
+    // ref: device/skytower_settings.json challenge_times=3，前 3 层已耗尽当日 3 次；先购买 1 次（challengeTimeBuys[0] times=1 param=10 → 10 元宝）
+    const buyAttempt = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'buy_attempts' },
+      }),
+    );
+    expect(buyAttempt.applied).toBe(true);
+    expect(buyAttempt.costGold).toBe(10);
+    gold -= 10;
+    expect(buyAttempt.playerState.player.gold).toBe(gold);
+
     const kill = parseJson(
       Wp11ActionResponseSchema,
       await app.inject({
@@ -1344,12 +1349,26 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     expect(kill.modeState.maxCleared).toBe(4);
     expect(kill.rewards!.length).toBeGreaterThan(0);
 
+    // 再购买 1 次（challengeTimeBuys[1]: times=2 param=20），令剩余 1 次可供下方“元宝不足”分支命中扣费校验而非次数耗尽
+    const buyAttempt2 = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'buy_attempts' },
+      }),
+    );
+    expect(buyAttempt2.applied).toBe(true);
+    expect(buyAttempt2.costGold).toBe(20);
+    gold -= 20;
+
     await app.context.db.client.execute({ sql: 'UPDATE players SET gold = 0 WHERE id = ?', args: [g.playerId] });
     const broke = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/bagua/action',
       headers: g.headers,
-      payload: { action: 'one_kill', stageId: 'bagua_4' },
+      payload: { action: 'one_kill', stageId: 'bagua_5' },
     });
     expect(broke.statusCode).toBe(400);
     expect(errorCode(broke)).toBe('INSUFFICIENT_RESOURCES');
@@ -1401,9 +1420,10 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       );
       expect(beforeClear.stages[0]!.cleared).toBe(false);
       expect(beforeClear.stages[1]!.cleared).toBe(false);
+      // ref: device/earthpavilion_rewards.json level=202（param1=20→COPPER=1200，param5=30→SPIRIT=900；build-wp11-pve.py:719-723）
       expect(beforeClear.stages[0]!.firstClearRewards).toEqual([
-        { type: 'COPPER', amount: 2400 },
-        { type: 'SPIRIT', amount: 1800 },
+        { type: 'COPPER', amount: 1200 },
+        { type: 'SPIRIT', amount: 900 },
         { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
         { type: 'CURRENCY', currencyId: 'high_stone', amount: 110 },
       ]);
@@ -1422,10 +1442,11 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       expect(win5.firstClear).toBe(true);
       expect(win5.modeState.maxCleared).toBe(1);
       expect(win5.modeState.earthPavilion!.step).toBe(0);
+      // ref: device/earthpavilion_rewards.json level=202（param1=20→COPPER=1200，param5=30→SPIRIT=900；build-wp11-pve.py:719-723）
       expect(win5.rewards).toEqual([
         { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
-        { type: 'COPPER', amount: 2400 },
-        { type: 'SPIRIT', amount: 1800 },
+        { type: 'COPPER', amount: 1200 },
+        { type: 'SPIRIT', amount: 900 },
         { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
       ]);
       const afterClear = parseJson(
@@ -1602,8 +1623,9 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
-      { type: 'COPPER', amount: 2400 },
-      { type: 'SPIRIT', amount: 1800 },
+      // ref: device/earthpavilion_rewards.json level=202（param1=20→COPPER=1200，param5=30→SPIRIT=900；build-wp11-pve.py:719-723）
+      { type: 'COPPER', amount: 1200 },
+      { type: 'SPIRIT', amount: 900 },
       { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
     ]);
     const firstKillHighStones = killRemaining
@@ -1625,14 +1647,15 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
     expect(killNextFloor.playerState.player.gold).toBe(440);
     expect(killNextFloor.modeState.maxCleared).toBe(2);
     expect(killNextFloor.stage!.cleared).toBe(true);
+    // ref: device/earthpavilion_rewards.json level=206（param1=21→COPPER=21*60=1260，param5=31→SPIRIT=31*30=930；build-wp11-pve.py:719-723）
     expect(killNextFloor.rewards).toEqual([
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
       { type: 'CURRENCY', currencyId: 'high_stone', amount: 31 },
-      { type: 'COPPER', amount: 2520 },
-      { type: 'SPIRIT', amount: 1860 },
+      { type: 'COPPER', amount: 1260 },
+      { type: 'SPIRIT', amount: 930 },
       { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
     ]);
   });

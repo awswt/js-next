@@ -1,0 +1,6939 @@
+{
+  "schemaVersion": 1,
+  "campaignType": 13,
+  "source": {
+    "origin": "js-origin/extracted/tables/device",
+    "zigzagDecoded": true,
+    "tables": [
+      "campaigns",
+      "campaign_troops",
+      "campaign_troop_armys",
+      "campaign_troop_conditions",
+      "campaign_troop_drops",
+      "campaign_drops",
+      "general_quests",
+      "armys",
+      "general_templates"
+    ]
+  },
+  "productChainOrder": [
+    "guanyu",
+    "yangjian",
+    "doumuyuanjun"
+  ],
+  "defaultOpenChainId": "guanyu",
+  "chains": [
+    {
+      "id": "guanyu",
+      "name": "关羽",
+      "order": 0,
+      "generalTemplateId": 212,
+      "goddessHeroId": "hero_gen_212",
+      "questIds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "finalQuestId": 5,
+      "campaignIds": [
+        258,
+        259,
+        260
+      ]
+    },
+    {
+      "id": "yangjian",
+      "name": "杨戬",
+      "order": 1,
+      "generalTemplateId": 247,
+      "goddessHeroId": "hero_gen_247",
+      "questIds": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "finalQuestId": 10,
+      "campaignIds": [
+        343,
+        344,
+        345
+      ]
+    },
+    {
+      "id": "doumuyuanjun",
+      "name": "斗姆元君",
+      "order": 2,
+      "generalTemplateId": 1220,
+      "goddessHeroId": "hero_gen_1220",
+      "questIds": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "finalQuestId": 15,
+      "campaignIds": [
+        723,
+        725,
+        726
+      ]
+    }
+  ],
+  "campaigns": [
+    {
+      "id": 258,
+      "name": "千里走单骑",
+      "chainId": "guanyu",
+      "questId": 2,
+      "troopCount": 6,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "孔秀",
+          "level": 68,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 611264,
+              "armyId": 4349,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611268,
+              "armyId": 4352,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611269,
+              "armyId": 4351,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611270,
+              "armyId": 4351,
+              "slot": 3,
+              "captain": false,
+              "location": 15,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611263,
+              "armyId": 4314,
+              "slot": 4,
+              "captain": true,
+              "location": null,
+              "armyName": "孔秀",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611265,
+              "armyId": 4352,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611266,
+              "armyId": 4351,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611267,
+              "armyId": 4349,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1325,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "孟坦  韩福",
+          "level": 68,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 611271,
+              "armyId": 4346,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611273,
+              "armyId": 4347,
+              "slot": 1,
+              "captain": false,
+              "location": 4,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611276,
+              "armyId": 4347,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611272,
+              "armyId": 4346,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611277,
+              "armyId": 4316,
+              "slot": 4,
+              "captain": true,
+              "location": 13,
+              "armyName": "韩福",
+              "heroId": "hero_gen_105",
+              "name": "关平",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611278,
+              "armyId": 4317,
+              "slot": 5,
+              "captain": false,
+              "location": 14,
+              "armyName": "孟坦",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611274,
+              "armyId": 4347,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611275,
+              "armyId": 4353,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1326,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "卞喜",
+          "level": 68,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 611284,
+              "armyId": 4347,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611279,
+              "armyId": 4346,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611285,
+              "armyId": 4357,
+              "slot": 2,
+              "captain": false,
+              "location": 10,
+              "armyName": "火焰法师",
+              "heroId": "hero_gen_77",
+              "name": "周瑜",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611286,
+              "armyId": 4357,
+              "slot": 3,
+              "captain": false,
+              "location": 14,
+              "armyName": "火焰法师",
+              "heroId": "hero_gen_77",
+              "name": "周瑜",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611282,
+              "armyId": 4318,
+              "slot": 4,
+              "captain": true,
+              "location": 7,
+              "armyName": "卞喜",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611280,
+              "armyId": 4347,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611281,
+              "armyId": 4352,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611283,
+              "armyId": 4354,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1327,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "王植",
+          "level": 68,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            3,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 611289,
+              "armyId": 4352,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611293,
+              "armyId": 4347,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611288,
+              "armyId": 4315,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "枪盾兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611294,
+              "armyId": 4349,
+              "slot": 3,
+              "captain": false,
+              "location": 10,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611287,
+              "armyId": 4319,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "王植",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611290,
+              "armyId": 4347,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611291,
+              "armyId": 4349,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611292,
+              "armyId": 4352,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1328,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "秦琪",
+          "level": 68,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            4,
+            6
+          ],
+          "enemies": [
+            {
+              "sourceId": 611295,
+              "armyId": 4346,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611301,
+              "armyId": 4349,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611297,
+              "armyId": 4349,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611298,
+              "armyId": 4346,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611296,
+              "armyId": 4320,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "秦琪",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611299,
+              "armyId": 4352,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611300,
+              "armyId": 4347,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611302,
+              "armyId": 4347,
+              "slot": 7,
+              "captain": false,
+              "location": 10,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1329,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 6,
+          "name": "夏侯惇",
+          "level": 68,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 611308,
+              "armyId": 4351,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611309,
+              "armyId": 4347,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611310,
+              "armyId": 4349,
+              "slot": 2,
+              "captain": false,
+              "location": 13,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611303,
+              "armyId": 4321,
+              "slot": 4,
+              "captain": true,
+              "location": 2,
+              "armyName": "夏侯惇",
+              "heroId": "hero_gen_70",
+              "name": "夏侯惇",
+              "level": 68,
+              "star": 2
+            },
+            {
+              "sourceId": 611304,
+              "armyId": 4351,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611305,
+              "armyId": 4347,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611306,
+              "armyId": 4352,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            },
+            {
+              "sourceId": 611307,
+              "armyId": 4352,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 68,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1330,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 30000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 50000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "PLAYER_EXP",
+              "amount": 100000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "stone",
+              "currencyLabel": "铭石",
+              "amount": 4000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 259,
+      "name": "青龙偃月斩",
+      "chainId": "guanyu",
+      "questId": 3,
+      "troopCount": 6,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "黄巾贼",
+          "level": 72,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 611220,
+              "armyId": 4323,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "管亥",
+              "heroId": "hero_gen_188",
+              "name": "管亥",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611224,
+              "armyId": 4353,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611221,
+              "armyId": 4324,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "程志远",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611225,
+              "armyId": 4353,
+              "slot": 3,
+              "captain": false,
+              "location": 13,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611222,
+              "armyId": 4322,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "张角",
+              "heroId": "hero_gen_94",
+              "name": "张角",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611223,
+              "armyId": 4353,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1319,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "华雄",
+          "level": 72,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 611231,
+              "armyId": 4352,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611226,
+              "armyId": 4349,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611232,
+              "armyId": 4351,
+              "slot": 2,
+              "captain": false,
+              "location": 10,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611233,
+              "armyId": 4350,
+              "slot": 3,
+              "captain": false,
+              "location": 14,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611227,
+              "armyId": 4325,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "华雄",
+              "heroId": "hero_gen_141",
+              "name": "华雄",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611228,
+              "armyId": 4352,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611229,
+              "armyId": 4347,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611230,
+              "armyId": 4347,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1320,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "黄忠",
+          "level": 72,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 611234,
+              "armyId": 4346,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611236,
+              "armyId": 4347,
+              "slot": 1,
+              "captain": false,
+              "location": 4,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611239,
+              "armyId": 4354,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611235,
+              "armyId": 4346,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611241,
+              "armyId": 4326,
+              "slot": 4,
+              "captain": true,
+              "location": 14,
+              "armyName": "黄忠",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611240,
+              "armyId": 4354,
+              "slot": 5,
+              "captain": false,
+              "location": 13,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611237,
+              "armyId": 4347,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611238,
+              "armyId": 4354,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1321,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "颜良 文丑",
+          "level": 72,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            3,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 611248,
+              "armyId": 4352,
+              "slot": 0,
+              "captain": false,
+              "location": 10,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611242,
+              "armyId": 4349,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611249,
+              "armyId": 4349,
+              "slot": 2,
+              "captain": false,
+              "location": 14,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611247,
+              "armyId": 4327,
+              "slot": 4,
+              "captain": true,
+              "location": 9,
+              "armyName": "颜良",
+              "heroId": "hero_gen_197",
+              "name": "颜良",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611243,
+              "armyId": 4352,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611244,
+              "armyId": 4328,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "文丑",
+              "heroId": "hero_gen_198",
+              "name": "文丑",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611245,
+              "armyId": 4351,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611246,
+              "armyId": 4351,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1322,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "庞德",
+          "level": 72,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            4,
+            6
+          ],
+          "enemies": [
+            {
+              "sourceId": 611252,
+              "armyId": 4354,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611250,
+              "armyId": 4346,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611251,
+              "armyId": 4346,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611256,
+              "armyId": 4347,
+              "slot": 3,
+              "captain": false,
+              "location": 9,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611257,
+              "armyId": 4329,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "庞德",
+              "heroId": "hero_gen_93",
+              "name": "庞德",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611253,
+              "armyId": 4352,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611254,
+              "armyId": 4347,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611255,
+              "armyId": 4354,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1323,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 6,
+          "name": "战神吕布",
+          "level": 72,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 611258,
+              "armyId": 4352,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611262,
+              "armyId": 4350,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611259,
+              "armyId": 4352,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 72,
+              "star": 1
+            },
+            {
+              "sourceId": 611260,
+              "armyId": 4330,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "战神吕布",
+              "heroId": "hero_gen_238",
+              "name": "战神吕布",
+              "level": 72,
+              "star": 2
+            },
+            {
+              "sourceId": 611261,
+              "armyId": 4350,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "轻骑兵",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 72,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1324,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 30000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 50000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "PLAYER_EXP",
+              "amount": 100000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 300
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 260,
+      "name": "大义春秋",
+      "chainId": "guanyu",
+      "questId": 4,
+      "troopCount": 5,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "三大文官",
+          "level": 75,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 611187,
+              "armyId": 4346,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611192,
+              "armyId": 4353,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611193,
+              "armyId": 4353,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611188,
+              "armyId": 4346,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "刀盾兵",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611191,
+              "armyId": 4331,
+              "slot": 4,
+              "captain": true,
+              "location": 9,
+              "armyName": "郭嘉",
+              "heroId": "hero_gen_87",
+              "name": "郭嘉",
+              "level": 75,
+              "star": 2
+            },
+            {
+              "sourceId": 611189,
+              "armyId": 4332,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "贾诩",
+              "heroId": "hero_gen_78",
+              "name": "贾诩",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611190,
+              "armyId": 4333,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "荀彧",
+              "heroId": "hero_gen_81",
+              "name": "荀彧",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611194,
+              "armyId": 4353,
+              "slot": 7,
+              "captain": false,
+              "location": 15,
+              "armyName": "乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 75,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1314,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "夏侯双雄",
+          "level": 75,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 611200,
+              "armyId": 4351,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611201,
+              "armyId": 4347,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611202,
+              "armyId": 4351,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611195,
+              "armyId": 4321,
+              "slot": 4,
+              "captain": true,
+              "location": 3,
+              "armyName": "夏侯惇",
+              "heroId": "hero_gen_70",
+              "name": "夏侯惇",
+              "level": 75,
+              "star": 2
+            },
+            {
+              "sourceId": 611196,
+              "armyId": 4335,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "夏侯渊",
+              "heroId": "hero_gen_73",
+              "name": "夏侯渊",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611197,
+              "armyId": 4348,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611198,
+              "armyId": 4352,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611199,
+              "armyId": 4352,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1315,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "典韦",
+          "level": 75,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            4,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 611208,
+              "armyId": 4348,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611203,
+              "armyId": 4315,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "枪盾兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611209,
+              "armyId": 4352,
+              "slot": 2,
+              "captain": false,
+              "location": 10,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611210,
+              "armyId": 4351,
+              "slot": 3,
+              "captain": false,
+              "location": 14,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611205,
+              "armyId": 4339,
+              "slot": 4,
+              "captain": true,
+              "location": 6,
+              "armyName": "典韦",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 75,
+              "star": 2
+            },
+            {
+              "sourceId": 611204,
+              "armyId": 4347,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "横刀兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611206,
+              "armyId": 4354,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611207,
+              "armyId": 4354,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 75,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1316,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 50000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "最后阻击",
+          "level": 75,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 611217,
+              "armyId": 4336,
+              "slot": 0,
+              "captain": false,
+              "location": 10,
+              "armyName": "张辽",
+              "heroId": "hero_gen_76",
+              "name": "张辽",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611218,
+              "armyId": 4354,
+              "slot": 1,
+              "captain": false,
+              "location": 12,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611211,
+              "armyId": 4315,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "枪盾兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611216,
+              "armyId": 4338,
+              "slot": 4,
+              "captain": true,
+              "location": 9,
+              "armyName": "司马懿",
+              "heroId": "hero_gen_98",
+              "name": "司马懿",
+              "level": 75,
+              "star": 2
+            },
+            {
+              "sourceId": 611212,
+              "armyId": 4352,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611213,
+              "armyId": 4337,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "许褚",
+              "heroId": "hero_gen_75",
+              "name": "许褚",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611214,
+              "armyId": 4354,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "舞娘",
+              "heroId": "hero_gen_99",
+              "name": "貂蝉",
+              "level": 75,
+              "star": 1
+            },
+            {
+              "sourceId": 611215,
+              "armyId": 4351,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "麒麟雷骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 75,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1317,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 20000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 40000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "关圣帝君",
+          "level": 75,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 611219,
+              "armyId": 4340,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "关圣帝君",
+              "heroId": "hero_gen_212",
+              "name": "关圣帝君",
+              "level": 75,
+              "star": 2
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 1318,
+              "conditionType": 2,
+              "param0": 67
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 30000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "PLAYER_EXP",
+                  "amount": 50000
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "PLAYER_EXP",
+              "amount": 100000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "gem_essence",
+              "currencyLabel": "宝石精华",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 343,
+      "name": "二郎神传·逆天",
+      "chainId": "yangjian",
+      "questId": 7,
+      "troopCount": 5,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "天兵1",
+          "level": 87,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 840354,
+              "armyId": 6350,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840356,
+              "armyId": 6351,
+              "slot": 1,
+              "captain": false,
+              "location": 4,
+              "armyName": "天兵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840359,
+              "armyId": 6363,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840355,
+              "armyId": 6350,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840361,
+              "armyId": 6344,
+              "slot": 4,
+              "captain": true,
+              "location": 14,
+              "armyName": "天将",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 87,
+              "star": 2
+            },
+            {
+              "sourceId": 840360,
+              "armyId": 6364,
+              "slot": 5,
+              "captain": false,
+              "location": 13,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840357,
+              "armyId": 6351,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "天兵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840358,
+              "armyId": 6363,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 87,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2748,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_enhance_stone",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "天兵2",
+          "level": 87,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 840362,
+              "armyId": 6346,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "雷公",
+              "heroId": "hero_gen_1215",
+              "name": "羽翼仙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840363,
+              "armyId": 6349,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840364,
+              "armyId": 6354,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840367,
+              "armyId": 6361,
+              "slot": 3,
+              "captain": false,
+              "location": 9,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_105",
+              "name": "关平",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840365,
+              "armyId": 6344,
+              "slot": 4,
+              "captain": true,
+              "location": 6,
+              "armyName": "天将",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 87,
+              "star": 2
+            },
+            {
+              "sourceId": 840368,
+              "armyId": 6362,
+              "slot": 5,
+              "captain": false,
+              "location": 11,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_28",
+              "name": "晁田",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840369,
+              "armyId": 6348,
+              "slot": 6,
+              "captain": false,
+              "location": 15,
+              "armyName": "天兵",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840366,
+              "armyId": 6357,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "水部仙法",
+              "heroId": "hero_gen_1101",
+              "name": "黄龙真人",
+              "level": 87,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2749,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "天将1",
+          "level": 87,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 840375,
+              "armyId": 6358,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "风部仙法",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840376,
+              "armyId": 6359,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "雷部仙法",
+              "heroId": "hero_gen_1104",
+              "name": "灵宝法师",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840377,
+              "armyId": 6349,
+              "slot": 2,
+              "captain": false,
+              "location": 14,
+              "armyName": "天兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840370,
+              "armyId": 6345,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "天将",
+              "heroId": "hero_gen_1105",
+              "name": "道行天尊",
+              "level": 87,
+              "star": 2
+            },
+            {
+              "sourceId": 840371,
+              "armyId": 6356,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "火部仙法",
+              "heroId": "hero_gen_1108",
+              "name": "云中子",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840372,
+              "armyId": 6365,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "瑶池仙子",
+              "heroId": "hero_gen_233",
+              "name": "菡芝仙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840373,
+              "armyId": 6364,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840374,
+              "armyId": 6351,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天兵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 87,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2750,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "天将2",
+          "level": 87,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            3,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 840378,
+              "armyId": 6349,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_1113",
+              "name": "赤精子",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840382,
+              "armyId": 6364,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840384,
+              "armyId": 6360,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "雷部仙法",
+              "heroId": "hero_gen_1104",
+              "name": "灵宝法师",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840379,
+              "armyId": 6347,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "雷公",
+              "heroId": "hero_gen_1215",
+              "name": "羽翼仙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840383,
+              "armyId": 6353,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "天将",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 87,
+              "star": 2
+            },
+            {
+              "sourceId": 840380,
+              "armyId": 6350,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "天兵",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840381,
+              "armyId": 6364,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840385,
+              "armyId": 6362,
+              "slot": 7,
+              "captain": false,
+              "location": 15,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_28",
+              "name": "晁田",
+              "level": 87,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2751,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "守卫天神",
+          "level": 87,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 840388,
+              "armyId": 6361,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "天弓兵",
+              "heroId": "hero_gen_105",
+              "name": "关平",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840386,
+              "armyId": 6354,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "先锋天将",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840391,
+              "armyId": 6357,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "水部仙法",
+              "heroId": "hero_gen_1101",
+              "name": "黄龙真人",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840387,
+              "armyId": 6351,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "先锋天兵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840390,
+              "armyId": 6343,
+              "slot": 4,
+              "captain": true,
+              "location": 9,
+              "armyName": "守卫天神",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 87,
+              "star": 2
+            },
+            {
+              "sourceId": 840392,
+              "armyId": 6364,
+              "slot": 5,
+              "captain": false,
+              "location": 12,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840389,
+              "armyId": 6353,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "天将",
+              "heroId": "hero_gen_104",
+              "name": "廖化",
+              "level": 87,
+              "star": 1
+            },
+            {
+              "sourceId": 840393,
+              "armyId": 6365,
+              "slot": 7,
+              "captain": false,
+              "location": 14,
+              "armyName": "瑶池仙子",
+              "heroId": "hero_gen_233",
+              "name": "菡芝仙",
+              "level": 87,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2752,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 344,
+      "name": "二郎神传·绝情",
+      "chainId": "yangjian",
+      "questId": 8,
+      "troopCount": 3,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "沉香",
+          "level": 90,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 951350,
+              "armyId": 6378,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951348,
+              "armyId": 6389,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951349,
+              "armyId": 6389,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951355,
+              "armyId": 6382,
+              "slot": 3,
+              "captain": false,
+              "location": 11,
+              "armyName": "小动物",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951351,
+              "armyId": 6380,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "沉香",
+              "heroId": "hero_gen_252",
+              "name": "沉香",
+              "level": 90,
+              "star": 2
+            },
+            {
+              "sourceId": 951352,
+              "armyId": 6378,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951353,
+              "armyId": 6378,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951354,
+              "armyId": 6382,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "小动物",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 90,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 3535,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "宝莲灯",
+          "level": 90,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 951361,
+              "armyId": 6382,
+              "slot": 0,
+              "captain": false,
+              "location": 11,
+              "armyName": "小动物",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951356,
+              "armyId": 6386,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "江湖侠士",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951357,
+              "armyId": 6386,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "江湖侠士",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951362,
+              "armyId": 6387,
+              "slot": 3,
+              "captain": false,
+              "location": 12,
+              "armyName": "江湖侠士",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951358,
+              "armyId": 6379,
+              "slot": 4,
+              "captain": true,
+              "location": 4,
+              "armyName": "沉香",
+              "heroId": "hero_gen_252",
+              "name": "沉香",
+              "level": 90,
+              "star": 2
+            },
+            {
+              "sourceId": 951363,
+              "armyId": 6384,
+              "slot": 5,
+              "captain": false,
+              "location": 15,
+              "armyName": "圣母侍女",
+              "heroId": "hero_gen_250",
+              "name": "胡喜媚",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951359,
+              "armyId": 6389,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951360,
+              "armyId": 6378,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 3536,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "劈山救母",
+          "level": 90,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 951366,
+              "armyId": 6385,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "江湖道士",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951364,
+              "armyId": 6378,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951365,
+              "armyId": 6382,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "小动物",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951369,
+              "armyId": 6383,
+              "slot": 3,
+              "captain": false,
+              "location": 10,
+              "armyName": "圣母侍女",
+              "heroId": "hero_gen_45",
+              "name": "龙吉公主",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951368,
+              "armyId": 6381,
+              "slot": 4,
+              "captain": true,
+              "location": 9,
+              "armyName": "沉香",
+              "heroId": "hero_gen_252",
+              "name": "沉香",
+              "level": 90,
+              "star": 2
+            },
+            {
+              "sourceId": 951370,
+              "armyId": 6386,
+              "slot": 5,
+              "captain": false,
+              "location": 12,
+              "armyName": "江湖侠士",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951371,
+              "armyId": 6388,
+              "slot": 6,
+              "captain": false,
+              "location": 15,
+              "armyName": "江湖侠士",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 90,
+              "star": 1
+            },
+            {
+              "sourceId": 951367,
+              "armyId": 6378,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "小猴子",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 90,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 3537,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 345,
+      "name": "二郎神传·救赎",
+      "chainId": "yangjian",
+      "questId": 9,
+      "troopCount": 4,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "戴礼之魂",
+          "level": 93,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 840395,
+              "armyId": 6399,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "军士之魂",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840394,
+              "armyId": 6411,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "朱子真之魂",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840398,
+              "armyId": 6403,
+              "slot": 2,
+              "captain": false,
+              "location": 9,
+              "armyName": "术师之魂",
+              "heroId": "hero_gen_1217",
+              "name": "金灵圣母",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840399,
+              "armyId": 6405,
+              "slot": 3,
+              "captain": false,
+              "location": 10,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840397,
+              "armyId": 6414,
+              "slot": 4,
+              "captain": true,
+              "location": 6,
+              "armyName": "戴礼之魂",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 93,
+              "star": 2
+            },
+            {
+              "sourceId": 840396,
+              "armyId": 6390,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "军士之魂",
+              "heroId": "hero_gen_214",
+              "name": "王魔",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840400,
+              "armyId": 6404,
+              "slot": 6,
+              "captain": false,
+              "location": 11,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_45",
+              "name": "龙吉公主",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840401,
+              "armyId": 6407,
+              "slot": 7,
+              "captain": false,
+              "location": 14,
+              "armyName": "术师之魂",
+              "heroId": "hero_gen_1108",
+              "name": "云中子",
+              "level": 93,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2753,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "吴龙之魂",
+          "level": 93,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 840407,
+              "armyId": 6394,
+              "slot": 0,
+              "captain": false,
+              "location": 11,
+              "armyName": "军士之魂",
+              "heroId": "hero_gen_28",
+              "name": "晁田",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840402,
+              "armyId": 6397,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "妖兽之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840403,
+              "armyId": 6401,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "军士之魂",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840408,
+              "armyId": 6400,
+              "slot": 3,
+              "captain": false,
+              "location": 13,
+              "armyName": "军士之魂",
+              "heroId": "hero_gen_1103",
+              "name": "薛恶虎",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840404,
+              "armyId": 6413,
+              "slot": 4,
+              "captain": true,
+              "location": 4,
+              "armyName": "常昊之魂",
+              "heroId": "hero_gen_116",
+              "name": "程昱",
+              "level": 93,
+              "star": 2
+            },
+            {
+              "sourceId": 840409,
+              "armyId": 6405,
+              "slot": 5,
+              "captain": false,
+              "location": 14,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840405,
+              "armyId": 6412,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "吴龙之魂",
+              "heroId": "hero_gen_1217",
+              "name": "金灵圣母",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840406,
+              "armyId": 6402,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "术师之魂",
+              "heroId": "hero_gen_1101",
+              "name": "黄龙真人",
+              "level": 93,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2754,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "袁洪之魂",
+          "level": 93,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 840410,
+              "armyId": 6408,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "金大升之魂",
+              "heroId": "hero_gen_112",
+              "name": "于禁",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840415,
+              "armyId": 6392,
+              "slot": 1,
+              "captain": false,
+              "location": 11,
+              "armyName": "妖道之魂",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840416,
+              "armyId": 6416,
+              "slot": 2,
+              "captain": false,
+              "location": 13,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840411,
+              "armyId": 6410,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "杨显之魂",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840413,
+              "armyId": 6409,
+              "slot": 4,
+              "captain": true,
+              "location": 6,
+              "armyName": "袁洪之魂",
+              "heroId": "hero_gen_214",
+              "name": "王魔",
+              "level": 93,
+              "star": 2
+            },
+            {
+              "sourceId": 840412,
+              "armyId": 6406,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "术师之魂",
+              "heroId": "hero_gen_116",
+              "name": "程昱",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840417,
+              "armyId": 6416,
+              "slot": 6,
+              "captain": false,
+              "location": 14,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            },
+            {
+              "sourceId": 840414,
+              "armyId": 6405,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "妖女之魂",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 93,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2755,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "二郎真君",
+          "level": 93,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 840418,
+              "armyId": 6415,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "二郎真君",
+              "heroId": "hero_gen_247",
+              "name": "二郎真君",
+              "level": 93,
+              "star": 2
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 2756,
+              "conditionType": 2,
+              "param0": 15
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 723,
+      "name": "斗姆元君·七曜星君",
+      "chainId": "doumuyuanjun",
+      "questId": 12,
+      "troopCount": 8,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "贪狼",
+          "level": 97,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139924,
+              "armyId": 10699,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "天狼",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139928,
+              "armyId": 10704,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "天师",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139929,
+              "armyId": 10701,
+              "slot": 2,
+              "captain": false,
+              "location": 10,
+              "armyName": "嗜血天仙",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139925,
+              "armyId": 10699,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "天狼",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139931,
+              "armyId": 10702,
+              "slot": 4,
+              "captain": true,
+              "location": 15,
+              "armyName": "天枢贪狼",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139926,
+              "armyId": 10700,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139927,
+              "armyId": 10700,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139930,
+              "armyId": 10703,
+              "slot": 7,
+              "captain": false,
+              "location": 12,
+              "armyName": "铁界天仙",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6110,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_enhance_stone",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "巨门",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139934,
+              "armyId": 10706,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "天雷使者",
+              "heroId": "hero_gen_34",
+              "name": "金光圣母",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139937,
+              "armyId": 10700,
+              "slot": 1,
+              "captain": false,
+              "location": 11,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139933,
+              "armyId": 10705,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "巨兽",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139938,
+              "armyId": 10708,
+              "slot": 3,
+              "captain": false,
+              "location": 12,
+              "armyName": "天璇巨门",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139932,
+              "armyId": 10705,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "巨兽",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139939,
+              "armyId": 10730,
+              "slot": 5,
+              "captain": false,
+              "location": 15,
+              "armyName": "盾界天仙",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139935,
+              "armyId": 10707,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "天护枪兵",
+              "heroId": "hero_gen_15",
+              "name": "杨戬",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139936,
+              "armyId": 10700,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6111,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "禄存",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139940,
+              "armyId": 10712,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "星辰骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139942,
+              "armyId": 10711,
+              "slot": 1,
+              "captain": false,
+              "location": 4,
+              "armyName": "天火毒灵",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139945,
+              "armyId": 10700,
+              "slot": 2,
+              "captain": false,
+              "location": 11,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139941,
+              "armyId": 10712,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "星辰骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139947,
+              "armyId": 10710,
+              "slot": 4,
+              "captain": true,
+              "location": 14,
+              "armyName": "天玑禄存",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139946,
+              "armyId": 10703,
+              "slot": 5,
+              "captain": false,
+              "location": 13,
+              "armyName": "铁界天仙",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139943,
+              "armyId": 10711,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "天火毒灵",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139944,
+              "armyId": 10709,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天毒使者",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6112,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "文曲",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            3,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139948,
+              "armyId": 10715,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "天盾兵",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139952,
+              "armyId": 10730,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "天仙盾界",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139954,
+              "armyId": 10714,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "天剑术士",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139949,
+              "armyId": 10707,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "天护枪兵",
+              "heroId": "hero_gen_15",
+              "name": "杨戬",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139953,
+              "armyId": 10713,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "天权文曲",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139950,
+              "armyId": 10716,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "天刀兵",
+              "heroId": "hero_gen_236",
+              "name": "徐晃",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139951,
+              "armyId": 10716,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "天刀兵",
+              "heroId": "hero_gen_236",
+              "name": "徐晃",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139955,
+              "armyId": 10700,
+              "slot": 7,
+              "captain": false,
+              "location": 15,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6113,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "廉贞",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            4,
+            6
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139958,
+              "armyId": 10709,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "天毒使者",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139956,
+              "armyId": 10722,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "天飓风法",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139957,
+              "armyId": 10721,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "天火法师",
+              "heroId": "hero_gen_1108",
+              "name": "云中子",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139961,
+              "armyId": 10719,
+              "slot": 3,
+              "captain": false,
+              "location": 11,
+              "armyName": "天法大师",
+              "heroId": "hero_gen_1207",
+              "name": "赵公明",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139963,
+              "armyId": 10717,
+              "slot": 4,
+              "captain": true,
+              "location": 14,
+              "armyName": "玉衡廉贞",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139962,
+              "armyId": 10730,
+              "slot": 5,
+              "captain": false,
+              "location": 13,
+              "armyName": "天仙盾界",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139959,
+              "armyId": 10718,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "天驱大法",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139960,
+              "armyId": 10720,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天雪法师",
+              "heroId": "hero_gen_34",
+              "name": "金光圣母",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6114,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 6,
+          "name": "武曲",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            7,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139969,
+              "armyId": 10730,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "天仙盾界",
+              "heroId": "hero_gen_95",
+              "name": "典韦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139970,
+              "armyId": 10700,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139971,
+              "armyId": 10703,
+              "slot": 2,
+              "captain": false,
+              "location": 14,
+              "armyName": "天仙铁界",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139964,
+              "armyId": 10723,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "开阳武曲",
+              "heroId": "hero_gen_1105",
+              "name": "道行天尊",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139965,
+              "armyId": 10704,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "天驱师",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139966,
+              "armyId": 10731,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "天仙圣手",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139967,
+              "armyId": 10701,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "天仙嗜血",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139968,
+              "armyId": 10700,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6115,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 7,
+          "name": "破军",
+          "level": 97,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            6,
+            8
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139974,
+              "armyId": 10709,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "天毒使者",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139972,
+              "armyId": 10716,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "天刀兵",
+              "heroId": "hero_gen_236",
+              "name": "徐晃",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139976,
+              "armyId": 10721,
+              "slot": 2,
+              "captain": false,
+              "location": 9,
+              "armyName": "天火法师",
+              "heroId": "hero_gen_1108",
+              "name": "云中子",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139973,
+              "armyId": 10712,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "星辰骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139977,
+              "armyId": 10724,
+              "slot": 4,
+              "captain": true,
+              "location": 11,
+              "armyName": "摇光破军",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139978,
+              "armyId": 10700,
+              "slot": 5,
+              "captain": false,
+              "location": 12,
+              "armyName": "天星弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139975,
+              "armyId": 10718,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "天驱大法",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139979,
+              "armyId": 10703,
+              "slot": 7,
+              "captain": false,
+              "location": 14,
+              "armyName": "天仙铁界",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6116,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 8,
+          "name": "七星伏魔阵",
+          "level": 97,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            7
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139982,
+              "armyId": 10728,
+              "slot": 0,
+              "captain": false,
+              "location": 4,
+              "armyName": "禄存",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139980,
+              "armyId": 10733,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "武曲",
+              "heroId": "hero_gen_1105",
+              "name": "道行天尊",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139984,
+              "armyId": 10729,
+              "slot": 2,
+              "captain": false,
+              "location": 9,
+              "armyName": "文曲",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139985,
+              "armyId": 10734,
+              "slot": 3,
+              "captain": false,
+              "location": 11,
+              "armyName": "破军",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139981,
+              "armyId": 10735,
+              "slot": 4,
+              "captain": true,
+              "location": 3,
+              "armyName": "护阵仙子",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 2
+            },
+            {
+              "sourceId": 1139986,
+              "armyId": 10732,
+              "slot": 5,
+              "captain": false,
+              "location": 12,
+              "armyName": "廉贞",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139983,
+              "armyId": 10727,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "巨门",
+              "heroId": "hero_gen_51",
+              "name": "丘引",
+              "level": 97,
+              "star": 1
+            },
+            {
+              "sourceId": 1139987,
+              "armyId": 10726,
+              "slot": 7,
+              "captain": false,
+              "location": 14,
+              "armyName": "贪狼",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 97,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6117,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 2000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 725,
+      "name": "斗姆元君·诸天星宿",
+      "chainId": "doumuyuanjun",
+      "questId": 13,
+      "troopCount": 6,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "青龙",
+          "level": 100,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140005,
+              "armyId": 10736,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "鸟人",
+              "heroId": "hero_gen_1246",
+              "name": "雷震子",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140009,
+              "armyId": 10737,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "铁甲兽骑",
+              "heroId": "hero_gen_5",
+              "name": "黄飞虎",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140011,
+              "armyId": 10741,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "鸟人",
+              "heroId": "hero_gen_1246",
+              "name": "雷震子",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140006,
+              "armyId": 10740,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "鸟人",
+              "heroId": "hero_gen_1246",
+              "name": "雷震子",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140010,
+              "armyId": 10742,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "青龙",
+              "heroId": "hero_gen_265",
+              "name": "东海龙王",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140007,
+              "armyId": 10738,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140008,
+              "armyId": 10737,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "铁甲兽骑",
+              "heroId": "hero_gen_5",
+              "name": "黄飞虎",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140012,
+              "armyId": 10738,
+              "slot": 7,
+              "captain": false,
+              "location": 15,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6121,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_enhance_stone",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "玄武",
+          "level": 100,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140013,
+              "armyId": 10746,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "地灵毒",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140018,
+              "armyId": 10738,
+              "slot": 1,
+              "captain": false,
+              "location": 12,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140015,
+              "armyId": 10748,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "地灵压",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140016,
+              "armyId": 10749,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "地灵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140014,
+              "armyId": 10747,
+              "slot": 4,
+              "captain": true,
+              "location": 1,
+              "armyName": "地灵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140017,
+              "armyId": 10743,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "玄武",
+              "heroId": "hero_gen_274",
+              "name": "乌云仙",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140019,
+              "armyId": 10739,
+              "slot": 6,
+              "captain": false,
+              "location": 15,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6122,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "白虎",
+          "level": 100,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            2,
+            4
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140020,
+              "armyId": 10753,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "巨兽",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140026,
+              "armyId": 10739,
+              "slot": 1,
+              "captain": false,
+              "location": 13,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140021,
+              "armyId": 10739,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140027,
+              "armyId": 10753,
+              "slot": 3,
+              "captain": false,
+              "location": 15,
+              "armyName": "巨兽",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140025,
+              "armyId": 10744,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "白虎",
+              "heroId": "hero_gen_5",
+              "name": "黄飞虎",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140022,
+              "armyId": 10750,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "妖兽",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140023,
+              "armyId": 10751,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "妖兽",
+              "heroId": "hero_gen_287",
+              "name": "众妖",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140024,
+              "armyId": 10754,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "妖法兽骑",
+              "heroId": "hero_gen_57",
+              "name": "张奎",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6123,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 4,
+          "name": "朱雀",
+          "level": 100,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            3,
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140028,
+              "armyId": 10752,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "巨兽",
+              "heroId": "hero_gen_31",
+              "name": "龙须虎",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140032,
+              "armyId": 10738,
+              "slot": 1,
+              "captain": false,
+              "location": 9,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140034,
+              "armyId": 10757,
+              "slot": 2,
+              "captain": false,
+              "location": 12,
+              "armyName": "灵弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140029,
+              "armyId": 10748,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "地灵",
+              "heroId": "hero_gen_17",
+              "name": "土行孙",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140033,
+              "armyId": 10745,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "朱雀",
+              "heroId": "hero_gen_130",
+              "name": "朱雀",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140030,
+              "armyId": 10755,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "火灵",
+              "heroId": "hero_gen_2",
+              "name": "哪吒",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140031,
+              "armyId": 10756,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "火灵",
+              "heroId": "hero_gen_2",
+              "name": "哪吒",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140035,
+              "armyId": 10757,
+              "slot": 7,
+              "captain": false,
+              "location": 15,
+              "armyName": "灵弓兵",
+              "heroId": "hero_gen_96",
+              "name": "黄忠",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6124,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 5,
+          "name": "天罡三十六星",
+          "level": 100,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            4,
+            6
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140041,
+              "armyId": 10759,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "精锐法师",
+              "heroId": "hero_gen_48",
+              "name": "孔宣",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140036,
+              "armyId": 10763,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140043,
+              "armyId": 10760,
+              "slot": 2,
+              "captain": false,
+              "location": 14,
+              "armyName": "狂刃兽骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140042,
+              "armyId": 10766,
+              "slot": 4,
+              "captain": true,
+              "location": 10,
+              "armyName": "混元剑仙",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140037,
+              "armyId": 10764,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "铁甲骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140038,
+              "armyId": 10758,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140039,
+              "armyId": 10765,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "碎冰法",
+              "heroId": "hero_gen_1207",
+              "name": "赵公明",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140040,
+              "armyId": 10765,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "碎冰法",
+              "heroId": "hero_gen_1207",
+              "name": "赵公明",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6125,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 6,
+          "name": "地煞七十二星",
+          "level": 100,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            5
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140044,
+              "armyId": 10763,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "指挥骑兵",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140049,
+              "armyId": 10762,
+              "slot": 1,
+              "captain": false,
+              "location": 10,
+              "armyName": "剑仙",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140045,
+              "armyId": 10769,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "陷阵刀兵",
+              "heroId": "hero_gen_105",
+              "name": "关平",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140050,
+              "armyId": 10760,
+              "slot": 3,
+              "captain": false,
+              "location": 13,
+              "armyName": "狂刃兽骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140046,
+              "armyId": 10766,
+              "slot": 4,
+              "captain": true,
+              "location": 5,
+              "armyName": "混元剑仙",
+              "heroId": "hero_gen_262",
+              "name": "守卫天神",
+              "level": 100,
+              "star": 2
+            },
+            {
+              "sourceId": 1140051,
+              "armyId": 10764,
+              "slot": 5,
+              "captain": false,
+              "location": 15,
+              "armyName": "铁甲骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140047,
+              "armyId": 10758,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "仙乐师",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 100,
+              "star": 1
+            },
+            {
+              "sourceId": 1140048,
+              "armyId": 10767,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "煞星刀手",
+              "heroId": "hero_gen_105",
+              "name": "关平",
+              "level": 100,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6126,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 2000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 726,
+      "name": "斗姆元君·亿万星辰之力",
+      "chainId": "doumuyuanjun",
+      "questId": 14,
+      "troopCount": 3,
+      "troops": [
+        {
+          "troopId": 1,
+          "name": "天道星盘",
+          "level": 103,
+          "boss": false,
+          "start": true,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139992,
+              "armyId": 10784,
+              "slot": 0,
+              "captain": false,
+              "location": 9,
+              "armyName": "天雷法",
+              "heroId": "hero_gen_94",
+              "name": "张角",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139988,
+              "armyId": 10771,
+              "slot": 1,
+              "captain": false,
+              "location": 1,
+              "armyName": "星辰铁骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139989,
+              "armyId": 10783,
+              "slot": 2,
+              "captain": false,
+              "location": 2,
+              "armyName": "黑锋骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139993,
+              "armyId": 10785,
+              "slot": 3,
+              "captain": false,
+              "location": 10,
+              "armyName": "星肖剑仙",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139990,
+              "armyId": 10770,
+              "slot": 4,
+              "captain": true,
+              "location": 4,
+              "armyName": "天星道法",
+              "heroId": "hero_gen_277",
+              "name": "金灵圣母",
+              "level": 103,
+              "star": 2
+            },
+            {
+              "sourceId": 1139994,
+              "armyId": 10787,
+              "slot": 5,
+              "captain": false,
+              "location": 12,
+              "armyName": "斗战仙乐",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139995,
+              "armyId": 10788,
+              "slot": 6,
+              "captain": false,
+              "location": 15,
+              "armyName": "无极剑仙",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139991,
+              "armyId": 10780,
+              "slot": 7,
+              "captain": false,
+              "location": 7,
+              "armyName": "狂刃兽骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 103,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6118,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 2,
+          "name": "虚妄之轮",
+          "level": 103,
+          "boss": false,
+          "start": false,
+          "nextTroops": [
+            1,
+            3
+          ],
+          "enemies": [
+            {
+              "sourceId": 1139996,
+              "armyId": 10771,
+              "slot": 0,
+              "captain": false,
+              "location": null,
+              "armyName": "星辰铁骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1140001,
+              "armyId": 10781,
+              "slot": 1,
+              "captain": false,
+              "location": 11,
+              "armyName": "凌厉弓手",
+              "heroId": "hero_gen_73",
+              "name": "夏侯渊",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1140002,
+              "armyId": 10787,
+              "slot": 2,
+              "captain": false,
+              "location": 13,
+              "armyName": "斗战仙乐",
+              "heroId": "hero_gen_97",
+              "name": "蔡琰",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139997,
+              "armyId": 10783,
+              "slot": 3,
+              "captain": false,
+              "location": 3,
+              "armyName": "黑锋骑兵",
+              "heroId": "hero_gen_213",
+              "name": "郑伦",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1140003,
+              "armyId": 10772,
+              "slot": 4,
+              "captain": true,
+              "location": 14,
+              "armyName": "虚妄骑法",
+              "heroId": "hero_gen_14",
+              "name": "闻仲",
+              "level": 103,
+              "star": 2
+            },
+            {
+              "sourceId": 1139998,
+              "armyId": 10773,
+              "slot": 5,
+              "captain": false,
+              "location": 5,
+              "armyName": "混元剑仙",
+              "heroId": "hero_gen_101",
+              "name": "诸葛亮",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1139999,
+              "armyId": 10780,
+              "slot": 6,
+              "captain": false,
+              "location": 6,
+              "armyName": "狂刃兽骑",
+              "heroId": "hero_gen_100",
+              "name": "马超",
+              "level": 103,
+              "star": 1
+            },
+            {
+              "sourceId": 1140000,
+              "armyId": 10770,
+              "slot": 8,
+              "captain": false,
+              "location": 8,
+              "armyName": "天星道法",
+              "heroId": "hero_gen_277",
+              "name": "金灵圣母",
+              "level": 103,
+              "star": 1
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6119,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "troopId": 3,
+          "name": "斗姆元君",
+          "level": 103,
+          "boss": true,
+          "start": false,
+          "nextTroops": [
+            2
+          ],
+          "enemies": [
+            {
+              "sourceId": 1140004,
+              "armyId": 10774,
+              "slot": 4,
+              "captain": true,
+              "location": 6,
+              "armyName": "斗姆元君",
+              "heroId": "hero_gen_1220",
+              "name": "斗姆元君",
+              "level": 103,
+              "star": 2
+            }
+          ],
+          "conditions": [
+            {
+              "sourceId": 6120,
+              "conditionType": 2,
+              "param0": 277
+            }
+          ],
+          "rewardTiers": [
+            {
+              "starLevel": 0,
+              "rewards": [
+                {
+                  "type": "COPPER",
+                  "amount": 100000
+                }
+              ]
+            },
+            {
+              "starLevel": 1,
+              "rewards": [
+                {
+                  "type": "ITEM",
+                  "itemId": "item_mat_xuantie",
+                  "amount": 300
+                }
+              ]
+            },
+            {
+              "starLevel": 2,
+              "rewards": [
+                {
+                  "type": "CURRENCY",
+                  "currencyId": "practice",
+                  "currencyLabel": "战魂",
+                  "amount": 300
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "chests": [
+        {
+          "index": 0,
+          "starBit": 1,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 2000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "starBit": 2,
+          "rewards": [
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "starBit": 4,
+          "rewards": [
+            {
+              "type": "CURRENCY",
+              "currencyId": "soul_orange",
+              "currencyLabel": "橙魂",
+              "amount": 400
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

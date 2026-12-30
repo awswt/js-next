@@ -63,8 +63,9 @@ describe('WP5 quests parity seed and deterministic clocks', () => {
     expect(questPeriodKey(2, { id: 2, name: 'emergency' }, now)).toBe('2026-12-22:08');
     expect(questPeriodKey(4, { id: 6, name: 'always' }, now)).toBe('2026-12-22');
 
-    expect(questTargetFromCondition(20)).toBe(10);
-    expect(questTargetFromCondition(2)).toBe(1);
+    // ref: 已解码种子 quests-parity.json 的 condition_param1 为真值（如任务 2006 = 1000），目标值不再 /2。
+    expect(questTargetFromCondition(20)).toBe(20);
+    expect(questTargetFromCondition(2)).toBe(2);
     expect(questTargetFromCondition(undefined)).toBe(1);
     expect(newbieQuestTarget({ newbie_quest_type: 7, param0: 52 })).toBe(52);
     expect(newbieQuestTarget({ newbie_quest_type: 2, param0: 99 })).toBe(1);

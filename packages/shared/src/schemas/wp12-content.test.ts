@@ -163,9 +163,9 @@ describe('WP12 纯函数：公式与奖励映射', () => {
     expect(grantOriginalTreasure(kinds, 6, 50).rewards).toEqual([
       { type: 'CURRENCY', currencyId: 'practice', currencyLabel: '战魂', amount: 50 },
     ]);
-    expect(grantOriginalTreasure(kinds, 255, 99).rewards).toEqual([
-      { type: 'CURRENCY', currencyId: 'premium_quest_points', currencyLabel: '精彩活动积分', amount: 99 },
-    ]);
+    // ref: docs/REMAINING-PARITY-AND-BACKLOG-v2.md §4.2 / PremiumUI.cs `_Treasure.make` 255 为空奖励哨兵：不发任何道具
+    expect(grantOriginalTreasure(kinds, 255, 99)).toEqual({ rewards: [], unmapped: [] });
+    expect(resolveOriginalTreasureReward(255, 99)).toBeNull();
     for (const id of Array.from({ length: 99 }, (_, index) => index + 1)) {
       expect(ORIGINAL_TREASURE_REWARD_SPECS[id], `treasure type ${id}`).toBeDefined();
     }

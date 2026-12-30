@@ -28,17 +28,28 @@ const packPath = resolve(here, '../../../../data/tables/seed/wp8-progression.jso
 const pack = Wp8ProgressionPackSchema.parse(JSON.parse(readFileSync(packPath, 'utf8')));
 
 describe('WP8 配置包与纯函数', () => {
-  it('整包 Zod 校验并精确覆盖 29 张原表行数与缺失表', () => {
+  it('整包 Zod 校验并精确覆盖 29 张可用原表行数与 3 张缺失表', () => {
     expect(pack.schemaVersion).toBe(1);
+    // ref: data/tables/seed/wp8-progression.json meta（js-origin/extracted/tables/device 解码真值；
+    // scripts/extract/build-wp8-progression.py 产出 EXPECTED_TABLES 25 张 device 表 + 4 张 LEGACY_SEED_CARRYOVER_TABLES，共 29 张）
     expect(pack.meta.tableCount).toBe(29);
     expect(pack.meta.totalRows).toBe(15798);
+    expect(Object.keys(pack.tables)).toHaveLength(29);
+    expect(
+      Object.values(pack.meta.tableCounts).filter((count) => count > 0),
+    ).toHaveLength(29);
+    expect(pack.meta.tableCounts.general_shengjie_skill).toBe(0);
+    expect(pack.meta.tableCounts.card_rank_up).toBe(0);
+    expect(pack.meta.tableCounts.general_recruit).toBe(0);
+    // ref: data/tables/seed/wp8-progression.json tables（orange_soul_exchanges 取自 device 解码源=2 行；其余 4 张为旧 seed 迁移保留表）
     expect(pack.tables.orange_soul_exchanges).toHaveLength(2);
-    expect(pack.tables.general_book_guards?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_trial_stages?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_general_settings?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_general_training?.length ?? 0).toBeGreaterThan(0);
+    expect(pack.tables.general_book_guards).toHaveLength(83);
+    expect(pack.tables.divine_trial_stages).toHaveLength(9);
+    expect(pack.tables.divine_general_settings).toHaveLength(1);
+    expect(pack.tables.divine_general_training).toHaveLength(49);
     expect(pack.tables.general_book_templates).toHaveLength(83);
     expect(pack.tables.general_book_user_armys).toHaveLength(614);
+    // ref: data/tables/seed/wp8-progression.json meta.tableCounts（js-origin/extracted/tables/device 解码真值）
     expect(pack.tables.general_star_categorys).toHaveLength(9);
     expect(pack.tables.general_star_classs).toHaveLength(109);
     expect(pack.tables.general_shengjie_templates).toHaveLength(165);
@@ -58,12 +69,21 @@ describe('WP8 配置包与纯函数', () => {
 
   it('将星挑战花费与突破概率严格读取配置表且随阶位递减', () => {
     const tables = pack.tables;
+    // ref: js-origin/extracted/tables/device/general_star_params.json id=1 challenge_free_times=1
     expect(calcGeneralStarChallengeCost(tables, 0)).toMatchObject({ free: true, amount: 0 });
-    expect(calcGeneralStarChallengeCost(tables, 1)).toMatchObject({ free: true, amount: 0 });
+    // ref: js-origin/extracted/tables/device/general_star_challenge_costs.json id=1
+    // {idchallenge_time:1, treasure_type:4, param1:20000}（已解码真值，不再 /2 补偿）
+    expect(calcGeneralStarChallengeCost(tables, 1)).toMatchObject({
+      free: false,
+      currency: 'copper',
+      amount: 20000,
+    });
+    // ref: js-origin/extracted/tables/device/general_star_challenge_costs.json id=2
+    // {idchallenge_time:2, treasure_type:4, param1:50000}
     expect(calcGeneralStarChallengeCost(tables, 2)).toMatchObject({
       free: false,
       currency: 'copper',
-      amount: 40000,
+      amount: 50000,
     });
     expect(generalStarBreakthroughChancePct(tables, 0)).toBe(30);
     expect(generalStarBreakthroughChancePct(tables, 50)).toBeLessThan(30);

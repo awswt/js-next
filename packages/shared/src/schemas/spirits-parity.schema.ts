@@ -2,7 +2,7 @@
  * Phase 9.5 WP3 — 原版灵兽系统配置与 API 契约（单一数据源）。
  *
  * 配置文件：data/tables/seed/spirits-parity.json（由 scripts/extract/build-spirits-parity.py 幂等生成）。
- * 覆盖原版 25 张灵兽相关表；所有数值/映射均来自原版 pkl，不在前端硬编码。
+ * 覆盖原版 25 张灵兽相关表；所有数值/映射均来自原版设备热更解码 JSON（js-origin/extracted/tables/device），不在前端硬编码。
  */
 import { z } from 'zod';
 import { BUFF_TYPES } from '../types/enums.js';

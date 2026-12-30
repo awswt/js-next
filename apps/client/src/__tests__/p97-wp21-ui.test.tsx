@@ -30,7 +30,8 @@ describe('P9.7 WP21 客户端创角与四橙将入口', () => {
       expect(hub).toContain(name);
     }
     expect(growth).toContain('wp9-chain-${chain.key}');
-    expect(growth).toContain('premium_quest_points');
+    // ref: docs/REMAINING-PARITY-AND-BACKLOG-v2.md P-01/P-02：高级招募入口统一走 /api/v1/premium-quests 弹窗，不再读 legacy premium_quest_points 钱包
+    expect(growth).toContain('wp9-open-premium-quests');
     expect(growth).toContain('unappliedRewardText');
     expect(auth).toContain('随机起名');
     expect(auth).toContain('道号改名');
