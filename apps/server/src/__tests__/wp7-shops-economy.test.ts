@@ -321,6 +321,21 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(thirdRes.statusCode).toBe(200);
       const third = Wp7ShopCatalogResponseSchema.parse(thirdRes.json());
       expect(third.specialOffers.map((offer) => offer.offerId)).toEqual(beforeOfferIds);
+
+      // ref: C-P1-4 发版窗口兼容：前端仍持旧 offerId `mystery:ms-...` 直接买单应兼容命中迁移后的 `ms2-...`
+      await setPlayer(app, auth.playerId, { copper: 100_000_000, gold: 100_000 });
+      await app.context.db.client.execute({
+        sql: 'UPDATE wp7_mystery_shop_state SET special_stock_json = ? WHERE player_id = ?',
+        args: [JSON.stringify(legacy), auth.playerId],
+      });
+      const legacyOfferId = `mystery:${legacy[0]!.stockId}`;
+      const buyLegacyRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/shop/mystery/buy',
+        headers: h,
+        payload: { offerId: legacyOfferId, quantity: 1, requestId: 'wp7-legacy-ms-buy-1' },
+      });
+      expect(buyLegacyRes.statusCode, buyLegacyRes.body).toBe(200);
     } finally {
       await app.close();
     }

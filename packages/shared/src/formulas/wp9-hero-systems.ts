@@ -91,27 +91,30 @@ export function toWp9PercentageModifiers(view: Wp9PercentageModifiersView): Perc
 }
 
 /**
- * 原版 general_group_bonuss 的数值类型映射。
+ * 原版 general_group_bonuss 的数值类型映射（已 ZigZag 解码真值 1..11）。
  *
- * 8/10/12/14 为绝对属性类；2/4/6/16/18/20/22 为比例/特殊类。
- * 原表只给类型编号与数值，这里用固定、可测试的映射保证同一配置永远得到同一加成。
+ * ref: js-origin/source/Assembly-CSharp-firstpass/Database/FormGeneral.cs:665-678
+ * & Equipment.cs:407-460 setParamType & device/equipment_forge_specs.json:
+ * - 1=Strength(勇武)/2=Leadership(统帅)/3=Power(法力)：百分比三维加成（值 2..8 → /100）
+ * - 4=Attack(物攻)/5=Defense(防御)/6=Spell(法攻)/7=Hp(生命)：固定属性加成（值 100..300）
+ * - 8=Hit(命中)/9=Dodge(闪避)/10=Crit(暴击)/11=Crit_Reduce(抗暴)：百分比二级属性（值 2..8 → /100）
  */
 export function mapWp9GroupBonusParam(type: number | undefined, value: number | undefined): Wp9BonusBundle {
   const result = emptyWp9BonusBundle();
   if (!Number.isFinite(type) || !Number.isFinite(value)) return result;
   const t = Math.floor(type as number);
   const v = finite(value);
-  if (t === 8) result.flat.push({ stat: 'HP', value: Math.round(v) });
-  else if (t === 10) result.flat.push({ stat: 'ATK', value: Math.round(v) });
-  else if (t === 12) result.flat.push({ stat: 'DEF', value: Math.round(v) });
-  else if (t === 14) result.flat.push({ stat: 'SPEED', value: round6(Math.max(0, v / 20)) });
-  else if (t === 2) result.percentage.atkPct = round6(v / 100);
-  else if (t === 4) result.percentage.defPct = round6(v / 100);
-  else if (t === 6) result.percentage.hpPct = round6(v / 100);
-  else if (t === 16) result.percentage.critRateBonus = round6(v / 1000);
-  else if (t === 18) result.percentage.critDamageBonus = round6(v / 1000);
-  else if (t === 20) result.percentage.dmgBonus = round6(v / 1000);
-  else if (t === 22) result.percentage.dmgReduction = round6(v / 1000);
+  if (t === 1) result.percentage.atkPct = round6(v / 100);
+  else if (t === 2) result.percentage.defPct = round6(v / 100);
+  else if (t === 3) result.percentage.atkPct = round6(v / 100);
+  else if (t === 4) result.flat.push({ stat: 'ATK', value: Math.round(v) });
+  else if (t === 5) result.flat.push({ stat: 'DEF', value: Math.round(v) });
+  else if (t === 6) result.flat.push({ stat: 'ATK', value: Math.round(v) });
+  else if (t === 7) result.flat.push({ stat: 'HP', value: Math.round(v) });
+  else if (t === 8) result.percentage.dmgBonus = round6(v / 100);
+  else if (t === 9) result.percentage.dodgeRateBonus = round6(v / 100);
+  else if (t === 10) result.percentage.critRateBonus = round6(v / 100);
+  else if (t === 11) result.percentage.dmgReduction = round6(v / 100);
   return mergeWp9BonusBundles(result);
 }
 
@@ -445,7 +448,8 @@ export function calcTrainingSessionExp(
   const template = tables.tables.training_templates.find((row) => row.id === templateId);
   if (!template) return 0;
   const event = getTrainingEvent(tables, 'exp', Math.ceil(Math.max(1, slotLevel) / 7));
-  const bonusPct = (event?.bonus ?? 0) / 200;
+  // ref: device/training_events.json bonus 已 ZigZag 解码为真实百分数（如 100=100%、150=150%），不再 /200。
+  const bonusPct = (event?.bonus ?? 0) / 100;
   const base = Math.max(50, (template.character_level ?? 1) * 10);
   return Math.max(1, Math.round(base * (1 + bonusPct)));
 }

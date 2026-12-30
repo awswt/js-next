@@ -309,7 +309,8 @@ async function applyRawRewards(
   let divineSoul = 0;
   const currencies = new Map<string, number>();
   for (const input of inputs) {
-    if (input.amount <= 0) continue;
+    // ref: 已解码种子中 treasure_type<=0（如 -1）为空奖励槽哨兵，领奖通道与视图层统一跳过。
+    if (input.amount <= 0 || input.treasureType <= 0) continue;
     const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) {
       throw appError(
@@ -560,7 +561,12 @@ function firstRechargeRaw(
       ...(row.treasure1_param0 !== undefined ? { param0: row.treasure1_param0 } : {}),
     },
   ];
-  if (row.treasure2_type && row.treasure2_param1) {
+  if (
+    row.treasure2_type !== undefined &&
+    row.treasure2_type > 0 &&
+    row.treasure2_param1 !== undefined &&
+    row.treasure2_param1 > 0
+  ) {
     rewards.push({ treasureType: row.treasure2_type, amount: row.treasure2_param1 });
   }
   return rewards;

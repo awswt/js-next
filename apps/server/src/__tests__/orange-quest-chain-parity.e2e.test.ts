@@ -543,7 +543,24 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
       const fairy = await getFairyState(h);
       const campaign = fairy.campaigns.find((c) => c.id === campaignId);
       expect(campaign, `campaign ${campaignId} 不存在`).toBeDefined();
-      for (const node of campaign!.nodes) {
+      // ref: CampaignBaseUI.cs:1038-1052 makeTroopVisible：按 start → nextTroops 拓扑顺序推关（如战役 260 为 1→2→4→3→5）。
+      const byId = new Map(campaign!.nodes.map((node) => [node.troopId, node]));
+      const ordered: NonNullable<typeof campaign>['nodes'] = [];
+      const visited = new Set<number>();
+      const queue = campaign!.nodes.filter((node) => node.start).map((node) => node.troopId);
+      while (queue.length > 0) {
+        const id = queue.shift()!;
+        if (visited.has(id)) continue;
+        const node = byId.get(id);
+        if (!node) continue;
+        visited.add(id);
+        ordered.push(node);
+        for (const nextId of node.nextTroops) {
+          if (!visited.has(nextId)) queue.push(nextId);
+        }
+      }
+      expect(ordered.length).toBe(campaign!.nodes.length);
+      for (const node of ordered) {
         const res = await h.app.inject({
           method: 'POST',
           url: '/api/v1/orange-fairy/node/challenge',
@@ -557,7 +574,7 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
         expect(body.starLevel & 1).toBe(1);
         expect(body.starLevel & 2).toBe(2);
       }
-      return campaign!.nodes.length;
+      return ordered.length;
     };
 
     // 任务 1：初始拥有 hero_gen_67 → 可领
@@ -700,4 +717,40 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     // ref: general_quest_conditions#1/#6/#11 param0=67/15/277 均已在夹具中拥有
     expect(finalState.ownedGeneralIds).toEqual(expect.arrayContaining([67, 15, 277]));
   }, 180_000);
+
+  it('A-P0-1 幻境完美宝箱产出的 soul_orange 直接汇入神将任务橙魂余额并可用于任务 5 缴纳', async () => {
+    // ref: device/campaign_drops.json campaign=258 star_level=2 -> idtreasure_type=40(橙魂) × 200
+    // ref: device/general_quest_conditions.json#5 -> param0=40(橙魂) × 3000
+    const h = await openHarness();
+    await bumpBattleReady(h.app, h.playerId);
+    // 领取任务 1，并置位 258/259/260 全节点完美（bit0|bit1|bit2=7）领取任务 2/3/4
+    await claimOk(h, 1);
+    for (const campaignId of [258, 259, 260] as const) {
+      await setAllNodesStar(h, campaignId, 7);
+    }
+    await claimOk(h, 2);
+    await claimOk(h, 3);
+    await claimOk(h, 4);
+
+    // 领取战役 258 完美宝箱（chestIndex=2）产出 200 橙魂（写入 wp7_player_currencies.soul_orange）
+    const chestRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/orange-fairy/chest/claim',
+      headers: h.headers,
+      payload: { campaignId: 258, chestIndex: 2 },
+    });
+    expect(chestRes.statusCode, chestRes.body).toBe(200);
+    // GET /general-quests 必须立即看到这 200 橙魂
+    const afterChest = await getQuestState(h);
+    expect(afterChest.orangeSoulCount).toBe(200);
+
+    // 再补 2800 聚魂橙魂，合计 3000（200 通用货币 + 2800 wp9_hero_souls）→ 可完成任务 5 且精准归零
+    await addOrangeSouls(h, 2800);
+    const before5 = await getQuestState(h);
+    expect(before5.orangeSoulCount).toBe(3000);
+    const act5 = await claimOk(h, 5);
+    expect(act5.unlockedHeroTemplateId).toBe('hero_gen_212');
+    const after5 = await getQuestState(h);
+    expect(after5.orangeSoulCount).toBe(0);
+  });
 });

@@ -20,7 +20,8 @@
  * - 任务链（general_quests 1..15）：默认产品顺序 212(guanyu)→247(yangjian)→1220(doumuyuanjun)，
  *   显式写入 seed.productChainOrder / ORANGE_FAIRY_PRODUCT_CHAIN_ORDER；
  *   链完成 = 终步 quest（5/10/15）已在 wp9_claims claimKind='general_quest' 领取，
- *   前一链完成后下一链才开放（原版 GeneralQuestUI.cs:348-351 的 endgen 解锁语义）。
+ *   前一链完成后下一链才开放（原版 SCGeneralQuestStart_0x17e 开放新链 / GeneralQuestUI.cs:348-351 标记已完成，
+ *   本项目按 v2 文档 Q-03 契约返回下一位神将 ID 为 endgen）。
  *   这些查询函数不修改 hero-systems.ts，由主代理在 hero-systems 侧直接调用。
  */
 import { randomUUID } from 'node:crypto';
@@ -367,8 +368,9 @@ export async function getOrangeFairyCampaignStatus(
   repos: Repositories,
   playerId: string,
   campaignId: number,
+  tables?: LoadedTables,
 ): Promise<OrangeFairyCampaignStatus> {
-  const seed = await loadDefaultOrangeFairySeed();
+  const seed = tables ? await loadOrangeFairySeed(tables) : await loadDefaultOrangeFairySeed();
   const campaign = requireCampaign(seed, campaignId);
   const progress = await readPlayerCampaignProgress(repos.exec, playerId, campaignId);
   return buildCampaignStatus(campaign, progress);
@@ -378,8 +380,9 @@ export async function getOrangeFairyCampaignStatus(
 export async function getOrangeFairyCampaignStatuses(
   repos: Repositories,
   playerId: string,
+  tables?: LoadedTables,
 ): Promise<OrangeFairyCampaignStatus[]> {
-  const seed = await loadDefaultOrangeFairySeed();
+  const seed = tables ? await loadOrangeFairySeed(tables) : await loadDefaultOrangeFairySeed();
   const progress = await readPlayerAllProgress(repos.exec, playerId);
   return seed.campaigns.map((campaign) =>
     buildCampaignStatus(campaign, progress.get(campaign.id) ?? new Map<number, number>()),
@@ -397,8 +400,9 @@ export async function getOrangeIllusionCampaignBadgeProgress(
   repos: Repositories,
   playerId: string,
   campaignId: number,
+  tables?: LoadedTables,
 ): Promise<{ cleared: number; total: number; allBadges: boolean }> {
-  const status = await getOrangeFairyCampaignStatus(repos, playerId, campaignId);
+  const status = await getOrangeFairyCampaignStatus(repos, playerId, campaignId, tables);
   return { cleared: status.badgeCleared, total: status.total, allBadges: status.allBadges };
 }
 
@@ -463,8 +467,9 @@ async function buildChainStates(
 export async function getOrangeFairyChainStates(
   repos: Repositories,
   playerId: string,
+  tables?: LoadedTables,
 ): Promise<OrangeFairyChainState[]> {
-  const seed = await loadDefaultOrangeFairySeed();
+  const seed = tables ? await loadOrangeFairySeed(tables) : await loadDefaultOrangeFairySeed();
   return buildChainStates(repos, seed, playerId);
 }
 
@@ -476,8 +481,9 @@ export async function isOrangeFairyQuestChainOpen(
   repos: Repositories,
   playerId: string,
   questId: number,
+  tables?: LoadedTables,
 ): Promise<boolean> {
-  const seed = await loadDefaultOrangeFairySeed();
+  const seed = tables ? await loadOrangeFairySeed(tables) : await loadDefaultOrangeFairySeed();
   const chain = seed.chains.find((item) => item.questIds.includes(questId));
   if (!chain) return false;
   const states = await buildChainStates(repos, seed, playerId);
@@ -535,7 +541,7 @@ function describeCondition(condition: OrangeFairyCondition, tables: LoadedTables
       kind,
       param0: condition.param0,
       paramLabel: `${condition.param0}人`,
-      description: `上阵人数不超过${condition.param0}人`,
+      description: `出战人数必须少于${condition.param0}人`,
     };
   }
   if (kind === 'REQUIRE_MAIN_FORM') {
@@ -714,20 +720,19 @@ export function evaluateOrangeFairyCondition(
       // （与 packages/shared formulas/campaign-conditions.ts MAX_UNITS 口径一致）。
       return battleContext.units.length < condition.param0;
     case 2: {
-      // 角色指定：武将模板 id 必须出战（heroes.json 中 hero_gen_<general_templates.id>）
-      const heroId = `hero_gen_${condition.param0}`;
-      if (!tables.heroesById.has(heroId)) return false;
+      // 角色指定：TooltipDraw_FairyCond.cs:30-32 将 param0=0 视为主角（hero_main），其余为 hero_gen_<param0>。
+      const heroId = condition.param0 === 0 ? 'hero_main' : `hero_gen_${condition.param0}`;
+      if (condition.param0 !== 0 && !tables.heroesById.has(heroId)) return false;
       return battleContext.units.some((unit) => unit.templateId === heroId);
     }
     case 4: {
-      // 无伤限定（campaign_condition_types#4 desc：{0} 必须出战，并且未受到任何伤害；
+      // 无伤限定（campaign_condition_types#4 desc：{0}必须出战，并且未受到任何伤害；
       // TooltipDraw_FairyCond.cs:30-32 将 param0 映射为 general_templates[param0].name，param0=0 为主角）：
-      // 审计 P2-6：param0 指定武将必须出战 + 我方无阵亡（playerHasNoCasualty）+ 该武将全程无伤害。
+      // 原版仅要求该指定武将出战且全程未受 HP 伤害（全队无阵亡属于完美徽章 bit2，不重复叠加到 type4）。
       const heroId = condition.param0 === 0 ? 'hero_main' : `hero_gen_${condition.param0}`;
       if (condition.param0 !== 0 && !tables.heroesById.has(heroId)) return false;
       const unit = battleContext.units.find((item) => item.templateId === heroId);
       if (!unit) return false;
-      if (!playerHasNoCasualty(battleReport)) return false;
       // 口径：主将 unit.templateId 约定为 'hero_main'（loadPlayerBattleContext），
       // 「全程无伤害」按 HP 伤害（hpDamage>0）计，由护盾完全吸收（hpDamage=0）不算受伤。
       return damageTakenByUnit(battleReport, unit.id) === 0;
@@ -803,6 +808,31 @@ export async function challengeOrangeFairyNode(
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
+    // ref: FairySelectUI.cs:428 & v2 Q-03：仅已开放/已完成神将链的幻境战役可挑战，锁定链拒绝。
+    const chainStates = await buildChainStates(repos, seed, playerId);
+    const chainState = chainStates.find((item) => item.id === campaign.chainId);
+    if (chainState && chainState.status === 'locked') {
+      throw appError('PREREQUISITE_NOT_MET', `神将任务链「${chainState.name}」尚未开放，无法挑战该幻境`, {
+        campaignId: campaign.id,
+        chainId: campaign.chainId,
+      });
+    }
+
+    const progress = await readPlayerCampaignProgress(tx, playerId, campaign.id);
+    // ref: CampaignBaseUI.cs:1038-1052 makeTroopVisible：仅 start 节点或存在已通关前驱节点的节点可攻打。
+    const nodeUnlocked =
+      node.start ||
+      campaign.troops.some(
+        (prev) =>
+          prev.nextTroops.includes(node.troopId) && ((progress.get(prev.troopId) ?? 0) & 1) !== 0,
+      );
+    if (!nodeUnlocked) {
+      throw appError('PREREQUISITE_NOT_MET', `请先通关前置节点再挑战节点 ${node.troopId}`, {
+        campaignId: campaign.id,
+        troopId: node.troopId,
+      });
+    }
+
     const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
     const battleContext = await loadPlayerBattleContext(repos, deps.tables, playerId, techSpirit, {
       fairyId: player.fairyId ?? null,
@@ -820,7 +850,6 @@ export async function challengeOrangeFairyNode(
     });
     const won = battleReport.summary.winnerSide === 'PLAYER';
 
-    const progress = await readPlayerCampaignProgress(tx, playerId, campaign.id);
     const previousStar = progress.get(node.troopId) ?? 0;
     const achievedBits = computeAchievedBits(node, battleContext, battleReport, deps.tables, won);
     const nextStarLevel = previousStar | achievedBits;
@@ -900,6 +929,15 @@ export async function claimOrangeFairyChest(
     // 返回 EVENT_ALREADY_CLAIMED 而不是撞唯一索引抛裸数据库错误（AGENTS §3 幂等与防重）。
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    // ref: FairySelectUI.cs:428 & v2 Q-03：锁定链的幻境宝箱拒绝领取。
+    const chainStates = await buildChainStates(repos, seed, playerId);
+    const chainState = chainStates.find((item) => item.id === campaign.chainId);
+    if (chainState && chainState.status === 'locked') {
+      throw appError('PREREQUISITE_NOT_MET', `神将任务链「${chainState.name}」尚未开放，无法领取该幻境宝箱`, {
+        campaignId: campaign.id,
+        chainId: campaign.chainId,
+      });
+    }
     const claimKey = `${campaign.id}:${chest.index}`;
     const existing = await repos.wp9.claims.find(playerId, ORANGE_FAIRY_CHEST_CLAIM_KIND, claimKey);
     if (existing) {

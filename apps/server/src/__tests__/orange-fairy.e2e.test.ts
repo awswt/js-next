@@ -562,4 +562,52 @@ describe('橙将幻境（campaign_type=13）', () => {
     expect(progressBefore).toEqual({ level: 1, exp: 0 });
     expect(progressAfter).toEqual({ level: 24, exp: 23005 });
   });
+
+  it('A-P1-1 门禁校验：锁定链战役拒绝挑战与领箱；未通关前置节点跳关拒绝', async () => {
+    // ref: FairySelectUI.cs:428（checkUI 锁链门禁）& CampaignBaseUI.cs:1038-1052（makeTroopVisible 前置节点门禁）
+    const h = await openHarness();
+    await getState(h);
+
+    // 初始仅 guanyu(258/259/260) 开放，yangjian(343) 为 locked：直调挑战与领箱均返回 400 PREREQUISITE_NOT_MET
+    const lockedChallenge = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/orange-fairy/node/challenge',
+      headers: h.headers,
+      payload: { campaignId: 343, troopId: 1 },
+    });
+    expect(lockedChallenge.statusCode).toBe(400);
+    expect(errorCode(lockedChallenge)).toBe('PREREQUISITE_NOT_MET');
+
+    for (const troopId of [1, 2, 3, 4, 5]) await setNodeStar(h, 343, troopId, 1);
+    const lockedChest = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/orange-fairy/chest/claim',
+      headers: h.headers,
+      payload: { campaignId: 343, chestIndex: 0 },
+    });
+    expect(lockedChest.statusCode).toBe(400);
+    expect(errorCode(lockedChest)).toBe('PREREQUISITE_NOT_MET');
+
+    // 已开放战役 258：未通关节点 1 直接跳打节点 2 → 400 PREREQUISITE_NOT_MET
+    const skipNode258 = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/orange-fairy/node/challenge',
+      headers: h.headers,
+      payload: { campaignId: 258, troopId: 2 },
+    });
+    expect(skipNode258.statusCode).toBe(400);
+    expect(errorCode(skipNode258)).toBe('PREREQUISITE_NOT_MET');
+
+    // 已开放战役 260（原版拓扑 1→2→4→3→5）：仅通关 1、2 时跳打 3 → 400 PREREQUISITE_NOT_MET
+    await setNodeStar(h, 260, 1, 1);
+    await setNodeStar(h, 260, 2, 1);
+    const skipNode260 = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/orange-fairy/node/challenge',
+      headers: h.headers,
+      payload: { campaignId: 260, troopId: 3 },
+    });
+    expect(skipNode260.statusCode).toBe(400);
+    expect(errorCode(skipNode260)).toBe('PREREQUISITE_NOT_MET');
+  });
 });

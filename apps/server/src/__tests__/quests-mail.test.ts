@@ -137,9 +137,10 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
     }
   });
 
-  it('condition_type 53 (爵位达成) uses decoded condition_param1=10 and gates claim by arena rank', async () => {
+  it('condition_type 53 (爵位达成) completes for arena rank <= 10 and rejects rank 11', async () => {
     // ref: device/quests.json id=46 {condition_type:53, condition_param1:10, name:'爵位达成'}（ZigZag 已解码，禁止再 /2）
-    // ref: packages/shared/src/formulas/quests.ts:99-101 questTargetFromCondition(10)=10
+    // ref: device/quest_condition_types.json id=53 {name:'reach_rank', param1_name:'rank'}
+    // ref: 产品口径 2026-12-30：前 10 名即可达成（rank <= condition_param1=10）
     const now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);
     try {
@@ -148,7 +149,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       await app.context.db.withTransaction(async (tx) => {
         await createRepositories(tx).arena.upsert({
           playerId: blockedAuth.playerId,
-          rank: 10,
+          rank: 11,
           defenseFormationJson: '[]',
           combatPower: 0,
           updatedAt: now,
@@ -157,8 +158,8 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const blockedRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: blockedHeaders });
       expect(blockedRes.statusCode).toBe(200);
       const blockedQuest = QuestsResponseSchema.parse(blockedRes.json()).quests.find((quest) => quest.id === '46');
-      // ref: deriveQuestProgress case53 = max(0, 10 - rank + 1)；rank=10 → progress=1 < target=10
-      expect(blockedQuest).toMatchObject({ progress: 1, target: 10, claimable: false, status: 'ACTIVE' });
+      // ref: 前 10 名边界外：rank=11 → progress=0 < target=10
+      expect(blockedQuest).toMatchObject({ progress: 0, target: 10, claimable: false, status: 'ACTIVE' });
       const blockedClaim = await app.inject({
         method: 'POST',
         url: '/api/v1/quests/46/claim',
@@ -174,7 +175,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       await app.context.db.withTransaction(async (tx) => {
         await createRepositories(tx).arena.upsert({
           playerId: readyAuth.playerId,
-          rank: 1,
+          rank: 10,
           defenseFormationJson: '[]',
           combatPower: 0,
           updatedAt: now,
@@ -183,7 +184,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const readyRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: readyHeaders });
       expect(readyRes.statusCode).toBe(200);
       const readyQuest = QuestsResponseSchema.parse(readyRes.json()).quests.find((quest) => quest.id === '46');
-      // ref: rank=1 → progress=10 = target=10，可领取（旧 /2 实现下最大 progress 恒为 6 永不可领）
+      // ref: 前 10 名边界：rank=10 → progress=10 = target=10，可领取
       expect(readyQuest).toMatchObject({ progress: 10, target: 10, claimable: true, status: 'COMPLETE' });
       const readyClaim = await app.inject({
         method: 'POST',

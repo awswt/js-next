@@ -12,36 +12,11 @@
  * 宝箱领取记录复用 wp9_claims（claimKind='orange_fairy_chest'）。
  */
 import type { DatabaseHandle } from './client.js';
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { bigint, integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
-
-export const orangeFairyProgressSqlite = sqliteTable('orange_fairy_progress', {
-  id: text('id').primaryKey(),
-  playerId: text('player_id').notNull(),
-  campaignId: integer('campaign_id').notNull(),
-  troopId: integer('troop_id').notNull(),
-  starLevel: integer('star_level').notNull().default(0),
-  updatedAt: integer('updated_at').notNull(),
-});
-
-export const orangeFairyProgressPg = pgTable('orange_fairy_progress', {
-  id: pgText('id').primaryKey(),
-  playerId: pgText('player_id').notNull(),
-  campaignId: pgInteger('campaign_id').notNull(),
-  troopId: pgInteger('troop_id').notNull(),
-  starLevel: pgInteger('star_level').notNull().default(0),
-  updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
-});
-
-export const orangeFairySchema = {
-  sqlite: { orangeFairyProgress: orangeFairyProgressSqlite },
-  pg: { orangeFairyProgress: orangeFairyProgressPg },
-};
 
 const SQLITE_DDL: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS orange_fairy_progress (
     id TEXT PRIMARY KEY NOT NULL,
-    player_id TEXT NOT NULL,
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     campaign_id INTEGER NOT NULL,
     troop_id INTEGER NOT NULL,
     star_level INTEGER NOT NULL DEFAULT 0,
@@ -51,9 +26,18 @@ const SQLITE_DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_orange_fairy_progress_player ON orange_fairy_progress(player_id)`,
 ];
 
-const PG_DDL: readonly string[] = SQLITE_DDL.map((statement) =>
-  statement.replace(/\bINTEGER\b/g, 'BIGINT'),
-);
+const PG_DDL: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS orange_fairy_progress (
+    id TEXT PRIMARY KEY NOT NULL,
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    campaign_id INTEGER NOT NULL,
+    troop_id INTEGER NOT NULL,
+    star_level INTEGER NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_orange_fairy_progress_unique ON orange_fairy_progress(player_id, campaign_id, troop_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_orange_fairy_progress_player ON orange_fairy_progress(player_id)`,
+];
 
 export async function ensureOrangeFairySchema(handle: DatabaseHandle): Promise<void> {
   const statements = handle.dialect === 'postgres' ? PG_DDL : SQLITE_DDL;

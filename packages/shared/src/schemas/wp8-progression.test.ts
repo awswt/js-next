@@ -7,12 +7,14 @@ import {
   applyGeneralStarExp,
   attemptGeneralStarBreakthrough,
   bookCopyCooldownRemainingMs,
+  bookParamBonus,
   calculateBookCopyOutcome,
   calcGeneralStarChallengeCost,
   computeDivineStarBonuses,
   computeGeneralUpgradeBonuses,
   computeShengjieCardBonuses,
   computeWp8ModifierSummary,
+  currencyForTreasureType,
   findShengjieTemplateById,
   generalStarBreakthroughChancePct,
   getGeneralUpgradeNext,
@@ -137,6 +139,18 @@ describe('WP8 配置包与纯函数', () => {
 
     const book = tables.general_book_templates[0]!;
     expect(resolveGeneralBookBonusLabel(book)).not.toContain('无属性');
+    // ref: Equipment.cs:407-460 setParamType & device/general_book_templates.json 解码真值 4/5/6/7/14/15
+    const bookDef = tables.general_book_templates.find((row) => row.id === 5)!; // param_type1=5, param1=180
+    const bookAtk = tables.general_book_templates.find((row) => row.id === 14)!; // param_type1=4, param1=210
+    const bookDmg = tables.general_book_templates.find((row) => row.id === 57)!; // param_type1=14, param1=90
+    const bookRed = tables.general_book_templates.find((row) => row.id === 34)!; // param_type1=15, param1=90
+    expect(bookParamBonus(bookDef)).toEqual({ stat: 'DEF', value: 180, unit: 'flat' });
+    expect(bookParamBonus(bookAtk)).toEqual({ stat: 'ATK', value: 210, unit: 'flat' });
+    expect(bookParamBonus(bookDmg)).toEqual({ stat: 'DAMAGE_BONUS', value: 0.09, unit: 'pct' });
+    expect(bookParamBonus(bookRed)).toEqual({ stat: 'DAMAGE_REDUCTION', value: 0.09, unit: 'pct' });
+    // ref: device/general_star_refresh_costs.json 解码后全表 treasure_type=39（旧 raw 78）→ 灵气 spirit
+    expect(currencyForTreasureType(39)).toBe('spirit');
+    expect(currencyForTreasureType(4)).toBe('copper');
     const summary = computeWp8ModifierSummary(tables, {
       ownedBookIds: [wp8BookId(book.id)],
       divineNodeIds: [nodeId],

@@ -1555,7 +1555,14 @@ async function buyMystery(
     if (quantity !== 1) throw appError('VALIDATION_ERROR', '神秘商店商品每次限购 1 件');
 
     const regular = state.stock.find((entry) => entry.stockId === stockId);
-    const special = regular ? undefined : state.specialStock.find((entry) => entry.stockId === stockId);
+    const migratedStockId = stockId.startsWith('ms-')
+      ? stockId.replace(/^ms-/, `${SPECIAL_STOCK_PREFIX_V2}-`)
+      : null;
+    const special = regular
+      ? undefined
+      : state.specialStock.find(
+          (entry) => entry.stockId === stockId || (migratedStockId !== null && entry.stockId === migratedStockId),
+        );
     const entry = regular ?? special;
     if (!entry) throw appError('NOT_FOUND', '神秘商店货架中不存在该商品（可能已刷新）', { offerId: body.offerId });
     if (entry.purchased) {

@@ -68,14 +68,16 @@ describe('WP9 纯函数', () => {
     expect(partial.activeBonuses.flat).toEqual([]);
 
     // ref: js-origin/extracted/tables/device/general_group_bonuss.json id=20
-    // {param1_type:4, param1:200, param2_type:10, param2:6}（原表解码真值；数值类型映射见 mapWp9GroupBonusParam）
+    // {param1_type:4, param1:200, param2_type:10, param2:6}
+    // ref: Equipment.cs:407-460 setParamType：4=Attack(flat ATK +200)、10=Crit(critRateBonus +6%=0.06)
     const complete = summarizeBonds(['hero_gen_18', 'hero_gen_19'], tables);
     const group = complete.groups.find((entry) => entry.groupId === 20);
     expect(group?.active).toBe(true);
     expect(group?.ownedCount).toBe(2);
     expect(complete.activeGroupIds).toContain(20);
-    expect(complete.activeBonuses.flat).toEqual([{ stat: 'ATK', value: 6 }]);
-    expect(complete.activeBonuses.percentage.defPct).toBe(2);
+    expect(complete.activeBonuses.flat).toEqual([{ stat: 'ATK', value: 200 }]);
+    expect(complete.activeBonuses.percentage.critRateBonus).toBeCloseTo(0.06);
+    expect(complete.activeBonuses.percentage.defPct).toBe(0);
     expect(summarizeBonds(['hero_gen_18', 'hero_gen_19'], tables)).toEqual(complete);
   });
 
@@ -162,7 +164,11 @@ describe('WP9 纯函数', () => {
   it('练功房经验表、事件加成与巡防冥想离线经验可复算', () => {
     expect(getTrainingExpRequirement(tables, 1, 2)).toBe(100);
     expect(getTrainingExpRequirement(tables, 1, 999)).toBeGreaterThan(0);
-    expect(calcTrainingSessionExp(tables, 1, 1)).toBeGreaterThan(0);
+    // ref: device/training_templates.json id=1(character_level=1 -> base=50)
+    // & device/training_events.json id=3(level=3 type=exp bonus=100 "蓝色训练加成100%")
+    // slotLevel=15 -> tier=ceil(15/7)=3 -> 50 * (1 + 100/100) = 100（不再错误 /200）
+    expect(calcTrainingSessionExp(tables, 1, 1)).toBe(50);
+    expect(calcTrainingSessionExp(tables, 1, 15)).toBe(100);
     expect(
       calcTrainingBonuses(tables, [{ templateId: 8, level: 10 }]).percentage.hpPct,
     ).toBeGreaterThan(0);

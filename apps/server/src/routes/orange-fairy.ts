@@ -23,27 +23,23 @@ import {
 
 export const orangeFairyRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  await ensureOrangeFairySchema(ctx.db);
+  await ensureWp9Schema(ctx.db);
   const guard = requireAuthAndUnlock(ctx, 'campaign');
   const deps = () => ({ db: ctx.db, tables: ctx.tables });
 
   app.get('/orange-fairy/state', { preHandler: guard }, async (request) => {
-    await ensureOrangeFairySchema(ctx.db);
-    await ensureWp9Schema(ctx.db);
     const playerId = getAuth(request).playerId;
     return getOrangeFairyState(deps(), playerId, ctx.now());
   });
 
   app.post('/orange-fairy/node/challenge', { preHandler: guard }, async (request) => {
-    await ensureOrangeFairySchema(ctx.db);
-    await ensureWp9Schema(ctx.db);
     const playerId = getAuth(request).playerId;
     const input = parseInput(OrangeFairyNodeChallengeRequestSchema, request.body ?? {});
     return challengeOrangeFairyNode(deps(), playerId, input, ctx.nextSeed(), ctx.now());
   });
 
   app.post('/orange-fairy/chest/claim', { preHandler: guard }, async (request) => {
-    await ensureOrangeFairySchema(ctx.db);
-    await ensureWp9Schema(ctx.db);
     const playerId = getAuth(request).playerId;
     const input = parseInput(OrangeFairyChestClaimRequestSchema, request.body ?? {});
     return claimOrangeFairyChest(deps(), playerId, input, ctx.now());

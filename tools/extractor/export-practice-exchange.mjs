@@ -14,6 +14,12 @@ const SOURCE_DIR = path.resolve(
 );
 const OUTPUT_PATH = path.join(ROOT, 'data/tables/seed/practice-exchange.json');
 
+const manifestPath = path.join(SOURCE_DIR, '..', 'manifest.json');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+if (manifest?.zigzagDecoded !== true && manifest?.dataFormatDecoded !== true) {
+  throw new Error(`源表目录未标记已 ZigZag 解码，拒绝导出: ${manifestPath}`);
+}
+
 const TABLES = [
   'practice_exchanges',
   'practice_exchange_golds',

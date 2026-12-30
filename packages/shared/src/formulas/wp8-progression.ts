@@ -78,9 +78,11 @@ export function parseWp8ShengjieStartId(templateId: string): number | null {
 }
 
 export function currencyForTreasureType(treasureType: number): Wp8Currency {
-  if (treasureType === 78) return 'spirit';
+  // ref: device/general_star_refresh_costs.json 已 ZigZag 解码，全表 treasure_type=39（旧 raw 为 78），
+  // 在 WP8 将星刷新经济通道中对应灵气（spirit）扣费；4/8 等保持铜钱（copper）。
+  if (treasureType === 39) return 'spirit';
   if (treasureType === 4 || treasureType === 8) return 'copper';
-  if (treasureType === 38 || treasureType === 39 || treasureType === 40) return 'copper';
+  if (treasureType === 38 || treasureType === 40) return 'copper';
   if (treasureType === 95) return 'copper';
   return 'copper';
 }
@@ -712,19 +714,20 @@ export function getGeneralUpgradeExpConsume(tables: Wp8ProgressionTables) {
 
 export function bookParamBonus(template: Wp8GeneralBookTemplateRow): Wp8BonusView | null {
   const value = Math.max(0, Number(template.param1) || 0);
+  // ref: FormGeneral.cs:607-626 & Equipment.cs:407-460 setParamType & device/general_book_templates.json
+  // 解码后 param_type1 仅含 4(Attack)/5(Defense)/6(Spell)/7(Hp)/14(FixedDamage)/15(FixedProtection)。
   switch (template.param_type1) {
-    case 8:
+    case 4:
+    case 6:
       return bonusView('ATK', value, 'flat');
-    case 10:
+    case 5:
       return bonusView('DEF', value, 'flat');
-    case 12:
+    case 7:
       return bonusView('HP', value, 'flat');
     case 14:
-      return bonusView('SPEED', value, 'flat');
-    case 28:
-      return bonusView('CRIT_RATE', value / 1000, 'pct');
-    case 30:
-      return bonusView('CRIT_DAMAGE', value / 1000, 'pct');
+      return bonusView('DAMAGE_BONUS', value / 1000, 'pct');
+    case 15:
+      return bonusView('DAMAGE_REDUCTION', value / 1000, 'pct');
     default:
       return bonusView('HP', value, 'flat');
   }

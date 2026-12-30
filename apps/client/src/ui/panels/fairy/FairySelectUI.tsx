@@ -27,6 +27,7 @@ import type {
 } from '@js/shared';
 import { formatRewards } from '../../../lib/format';
 import { orangeFairyApi, type OrangeFairyApi } from '../../../net/orange-fairy-api';
+import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell, type StageTab } from '../../kit';
 
@@ -97,11 +98,15 @@ function NodeBadge({ achieved, label }: { achieved: boolean; label: string }) {
 function FairyNodeCard({
   campaign,
   node,
+  locked,
+  unlocked,
   busyAction,
   onChallenge,
 }: {
   campaign: OrangeFairyCampaignState;
   node: OrangeFairyNodeState;
+  locked: boolean;
+  unlocked: boolean;
   busyAction: BusyAction;
   onChallenge: (campaignId: number, troopId: number) => void;
 }) {
@@ -110,6 +115,7 @@ function FairyNodeCard({
     busyAction.kind === 'challenge' &&
     busyAction.campaignId === campaign.id &&
     busyAction.troopId === node.troopId;
+  const challengeDisabled = locked || !unlocked || (busyAction !== null && !busy);
   return (
     <li className={SUB_CARD} data-testid={`fairy-node-${campaign.id}-${node.troopId}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -132,13 +138,13 @@ function FairyNodeCard({
           className="shrink-0 px-3 text-[12px]"
           loading={busy}
           loadingLabel="挑战中…"
-          disabled={busyAction !== null && !busy}
+          disabled={challengeDisabled}
           onClick={() => onChallenge(campaign.id, node.troopId)}
           data-testid={`fairy-challenge-${campaign.id}-${node.troopId}`}
           aria-label={`挑战 ${campaign.name} 第${node.troopId}关 ${node.name}`}
         >
           <Swords size={14} aria-hidden="true" />
-          {node.cleared ? '再次挑战' : '挑战'}
+          {locked ? '链未开放' : !unlocked ? '需先通前置' : node.cleared ? '再次挑战' : '挑战'}
         </SealButton>
       </div>
       {node.conditions.length > 0 ? (
@@ -166,17 +172,22 @@ function FairyNodeCard({
 
 function FairyCampaignCard({
   campaign,
+  locked = false,
   highlighted = false,
   busyAction,
   onChallenge,
   onClaimChest,
 }: {
   campaign: OrangeFairyCampaignState;
+  locked?: boolean;
   highlighted?: boolean;
   busyAction: BusyAction;
   onChallenge: (campaignId: number, troopId: number) => void;
   onClaimChest: (campaignId: number, chestIndex: number) => void;
 }) {
+  const isNodeUnlocked = (node: OrangeFairyNodeState): boolean =>
+    node.start ||
+    campaign.nodes.some((prev) => prev.cleared && prev.nextTroops.includes(node.troopId));
   return (
     <section
       className={`${CARD} space-y-2 ${
@@ -217,16 +228,16 @@ function FairyCampaignCard({
                   {formatRewards(chest.rewards)}
                 </p>
                 <SealButton
-                  variant={chest.achieved && !chest.claimed ? 'primary' : 'secondary'}
+                  variant={chest.achieved && !chest.claimed && !locked ? 'primary' : 'secondary'}
                   className="mt-1.5 w-full px-2 text-[12px]"
-                  disabled={chest.claimed || !chest.achieved || busyAction !== null}
+                  disabled={locked || chest.claimed || !chest.achieved || busyAction !== null}
                   loading={busy}
                   loadingLabel="领取中…"
                   onClick={() => onClaimChest(campaign.id, chest.index)}
                   data-testid={`fairy-chest-${campaign.id}-${chest.index}`}
                   aria-label={`领取 ${campaign.name} 宝箱 ${chest.index + 1}（${stateText}）`}
                 >
-                  {chest.claimed ? '已领取' : chest.achieved ? '领取宝箱' : '未达成领取条件'}
+                  {locked ? '链未开放' : chest.claimed ? '已领取' : chest.achieved ? '领取宝箱' : '未达成领取条件'}
                 </SealButton>
               </li>
             );
@@ -239,6 +250,8 @@ function FairyCampaignCard({
             key={node.troopId}
             campaign={campaign}
             node={node}
+            locked={locked}
+            unlocked={isNodeUnlocked(node)}
             busyAction={busyAction}
             onChallenge={onChallenge}
           />
@@ -317,6 +330,9 @@ export function FairySelectUI({
       const response = await api.challengeNode({ campaignId, troopId });
       if (!aliveRef.current) return;
       setState(response.state);
+      if (response.won) {
+        void usePlayerStore.getState().fetchState({ silent: true });
+      }
       setNotice(
         response.won
           ? `挑战成功（节点 ${troopId}，星位 ${response.starLevel}）`
@@ -338,6 +354,7 @@ export function FairySelectUI({
       const response = await api.claimChest({ campaignId, chestIndex });
       if (!aliveRef.current) return;
       setState(response.state);
+      void usePlayerStore.getState().fetchState({ silent: true });
       setNotice(`宝箱 ${chestIndex + 1} 领取成功：${formatRewards(response.rewards)}`);
     } catch (err) {
       if (aliveRef.current) setActionError(messageOf(err));
@@ -500,6 +517,7 @@ export function FairySelectUI({
                   <FairyCampaignCard
                     key={campaign.id}
                     campaign={campaign}
+                    locked={chain.status === 'locked'}
                     highlighted={campaign.id === initialCampaignId}
                     busyAction={busyAction}
                     onChallenge={(campaignId, troopId) => void handleChallenge(campaignId, troopId)}

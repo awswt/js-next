@@ -114,7 +114,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
   const data = await loadWp9Tables(ctx.tables.dir);
   // Ch.75：WP9 武将深度养成（羁绊/天赋/将魂/修炼/门派/打坐）路由级等级硬锁。
   const auth = requireAuthAndUnlock(ctx, 'wp9-hero-depth');
-  // 四橙将任务链（/general-quests）面向全阶段玩家开放，只做登录鉴权，不叠 WP9 等级锁。
+  // 三神将专属任务链（/general-quests）面向全阶段玩家开放，只做登录鉴权，不叠 WP9 等级锁。
   const questAuth = requireAuth(ctx);
 
   app.get(

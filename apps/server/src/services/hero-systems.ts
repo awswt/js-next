@@ -263,13 +263,16 @@ async function addReputation(
   return addPlayerReputation(repos, playerId, delta, now);
 }
 
-async function totalSoulCount(
+export async function totalSoulCount(
   repos: Repositories,
   playerId: string,
   color: Wp9SoulColor,
 ): Promise<number> {
-  const rows = await repos.wp9.souls.listByPlayer(playerId);
-  return rows.reduce((sum, row) => sum + Math.max(0, row[color]), 0);
+  const [rows, walletAmount] = await Promise.all([
+    repos.wp9.souls.listByPlayer(playerId),
+    repos.wp7.currencies.get(playerId, `soul_${color}`),
+  ]);
+  return rows.reduce((sum, row) => sum + Math.max(0, row[color]), 0) + Math.max(0, walletAmount);
 }
 
 export async function consumeTotalSoul(
@@ -280,9 +283,27 @@ export async function consumeTotalSoul(
   now: number,
 ): Promise<void> {
   let remaining = Math.max(0, Math.floor(amount));
-  for (const row of await repos.wp9.souls.listByPlayer(playerId)) {
+  if (remaining <= 0) return;
+  const currencyId = `soul_${color}`;
+  const [rows, walletAmount] = await Promise.all([
+    repos.wp9.souls.listByPlayer(playerId),
+    repos.wp7.currencies.get(playerId, currencyId),
+  ]);
+  const totalAvailable =
+    Math.max(0, walletAmount) + rows.reduce((sum, row) => sum + Math.max(0, row[color]), 0);
+  if (totalAvailable < remaining) {
+    throw appError('PREREQUISITE_NOT_MET', '将魂数量不足');
+  }
+  // 优先消耗通用货币账本（幻境宝箱/商店/活动产出），不足部分再消耗武将聚魂账本。
+  const takeWallet = Math.min(Math.max(0, walletAmount), remaining);
+  if (takeWallet > 0) {
+    const spent = await repos.wp7.currencies.trySpend(playerId, currencyId, takeWallet, now);
+    if (!spent) throw appError('PREREQUISITE_NOT_MET', '将魂数量不足');
+    remaining -= takeWallet;
+  }
+  for (const row of rows) {
     if (remaining <= 0) break;
-    const take = Math.min(row[color], remaining);
+    const take = Math.min(Math.max(0, row[color]), remaining);
     if (take <= 0) continue;
     await repos.wp9.souls.update(
       playerId,
@@ -485,7 +506,8 @@ export async function challengeTalent(
             loadedTables.heroesById.get(heroRow.templateId)?.name ??
             `天赋守卫 #${next.id}`,
           slot: 4,
-          level: Math.max(1, Math.floor((next.require_level ?? 60) / 2)),
+          // require_level 为已解码真值（60/65/70），不得再做解码除 2。
+          level: Math.max(1, next.require_level ?? 60),
           star: Math.max(1, Math.min(6, Math.floor((next.require_star ?? 10) / 10))),
         },
       ],
@@ -1651,10 +1673,11 @@ export async function getGeneralQuestsState(
   playerId: string,
   loadedTables?: LoadedTables,
 ): Promise<Wp9GeneralQuestsResponse> {
-  const [player, heroRows, soulRows] = await Promise.all([
+  const [player, heroRows, soulRows, walletCurrencies] = await Promise.all([
     repos.players.findById(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.wp9.souls.listByPlayer(playerId),
+    repos.wp7.currencies.listByPlayer(playerId),
   ]);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
@@ -1666,10 +1689,18 @@ export async function getGeneralQuestsState(
     ),
   ].sort((a, b) => a - b);
   const soulCounts: Wp9SoulCounts = {
-    blue: soulRows.reduce((sum, row) => sum + row.blue, 0),
-    purple: soulRows.reduce((sum, row) => sum + row.purple, 0),
-    orange: soulRows.reduce((sum, row) => sum + row.orange, 0),
-    red: soulRows.reduce((sum, row) => sum + row.red, 0),
+    blue:
+      soulRows.reduce((sum, row) => sum + Math.max(0, row.blue), 0) +
+      Math.max(0, walletCurrencies.soul_blue ?? 0),
+    purple:
+      soulRows.reduce((sum, row) => sum + Math.max(0, row.purple), 0) +
+      Math.max(0, walletCurrencies.soul_purple ?? 0),
+    orange:
+      soulRows.reduce((sum, row) => sum + Math.max(0, row.orange), 0) +
+      Math.max(0, walletCurrencies.soul_orange ?? 0),
+    red:
+      soulRows.reduce((sum, row) => sum + Math.max(0, row.red), 0) +
+      Math.max(0, walletCurrencies.soul_red ?? 0),
   };
   const orangeSoulCount = soulCounts.orange;
   const conditionById = new Map(
@@ -1686,16 +1717,16 @@ export async function getGeneralQuestsState(
     );
   }
   // ref: v2 文档 Q-03：链开放状态由 wp9_claims(general_quest) 推导（默认开放 guanyu，终步领取后解锁下一链）。
-  const fairyChainStates = await getOrangeFairyChainStates(repos, playerId);
+  const fairyChainStates = await getOrangeFairyChainStates(repos, playerId, loadedTables);
   const chainOpenByKey = new Map<string, boolean>(
     fairyChainStates.map((row) => [row.id as string, row.status !== 'locked']),
   );
-  const balanceForCondition = async (param0: number | null): Promise<number> => {
+  const balanceForCondition = (param0: number | null): number => {
     // ref: js-origin/source/Assembly-CSharp/GeneralQuestUI.cs:255-275（type1 资源映射：4 钱币 / 38-41 四色魂）
     if (param0 === 4) return Math.max(0, player.copper);
     const color = param0 !== null ? soulColorForTreasure(param0) : null;
     if (!color) return 0;
-    return totalSoulCount(repos, playerId, color);
+    return soulCounts[color];
   };
   const sortedGeneralQuests = data.tables.general_quests
     .filter((row) => row.active !== false)
@@ -1730,11 +1761,14 @@ export async function getGeneralQuestsState(
       let required = Math.max(1, info.requiredProgress);
       let met = false;
       if (info.conditionType === 1) {
-        const have = await balanceForCondition(info.param0);
+        const have = balanceForCondition(info.param0);
         progress = Math.min(required, have);
         met = have >= required;
       } else if (info.conditionType === 2) {
-        progress = info.param0 !== null && ownedGeneralIds.includes(info.param0) ? required : 0;
+        progress =
+          info.param0 !== null && ownedGeneralIds.includes(canonicalizeHeroGid(info.param0))
+            ? required
+            : 0;
         met = progress >= required;
       } else if (info.conditionType === 3) {
         requiresBattle = true;
@@ -1742,7 +1776,7 @@ export async function getGeneralQuestsState(
         // ref: GeneralQuestUI.cs:221-238 check_camp：该战役全部 troop 的 (star_level & 2) !== 0 才算「全部挑战徽章」。
         const badge =
           info.param0 !== null
-            ? await getOrangeIllusionCampaignBadgeProgress(repos, playerId, info.param0)
+            ? await getOrangeIllusionCampaignBadgeProgress(repos, playerId, info.param0, loadedTables)
             : { cleared: 0, total: 0, allBadges: false };
         progress = badge.cleared;
         required = Math.max(1, badge.total);
@@ -2046,15 +2080,23 @@ export async function grantPremiumGeneralAward(
 ): Promise<{ reward: Reward; unlockedHeroTemplateId: string | null }> {
   const awardGid = canonicalizeHeroGid(award.templateId);
   const templateId = `hero_gen_${awardGid}`;
+  const heroDef = loadedTables.heroesById.get(templateId);
+  // ref: data/tables/seed/game-config.json growth.duplicateFragments（与 phase5.ts:202 全仓统一折算口径）
+  const fragmentsPerCopy =
+    loadedTables.gameConfig.growth.duplicateFragments.find(
+      (entry) => entry.quality === heroDef?.quality,
+    )?.amount ?? 20;
+  const copies = Math.max(1, Math.floor(award.amount));
   const existing = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
   if (existing) {
-    await repos.p5.fragments.add(playerId, templateId, award.amount, now);
+    const fragmentAmount = fragmentsPerCopy * copies;
+    await repos.p5.fragments.add(playerId, templateId, fragmentAmount, now);
     return {
       reward: {
         type: 'CURRENCY',
         currencyId: `hero_fragment:${templateId}`,
         currencyLabel: `${award.label}碎片`,
-        amount: award.amount,
+        amount: fragmentAmount,
       },
       unlockedHeroTemplateId: null,
     };
@@ -2066,8 +2108,8 @@ export async function grantPremiumGeneralAward(
     awardGid,
     now,
   );
-  if (award.amount > 1) {
-    await repos.p5.fragments.add(playerId, unlocked, award.amount - 1, now);
+  if (copies > 1) {
+    await repos.p5.fragments.add(playerId, unlocked, fragmentsPerCopy * (copies - 1), now);
   }
   return {
     reward: {
@@ -2183,7 +2225,7 @@ export async function handleGeneralQuestAction(
   if (conditions.length === 0) throw appError('PREREQUISITE_NOT_MET', '任务条件配置缺失');
 
   // ref: v2 文档 Q-03：链未开放时直接调 API 领取必须拒绝（状态由 wp9_claims general_quest 终步推导）。
-  const fairyChainStates = await getOrangeFairyChainStates(repos, playerId);
+  const fairyChainStates = await getOrangeFairyChainStates(repos, playerId, loadedTables);
   const chainState = fairyChainStates.find((row) => (row.id as string) === chain.key);
   if (chainState && chainState.status === 'locked') {
     throw appError('PREREQUISITE_NOT_MET', `神将任务链「${chain.generalName}」尚未开放`);
@@ -2238,7 +2280,7 @@ export async function handleGeneralQuestAction(
       // ref: GeneralQuestUI.cs:221-238 check_camp：全部节点 star_level 含 bit1(2) 才能领任务奖励。
       const badge =
         info.param0 !== null
-          ? await getOrangeIllusionCampaignBadgeProgress(repos, playerId, info.param0)
+          ? await getOrangeIllusionCampaignBadgeProgress(repos, playerId, info.param0, loadedTables)
           : { cleared: 0, total: 0, allBadges: false };
       if (!badge.allBadges) {
         throw appError(
@@ -2305,7 +2347,7 @@ export async function handleGeneralQuestAction(
   let unlockedHeroTemplateId: string | null = null;
   let reputationGained = 0;
   const reward = data.tables.general_quest_rewards.find((row) => row.idgeneral_quest === quest.id);
-  if (reward?.param0) {
+  if ((reward?.treasure_type === undefined || reward.treasure_type === 0) && reward?.param0) {
     unlockedHeroTemplateId = await unlockGeneralTemplate(
       repos,
       loadedTables,
@@ -2324,7 +2366,7 @@ export async function handleGeneralQuestAction(
   // ref: v2 文档 Q-03：领取 final 终步（任务 5/10/15）时按链配置返回 endgen（下一位神将模板 ID，无后续为 0）。
   let endgen = 0;
   if (quest.final) {
-    const statesAfter = await getOrangeFairyChainStates(repos, playerId);
+    const statesAfter = await getOrangeFairyChainStates(repos, playerId, loadedTables);
     const currentAfter = statesAfter.find((row) => row.id === chain.key);
     const nextChain = statesAfter.find((row) => row.id === currentAfter?.nextChainId);
     endgen = nextChain?.generalTemplateId ?? 0;

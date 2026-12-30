@@ -9,8 +9,10 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 export const EMERGENCY_REFRESH_HOURS = [8, 12, 17, 21] as const;
-export const ACTIVITY_CHEST_SCORE_CAP = 200;
-export const ACTIVITY_BASE_LEVEL_RATE = 200;
+// ref: js-origin/extracted/tables/device/activity_ranks.json（4 档 req=10/50/80/100）
+// & device/activity_rewardrates.json（1..14 级 rate=100）& ActivityUI.cs:323-325（rate / 100）
+export const ACTIVITY_CHEST_SCORE_CAP = 100;
+export const ACTIVITY_BASE_LEVEL_RATE = 100;
 
 export function utcDateKey(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 10);

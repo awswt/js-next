@@ -41,6 +41,7 @@ import {
   consumeTotalSoul,
   deductPremiumGrants,
   grantPremiumGeneralAward,
+  totalSoulCount,
 } from './hero-systems.js';
 import { grantWp10ArtifactInstance } from './wp10-instance-grants.js';
 import { loadWp9Tables } from './wp9-modifier-loader.js';
@@ -178,10 +179,11 @@ function selectRows(data: Wp9HeroSystemsTablesData, line: PremiumQuestLineId): P
 }
 
 /**
- * 待产品拍板（P2-11 / P-02 #4）：premium_quests id=9
- * （need_treasure=254×7 → award_treasure=36 法宝 param=31 ×1）未接入 steps。
- * 原版 PremiumUI.cs:3410-3413 在 quest69==4 || VIPLEVEL>=7 时另渲染第 5 条并走 cs_zhaoyun_quest_new；
- * 254 对应计数来源（SCZhaoyunQuest* 回包字段）尚无定论，当前不新造钱包键、不伪造计数，待产品确认后再实现。
+ * 原版 id=9（need_treasure=254, need_amount=7 → award_treasure=36 法宝 param=31 ×1）边界说明：
+ * ref: js-origin/source/Assembly-CSharp/PremiumUI.cs:6078-6090（checkZiLongFaBao: quest69 == 5；
+ * checkZiLongFaBaoAward: VIPLEVEL >= 7）& :6656-6670（DrawZiLongFaBao_phone 展示 artifact31 并走 0x376 领奖）。
+ * 该档位于赵云主线 5 步（premium_general_quests quest_maxstep=5，id=4..8）完成之后的独立 VIP7 领取入口，
+ * 不混入主线 steps 切片（避免破坏 totalSteps=5 契约），待产品确认入口形态后独立接入。
  */
 function resolveLineDef(
   data: Wp9HeroSystemsTablesData,
@@ -398,13 +400,6 @@ async function writeProgress(
   }
 }
 
-function totalSouls(
-  rows: ReadonlyArray<{ blue: number; purple: number; orange: number; red: number }>,
-  color: 'blue' | 'purple' | 'orange' | 'red',
-): number {
-  return rows.reduce((sum, row) => sum + Math.max(0, Math.floor(row[color] ?? 0)), 0);
-}
-
 /**
  * 通用发奖（P-02）：
  * - award_treasure 缺省/0 且 award_param>0 → 发武将 hero_gen_${award_param}；
@@ -551,8 +546,7 @@ async function consumeSoulCost(
   amount: number,
   now: number,
 ): Promise<void> {
-  const rows = await repos.wp9.souls.listByPlayer(playerId);
-  const have = totalSouls(rows, color);
+  const have = await totalSoulCount(repos, playerId, color);
   if (have < amount) {
     const label = color === 'purple' ? '紫魂' : '橙魂';
     throw appError('INSUFFICIENT_RESOURCES', `${label}不足（需要 ${amount}，当前 ${have}）`);
@@ -813,7 +807,7 @@ export async function payPremiumQuestWithGold(
 
 /**
  * P-04 紫将奖池：单字段 purple_gen_award 0..3，每次只领下一档 num；
- * 资格 N = 拥有橙将及以上（quality GOLD/RED/GOD，原版 color>=4）的武将数量，N >= num 可领。
+ * 资格 N = 拥有金将及以上（quality GOLD/RED/GOD，原版 color>=4）的武将数量，N >= num 可领。
  * P2-15：里程碑为账号级，不隶属 mingyue/zhaoyun 任何一线，不解析 line、不读/写任务线进度；
  * 兼容路由 POST /premium-quests/:line/claim 传入的 line 被忽略。
  */
@@ -844,7 +838,7 @@ export async function claimPremiumPurple(
     if (milestone.ownedEligibleGenerals < nextTier.num) {
       throw appError(
         'PREREQUISITE_NOT_MET',
-        `拥有橙将及以上武将 ${milestone.ownedEligibleGenerals} 名，领取第 ${nextTier.num} 档需要 ${nextTier.num} 名`,
+        `拥有金将及以上武将 ${milestone.ownedEligibleGenerals} 名，领取第 ${nextTier.num} 档需要 ${nextTier.num} 名`,
       );
     }
     if (await hasClaim(tx, playerId, PREMIUM_CLAIM_KIND_PURPLE, String(nextTier.num))) {

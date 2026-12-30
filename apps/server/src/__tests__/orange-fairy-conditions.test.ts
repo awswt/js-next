@@ -125,6 +125,23 @@ describe('evaluateOrangeFairyCondition 节点条件（审计 P2-6）', () => {
         tables,
       ),
     ).toBe(false);
+    // 正：param0=0 对应主角 hero_main（TooltipDraw_FairyCond.cs:30-32）
+    expect(
+      evaluateOrangeFairyCondition(
+        { sourceId: 1, conditionType: 2, param0: 0 },
+        contextOf([{ id: 'u-main', templateId: 'hero_main' }]),
+        report,
+        tables,
+      ),
+    ).toBe(true);
+    expect(
+      evaluateOrangeFairyCondition(
+        { sourceId: 1, conditionType: 2, param0: 0 },
+        contextOf([{ id: 'u-67', templateId: 'hero_gen_67' }]),
+        report,
+        tables,
+      ),
+    ).toBe(false);
     expect(
       evaluateOrangeFairyCondition(
         { sourceId: 1, conditionType: 2, param0: 999 },
@@ -189,7 +206,8 @@ describe('evaluateOrangeFairyCondition 节点条件（审计 P2-6）', () => {
         tables,
       ),
     ).toBe(false);
-    // 反：我方有阵亡（友军 u-15 alive=false），即使指定武将无伤也应拒绝
+    // 正：友军阵亡但指定武将 u-67 未受伤 → 原版 campaign_condition_types#4 仅要求「{0}必须出战，并且未受到任何伤害」，
+    // 全队无阵亡属于完美徽章 bit2（texts.json#328），不在 type4 额外收紧。
     expect(
       evaluateOrangeFairyCondition(
         cond,
@@ -203,7 +221,7 @@ describe('evaluateOrangeFairyCondition 节点条件（审计 P2-6）', () => {
         }),
         tables,
       ),
-    ).toBe(false);
+    ).toBe(true);
     // 反：未知武将模板
     expect(
       evaluateOrangeFairyCondition({ sourceId: 1, conditionType: 4, param0: 999 }, ctx, makeReport(), tables),

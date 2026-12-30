@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
-const DEFAULT_ORIGIN = 'E:/google/workspace/js/js-origin/extracted/tables/device';
+const DEFAULT_ORIGIN = path.resolve(REPO_ROOT, '../js-origin/extracted/tables/device');
 const DEFAULT_OUT = path.join(REPO_ROOT, 'data/tables/seed/divinity-mine.json');
 
 function argValue(flag) {

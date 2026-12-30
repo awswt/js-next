@@ -22,6 +22,7 @@ import {
   PremiumQuestStateResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
+import { createRepositories } from '../db/repositories.js';
 
 const JWT_SECRET = 'premium-quests-unified-test-secret-0123456789';
 const ADMIN_KEY = 'premium-quests-unified-test-admin-key';
@@ -906,5 +907,79 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
       else process.env.WP9_TABLES_FILE = previousWp9File;
       await rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('B-P1-1 重复终奖按 game-config.json duplicateFragments（GOD=120）折算碎片，且通用账本紫魂可直接缴纳', async () => {
+    // ref: data/tables/seed/game-config.json growth.duplicateFragments（GOD=120，与 phase5.ts:202 一致）
+    // ref: device/premium_quests.json id=3 {need_treasure:39(紫魂)×6000, award_param:211(明月仙子 GOD)}
+    const app = await makeApp();
+    const guest = await createGuest(app);
+    await insertHero(app, guest.playerId, 'hero_gen_211');
+    await adminGrant(app, guest.playerId, [
+      { type: 'COPPER', amount: 100_000 },
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 200 },
+      // 模拟商店/活动发放到 wp7_player_currencies 的紫魂，验证无需手工写 wp9_hero_souls 即可消耗
+      { type: 'CURRENCY', currencyId: 'soul_purple', amount: 6000 },
+    ]);
+
+    expect((await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance')).statusCode).toBe(200);
+    expect((await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance')).statusCode).toBe(200);
+    const step3Res = await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance');
+    expect(step3Res.statusCode, step3Res.body).toBe(200);
+    const step3 = PremiumQuestActionResponseSchema.parse(step3Res.json());
+    expect(step3.rewards).toEqual([
+      {
+        type: 'CURRENCY',
+        currencyId: 'hero_fragment:hero_gen_211',
+        currencyLabel: '明月仙子碎片',
+        amount: 120,
+      },
+    ]);
+    expect(await getCurrency(app, guest.playerId, 'soul_purple')).toBe(0);
+    const fragmentRows = await app.context.db.withTransaction((tx) =>
+      createRepositories(tx).p5.fragments.listByPlayer(guest.playerId),
+    );
+    expect(fragmentRows.find((row) => row.templateId === 'hero_gen_211')?.quantity).toBe(120);
+  });
+
+  it('B-P2-4 边界收口：旧 premium-news 路由 404；赵云 id=8 无 gold_cost 拒绝元宝直领；紫将里程碑并发幂等', async () => {
+    const app = await makeApp();
+    const guest = await createGuest(app);
+
+    // 1. 已下线旧路由 POST /api/v1/general-quests/premium-news/claim → 404
+    const removed = await app.inject({
+      method: 'POST',
+      url: '/api/v1/general-quests/premium-news/claim',
+      headers: guest.headers,
+      payload: { newsId: 8 },
+    });
+    expect(removed.statusCode).toBe(404);
+
+    // 2. 赵云 id=8（第 5 步，gold_cost 缺省=0）调元宝直领 → 400 PREREQUISITE_NOT_MET
+    await adminGrant(app, guest.playerId, [
+      { type: 'VIP_GROWTH', amount: 1500 },
+      { type: 'GOLD', amount: 10_000 },
+    ]);
+    for (let i = 0; i < 4; i += 1) {
+      const r = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/gold');
+      expect(r.statusCode, r.body).toBe(200);
+    }
+    const id8Gold = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/gold');
+    expect(id8Gold.statusCode).toBe(400);
+    expect(id8Gold.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    // 3. 紫将里程碑并发 Promise.all（初始已有 2 名金将 + 插入 hero_gen_69 共 3 名 → 4 并发只成功 3 档、第 4 次 409）
+    await insertHero(app, guest.playerId, 'hero_gen_69');
+    const results = await Promise.all([
+      postAction(app, guest, '/api/v1/premium-quests/claim'),
+      postAction(app, guest, '/api/v1/premium-quests/claim'),
+      postAction(app, guest, '/api/v1/premium-quests/claim'),
+      postAction(app, guest, '/api/v1/premium-quests/claim'),
+    ]);
+    expect(results.map((r) => r.statusCode).sort((a, b) => a - b)).toEqual([200, 200, 200, 409]);
+    expect(await getCurrency(app, guest.playerId, 'purple_gen_award')).toBe(3);
+    expect(await getItemQuantity(app, guest.playerId, 'item_consumable_spirit_food')).toBe(10);
+    expect(await getItemQuantity(app, guest.playerId, 'item_mat_enhance_stone')).toBe(100);
+    expect(await getCurrency(app, guest.playerId, 'stone')).toBe(1000);
   });
 });

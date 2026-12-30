@@ -512,6 +512,26 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     });
     expect(firstRechargeDup.statusCode).toBe(409);
 
+    // ref: C-P0-1 device/first_recharge_award_news.json id=3 {treasure1_type:36, param0:26, param1:1, treasure2_type:-1, treasure2_param1:1, require_level:20}
+    // treasure2_type=-1 为空奖励槽哨兵，领奖必须跳过而非抛 500 INTERNAL_ERROR。
+    const levelUpRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/grant',
+      headers: { 'x-admin-key': ADMIN_KEY },
+      payload: { playerId: guest.playerId, rewards: [{ type: 'PLAYER_EXP', amount: 5_000_000 }] },
+    });
+    expect(levelUpRes.statusCode, levelUpRes.body).toBe(200);
+    const firstRechargeTier3 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/first-recharge/claim',
+      headers: headers(guest.token),
+      payload: { tierId: 3, track: 'news' },
+    });
+    expect(firstRechargeTier3.statusCode, firstRechargeTier3.body).toBe(200);
+    const tier3Body = P97ActionResponseSchema.parse(firstRechargeTier3.json());
+    expect(tier3Body.rawRewards).toHaveLength(1);
+    expect(tier3Body.rawRewards[0]).toMatchObject({ treasureType: 36, param0: 26, amount: 1 });
+
     const activate = await app.inject({
       method: 'POST',
       url: '/api/v1/events/liveops/funds/1/activate',

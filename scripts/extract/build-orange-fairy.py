@@ -5,7 +5,7 @@ Q-02 橙将幻境（campaigns.idcampaign_type = 13）配置确定性提取脚本
 真源（只读，js-origin 已解码 device 表；manifest.zigzagDecoded = true，禁止再 ZigZag）:
 - campaigns（9 部：258/259/260 关圣帝君、343/344/345 二郎真君、723/725/726 斗姆元君）
 - campaign_troops（节点 troopId/name/level/boss/start/next_troops）
-- campaign_troop_armys（敌阵；location 0..8 直接沿用，队长 9 号位 → 0..8 槽位 4）
+- campaign_troop_armys（敌阵；原表为 4×4 十六宫格 location 0..15，按槽位映射/回退折入 3×3 槽位 0..8）
 - campaign_troop_conditions（节点挑战条件，这 9 部全部 condition_type=2 指定武将）
 - campaign_troop_drops（节点三档奖励 star_level 0/1/2，默认 0）
 - campaign_drops（战役宝箱三档奖励 star_level 0/1/2，默认 0；
@@ -595,7 +595,7 @@ def build(source_dir: Path, origin_label: str) -> dict[str, Any]:
                     )
                 rewards: list[dict[str, Any]] = []
                 for row in tier_rows:
-                    if not _bool(row.get("certain", True)):
+                    if not _bool(row.get("certain", False)):
                         raise BuildError_Runtime(
                             f"{ctx}: campaign_troop_drops.id={row.get('id')} certain 非必定掉落，无法确定性发奖"
                         )

@@ -455,9 +455,9 @@ export async function trainSpirit(
     spiritFruit -= count;
     fruitTrainingCount += count;
   } else {
-    // 原版金币培养价格：SpiritUI.cs:487-488 用 buy_template(type=6) 按 gold_training_count+1 查表，
-    // 但原表 type=6 仅有 count 2/4/6 三行（100/400/1000 金币），首训等档位查无行、语义不可考，
-    // 故保持基线 10×count 不擅改（见交付报告「风险与待定」）。
+    // 原版金币培养价格：SpiritUI.cs:487-488 用 buy_template(type=6) 按 gold_training_count+1 查表
+    // （已解码 device/buy_templates.json type=6 共 4 行：1..1=25g、2..5=50g、6..20=75g、21..50=200g），
+    // 当前业务阶段保持基线 10×count 经济模型不变，不擅改既有定价。
     const goldCost = 10 * count;
     if (gold < goldCost) {
       throw appError('INSUFFICIENT_RESOURCES', `金币不足（需要 ${goldCost}，当前 ${gold}）`, {

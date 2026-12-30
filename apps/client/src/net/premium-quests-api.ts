@@ -37,8 +37,8 @@ export const premiumQuestsApi: PremiumQuestsApi = {
       schema: PremiumQuestActionResponseSchema,
     }),
 
-  claim: (line: PremiumQuestLineId): Promise<PremiumQuestActionResponse> =>
-    apiRequest(`/premium-quests/${line}/claim`, {
+  claim: (_line?: PremiumQuestLineId): Promise<PremiumQuestActionResponse> =>
+    apiRequest('/premium-quests/claim', {
       method: 'POST',
       body: {},
       schema: PremiumQuestActionResponseSchema,

@@ -627,11 +627,11 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
     );
-    // ref: P1-2 / P-04 解锁条件 = 橙将及以上武将数（原版 color>=4）> 已领档位数；1 不大于 1 → 拒绝领取
+    // ref: P1-2 / P-04 解锁条件 = 金将及以上武将数（GOLD/RED/GOD，原版 color>=4）> 已领档位数；1 不大于 1 → 拒绝领取
     expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
     expect(html).toContain('暂不可领取紫将里程碑奖励');
     expect(html).toContain('当前已领 1 档');
-    expect(html).toContain('拥有橙将及以上武将 1 名');
+    expect(html).toContain('拥有金将及以上武将 1 名');
     expect(html).not.toContain('紫品及以上');
   });
 
@@ -746,16 +746,24 @@ describe('Wave 6C 客户端网络层 · 路径 / 方法 / 请求体 / Zod Schema
     });
 
     for (const line of ['mingyue', 'zhaoyun'] as const) {
-      for (const action of ['advance', 'gold', 'claim'] as const) {
+      for (const action of ['advance', 'gold'] as const) {
         apiRequestMock.mockClear();
-    await premiumQuestsApi[action](line);
-        // ref: T6C-8 端点 POST /premium-quests/:line/{advance,gold,claim} + PremiumQuestActionResponseSchema
+        await premiumQuestsApi[action](line);
+        // ref: P-01 端点 POST /premium-quests/:line/{advance,gold} + PremiumQuestActionResponseSchema
         expect(apiRequestMock).toHaveBeenCalledWith(`/premium-quests/${line}/${action}`, {
           method: 'POST',
           body: {},
           schema: PremiumQuestActionResponseSchema,
         });
       }
+      apiRequestMock.mockClear();
+      await premiumQuestsApi.claim(line);
+      // ref: P-04 账号级里程碑统一调用 POST /premium-quests/claim
+      expect(apiRequestMock).toHaveBeenCalledWith('/premium-quests/claim', {
+        method: 'POST',
+        body: {},
+        schema: PremiumQuestActionResponseSchema,
+      });
     }
   });
 });

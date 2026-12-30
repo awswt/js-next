@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Wp9BonusBundle,
   Wp9BondStateResponse,
@@ -224,6 +224,10 @@ export function Wp9OrangeQuestSection() {
     useState<Wp9GeneralQuestsResponse['chains'][number]['key']>('guanyu');
   const [error, setError] = useState<string | null>(null);
   const pushToast = useUiStore((state) => state.pushToast);
+  const fairyModalOpen = useUiStore((state) =>
+    state.modalStack.some((entry) => entry.type === 'orange-fairy'),
+  );
+  const prevFairyModalOpenRef = useRef(fairyModalOpen);
 
   const load = useCallback(() => {
     setError(null);
@@ -236,6 +240,14 @@ export function Wp9OrangeQuestSection() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 从幻境挑战弹窗返回时自动刷新神将任务徽章与橙魂余额。
+  useEffect(() => {
+    if (prevFairyModalOpenRef.current && !fairyModalOpen) {
+      void load();
+    }
+    prevFairyModalOpenRef.current = fairyModalOpen;
+  }, [fairyModalOpen, load]);
 
   /**
    * P-01：高级招募（明月/赵云）已统一并入 /api/v1/premium-quests 活动面板，本区块只保留橙将链。

@@ -1,7 +1,7 @@
 /**
  * WP0 原版战斗内核 30 表快照 — Zod 单一数据源。
  *
- * 字段名保持 `js-origin/extracted/tables/device` 原样（包括 `aritfact_value` 等历史拼写），
+ * 字段名保持 `raw_assets/_decoded_tables.pkl` 原样（包括 `aritfact_value` 等历史拼写，待 D-05 专项迁移至 device），
  * 仅对真实存在的字段建模；源表中部分行缺失的键在 Schema 中为 optional，
  * 不补造默认值。数据文件：data/tables/seed/battle-parity.json。
  */

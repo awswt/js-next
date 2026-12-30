@@ -70,15 +70,18 @@ describe('WP5 quests parity seed and deterministic clocks', () => {
     expect(newbieQuestTarget({ newbie_quest_type: 7, param0: 52 })).toBe(52);
     expect(newbieQuestTarget({ newbie_quest_type: 2, param0: 99 })).toBe(1);
 
+    // ref: device/activity_rewardrates.json（1..14 级 rate=100）、device/activity_ranks.json（max=100）
+    // & ActivityUI.cs:323-325（num2 = num2 * rate / 100）
     const rates = [
-      { id: 1, rate: 200 },
-      { id: 50, rate: 400 },
-      { id: 110, rate: 1200 },
+      { id: 1, rate: 100 },
+      { id: 50, rate: 200 },
+      { id: 110, rate: 600 },
     ];
-    expect(activityLevelRate(1, rates)).toBe(200);
-    expect(activityLevelRate(50, rates)).toBe(400);
-    expect(activityLevelRate(999, rates)).toBe(1200);
-    expect(scaleActivityReward(20000, 600)).toBe(60000);
-    expect(ACTIVITY_CHEST_SCORE_CAP).toBe(200);
+    expect(activityLevelRate(1, rates)).toBe(100);
+    expect(activityLevelRate(50, rates)).toBe(200);
+    expect(activityLevelRate(999, rates)).toBe(600);
+    expect(scaleActivityReward(20000, 100)).toBe(20000);
+    expect(scaleActivityReward(20000, 300)).toBe(60000);
+    expect(ACTIVITY_CHEST_SCORE_CAP).toBe(100);
   });
 });
