@@ -42,6 +42,13 @@ import {
   Wp13PointRaceClaimResponseSchema,
   Wp13PointRaceStateResponseSchema,
   Wp13RescueChallengeResponseSchema,
+  Wp13RescueDailyBonusResponseSchema,
+  Wp13RescueOneClickResponseSchema,
+  Wp13RescueQuestBuyResponseSchema,
+  Wp13RescueRefreshResponseSchema,
+  Wp13RescueResourceExchangeResponseSchema,
+  Wp13RescueShopBuyResponseSchema,
+  Wp13RescueStateResponseSchema,
   Wp13TeamfightCommandResponseSchema,
   Wp13TeamfightShopBuyResponseSchema,
   Wp13TeamfightSignResponseSchema,
@@ -90,6 +97,13 @@ async function copperOf(guest: Guest): Promise<number> {
   expect(res.statusCode).toBe(200);
   const body = JSON.parse(res.body) as { player: { copper: number } };
   return body.player.copper;
+}
+
+async function goldOf(guest: Guest): Promise<number> {
+  const res = await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers });
+  expect(res.statusCode).toBe(200);
+  const body = JSON.parse(res.body) as { player: { gold: number } };
+  return body.player.gold;
 }
 
 beforeAll(async () => {
@@ -486,7 +500,9 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
         headers: player.headers,
       }),
     );
-    expect(afterIncome.profile?.resource).toBe(9240);
+    // ref: js-origin/extracted/tables/device/nation_city_templates.json id=1 resource=60（int/Z 已解码逻辑值）
+    //      原版 1 分钟产出 60；9000 + 60*2 = 9120（原断言 9240 源于旧种子 ZigZag 双编码的 120）
+    expect(afterIncome.profile?.resource).toBe(9120);
   });
 
   it('天梯：匹配积分、请求重放幂等与日/赛季奖励防重', async () => {
@@ -982,11 +998,19 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
         payload: {},
       }),
     );
+    // ref: RescueUI.cs:1336-1372 / Database/Character.cs:3593-3621：仅胜利时按 bonus_level 发放信物
     expect(result.battleReport.summary.winnerSide === 'PLAYER').toBe(result.won);
     expect(result.battleReport.seed).toBe(result.seed);
     expect(result.state.quests.find((quest) => quest.id === 1)?.cleared).toBe(result.won);
     expect(result.tokenGained > 0).toBe(result.won);
-    expect(result.rewards.length > 0).toBe(true);
+    expect(result.rewards).toHaveLength(result.won ? 1 : 0);
+    if (result.won) {
+      expect(result.rewards[0]).toMatchObject({
+        type: 'CURRENCY',
+        currencyId: `rescue_token_${result.tokenType}`,
+        amount: result.tokenGained,
+      });
+    }
     const replayRows = await app.context.db.client.execute({
       sql: 'SELECT stage_id, report_json FROM battle_replays WHERE id = ? AND player_id = ?',
       args: [result.replayId, player.playerId],
@@ -994,6 +1018,232 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     expect(replayRows.rows[0]).toMatchObject({
       stage_id: 'wp13_rescue:2026-12-22:1',
     });
+  });
+
+  it('驰援升星刷新、再战、一键完成与购买任务按原版扣费与门槛', async () => {
+    const player = await createGuest();
+    const state = parse(
+      Wp13RescueStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp13/rescue/state', headers: player.headers }),
+    );
+    // ref: rescue_settingss id=1（refight_free_times=2, refresh_free_times=3, one_click_vip_require=6, gold_one_click=2000, gold_refresh=60, gold_refight=10）
+    expect(state.quests).toHaveLength(12);
+    expect(state.refreshFreeRemaining).toBe(3);
+    expect(state.refightFreeRemaining).toBe(2);
+    expect(state.oneClick).toEqual({ vipRequired: 6, vipLevel: 0, allowed: false, goldCost: 2000 });
+    // ref: rescue_bonus_templates level1: number 200/400/600 → 区间 200..600
+    expect(state.quests.find((q) => q.id === 1)).toMatchObject({
+      bonusLevel: 1,
+      bonusMin: 200,
+      bonusMax: 600,
+      stars: 1,
+      tier: 1,
+    });
+
+    const goldBefore = await goldOf(player);
+    const refreshed = parse(
+      Wp13RescueRefreshResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/wp13/rescue/refresh', headers: player.headers, payload: {} }),
+    );
+    // ref: RescueUI.cs:505-527 / 1306-1309：免费刷新不扣金币且消耗 1 次免费次数
+    expect(refreshed.goldCost).toBe(0);
+    expect(refreshed.freeUsed).toBe(1);
+    expect(refreshed.state.refreshFreeRemaining).toBe(2);
+    expect(await goldOf(player)).toBe(goldBefore);
+
+    const goldRefresh = parse(
+      Wp13RescueRefreshResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/refresh',
+        headers: player.headers,
+        payload: { isGold: true },
+      }),
+    );
+    // ref: rescue_settingss.gold_refresh=60 / RescueUI.cs:509,525
+    expect(goldRefresh.goldCost).toBe(60);
+    expect(goldRefresh.freeUsed).toBe(1);
+    expect(await goldOf(player)).toBe(goldBefore - 60);
+
+    const refightUncleared = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/quests/1/refight',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(refightUncleared.statusCode).toBe(400);
+
+    const oneClickDenied = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/one-click',
+      headers: player.headers,
+      payload: {},
+    });
+    // ref: RescueUI.cs:530-538：VIP<6 提示不可用且不扣费
+    expect(oneClickDenied.statusCode).toBe(400);
+    expect(await goldOf(player)).toBe(goldBefore - 60);
+
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET vip_level = 6 WHERE id = ?',
+      args: [player.playerId],
+    });
+    const goldBeforeOneClick = await goldOf(player);
+    const oneClick = parse(
+      Wp13RescueOneClickResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/wp13/rescue/one-click', headers: player.headers, payload: {} }),
+    );
+    // ref: RescueUI.cs:528-541 / 1534-1536：VIP>=6 扣 gold_one_click=2000，标记全部关卡通关且不另发信物
+    expect(oneClick.goldCost).toBe(2000);
+    expect(oneClick.clearedQuestIds).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(oneClick.state.quests.every((q) => q.cleared)).toBe(true);
+    expect(oneClick.state.dailyClaimable).toBe(true);
+    expect(oneClick.state.tokens).toEqual({ green: 0, blue: 0, purple: 0, orange: 0 });
+    expect(await goldOf(player)).toBe(goldBeforeOneClick - 2000);
+
+    const oneClickAgain = parse(
+      Wp13RescueOneClickResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/wp13/rescue/one-click', headers: player.headers, payload: {} }),
+    );
+    // 已全部通关：不扣费幂等返回
+    expect(oneClickAgain.goldCost).toBe(0);
+    expect(oneClickAgain.clearedQuestIds).toEqual([]);
+    expect(await goldOf(player)).toBe(goldBeforeOneClick - 2000);
+
+    // 购买任务：rescue_resource_template quality1 quest_cost=100（RescueUI.cs:680-690）
+    const tier1Quest = oneClickAgain.state.quests.find((q) => q.tier === 1);
+    expect(tier1Quest).toBeDefined();
+    const goldBeforeBuy = await goldOf(player);
+    const bought = parse(
+      Wp13RescueQuestBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/quests/buy',
+        headers: player.headers,
+        payload: { qualityId: 1 },
+      }),
+    );
+    expect(bought.goldCost).toBe(100);
+    expect(bought.qualityId).toBe(1);
+    expect(bought.questId).toBe(tier1Quest?.id);
+    expect(bought.state.quests.find((q) => q.id === bought.questId)?.cleared).toBe(false);
+    expect(await goldOf(player)).toBe(goldBeforeBuy - 100);
+
+    const invalidQuality = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/quests/buy',
+      headers: player.headers,
+      payload: { qualityId: 5 },
+    });
+    expect(invalidQuality.statusCode).toBe(400);
+  });
+
+  it('驰援每日嘉奖、商店购买与信物兑换按原版信物账本结算', async () => {
+    const player = await createGuest();
+    await app.inject({ method: 'GET', url: '/api/v1/wp13/rescue/state', headers: player.headers });
+    // 预置普通关 1..10 通关（本用例聚焦每日嘉奖与商店，避开战斗随机性）
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_rescue_profiles SET cleared_json = ? WHERE player_id = ?',
+      args: [JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), player.playerId],
+    });
+    const daily = parse(
+      Wp13RescueDailyBonusResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/wp13/rescue/claim-daily', headers: player.headers, payload: {} }),
+    );
+    // ref: rescue_daily_bonuss day1 {treasure_type:80, param1:4000}
+    expect(daily.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'rescue_token_green', amount: 4000 },
+    ]);
+    expect(daily.state.tokens.green).toBe(4000);
+    expect(daily.state.dailyClaimed).toBe(true);
+    const dailyAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/claim-daily',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(dailyAgain.statusCode).toBe(409);
+
+    // ref: rescue_shop_items id50 {cost:100, cost_treasure_type:80, treasure_type:4, param1:10000}
+    const shopBuy = parse(
+      Wp13RescueShopBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/shop/buy',
+        headers: player.headers,
+        payload: { itemId: 50 },
+      }),
+    );
+    expect(shopBuy.cost).toEqual({ treasure_type: 80, amount: 100 });
+    expect(shopBuy.rewards).toEqual([{ type: 'COPPER', amount: 10000 }]);
+    expect(shopBuy.state.tokens.green).toBe(3900);
+    expect(shopBuy.bought).toBe(1);
+
+    // ref: rescue_resource_templates quality2 vaule=2 / quality1 vaule=1 → 2 蓝换 4 绿
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_rescue_profiles SET tokens_json = ? WHERE player_id = ?',
+      args: [JSON.stringify({ green: 3900, blue: 5, purple: 0, orange: 0 }), player.playerId],
+    });
+    const exchange = parse(
+      Wp13RescueResourceExchangeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/exchange',
+        headers: player.headers,
+        payload: { qualityId: 2, times: 2 },
+      }),
+    );
+    expect(exchange.cost).toEqual({ treasure_type: 81, amount: 2 });
+    expect(exchange.bonus).toEqual({ treasure_type: 80, amount: 4 });
+    expect(exchange.state.tokens).toEqual({ green: 3904, blue: 3, purple: 0, orange: 0 });
+    expect(exchange.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'rescue_token_green', amount: 4 },
+    ]);
+
+    // 负向：信物不足拒绝（rescue_shop_items id50 需要 100 绿）
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_rescue_profiles SET tokens_json = ? WHERE player_id = ?',
+      args: [JSON.stringify({ green: 50, blue: 0, purple: 0, orange: 0 }), player.playerId],
+    });
+    const insufficient = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/shop/buy',
+      headers: player.headers,
+      payload: { itemId: 50 },
+    });
+    expect(insufficient.statusCode).toBe(400);
+
+    // ref: rescue_shop_items id63 {cost:10000, cost_treasure_type:80, purchase_limit:1, treasure_type:4, param1:1200000}
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_rescue_profiles SET tokens_json = ? WHERE player_id = ?',
+      args: [JSON.stringify({ green: 20000, blue: 0, purple: 0, orange: 0 }), player.playerId],
+    });
+    const limitFirst = parse(
+      Wp13RescueShopBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/shop/buy',
+        headers: player.headers,
+        payload: { itemId: 63 },
+      }),
+    );
+    expect(limitFirst.bought).toBe(1);
+    expect(limitFirst.state.tokens.green).toBe(10000);
+    expect(limitFirst.rewards).toEqual([{ type: 'COPPER', amount: 1200000 }]);
+    const limitSecond = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/shop/buy',
+      headers: player.headers,
+      payload: { itemId: 63 },
+    });
+    expect(limitSecond.statusCode).toBe(409);
+
+    const badItem = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/shop/buy',
+      headers: player.headers,
+      payload: { itemId: 99999 },
+    });
+    expect(badItem.statusCode).toBe(404);
   });
 
   it('神将榜投影与冠军宝箱领取防重', async () => {

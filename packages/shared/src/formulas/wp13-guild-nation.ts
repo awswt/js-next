@@ -779,32 +779,7 @@ export function pointRacePointsDelta(input: {
   return Math.max(10, 22 + underdog + (input.seed % 9));
 }
 
-/* ---------------------------- 驰援 / 团战 ------------------------------- */
-
-export type RescueTokenKey = 'green' | 'blue' | 'purple' | 'orange';
-
-export function rescueTokenForQuest(questId: number): RescueTokenKey {
-  const index = Math.max(0, Math.floor(questId) - 1) % 4;
-  return (['green', 'blue', 'purple', 'orange'] as const)[index]!;
-}
-
-export function rescueTokenGain(questId: number): number {
-  const id = Math.max(1, Math.floor(questId));
-  return 4 + (id % 4) + Math.floor(id / 4);
-}
-
-export function rescueDailyRewards(tokens: Record<RescueTokenKey, number>): Reward[] {
-  const total =
-    Math.max(0, tokens.green) +
-    Math.max(0, tokens.blue) * 2 +
-    Math.max(0, tokens.purple) * 3 +
-    Math.max(0, tokens.orange) * 4;
-  if (total <= 0) return [];
-  return compactRewards([
-    reward('COPPER', 1000 + total * 60),
-    reward('SPIRIT', 5 + Math.floor(total / 6)),
-  ]);
-}
+/* ---------------------------- 团战 / 争霸赛 ------------------------------ */
 
 export function teamfightRankRewards(rank: number, rows: readonly Row[]): Reward[] {
   const safeRank = Math.max(1, Math.floor(rank));

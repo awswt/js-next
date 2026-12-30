@@ -64,6 +64,8 @@ export * from './formulas/wp10-instance-rewards.js';
 export * from './formulas/wp11-pve.js';
 export * from './formulas/wp12-content.js';
 export * from './formulas/wp13-guild-nation.js';
+export * from './formulas/wp13-rescue.js';
+export * from './formulas/wp13-nation-rewards.js';
 export * from './formulas/wp14a-godlist-world.js';
 export * from './formulas/wp14b-social-events.js';
 export * from './battle/types.js';

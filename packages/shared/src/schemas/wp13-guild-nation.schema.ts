@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { BattleReportSchema } from '../battle/types.js';
 import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './api.schema.js';
+import { RewardSchema } from './tables.schema.js';
 
 const Id = z.string().min(1).max(128);
 const NonNegInt = z.number().int().min(0);
@@ -309,6 +310,9 @@ export const Wp13NationStateResponseSchema = z.object({
   myWins: NonNegInt,
   myLosses: NonNegInt,
   ownedCityCount: NonNegInt,
+  cardSets: z
+    .array(z.object({ setId: PosInt, cardIds: z.array(PosInt) }).strict())
+    .optional(),
 });
 export type Wp13NationStateResponse = z.infer<typeof Wp13NationStateResponseSchema>;
 
@@ -333,6 +337,8 @@ export const Wp13NationBattleResponseSchema = z.object({
   usedCards: z.array(PosInt).optional(),
   battleReport: BattleReportSchema.optional(),
   replayId: Id.optional(),
+  eventBonusContribution: NonNegInt.optional(),
+  eventBonusReputation: NonNegInt.optional(),
   playerState: PlayerStateResponseSchema,
 });
 export type Wp13NationBattleResponse = z.infer<typeof Wp13NationBattleResponseSchema>;
@@ -402,6 +408,161 @@ export const Wp13NationGarrisonResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type Wp13NationGarrisonResponse = z.infer<typeof Wp13NationGarrisonResponseSchema>;
+
+/* ------------------------- 国家荣耀抽卡（FameHallUI） --------------------- */
+
+export const Wp13NationFameItemSchema = z.object({
+  id: PosInt,
+  idChest: PosInt,
+  param0: NonNegInt,
+  param1: NonNegInt,
+  treasureType: NonNegInt,
+  fragment: NonNegInt,
+  fragmentMax: NonNegInt,
+  isWhole: z.boolean(),
+  isSpecial: z.boolean(),
+  isReserve: z.boolean(),
+  isVisible: z.boolean(),
+  weight: NonNegInt,
+  quality: NonNegInt,
+  fragmentNum: NonNegInt.optional(),
+  finished: z.boolean().optional(),
+});
+export type Wp13NationFameItem = z.infer<typeof Wp13NationFameItemSchema>;
+
+export const Wp13NationFameChestSchema = z.object({
+  id: PosInt,
+  cost: NonNegInt,
+  requireRank: NonNegInt,
+  desc: NonNegInt,
+  isOpen: z.boolean(),
+  unlocked: z.boolean(),
+  items: z.array(Wp13NationFameItemSchema),
+});
+export type Wp13NationFameChest = z.infer<typeof Wp13NationFameChestSchema>;
+
+export const Wp13NationFameSlotSchema = z.object({
+  slot: z.number().int().min(1).max(9),
+  itemId: PosInt,
+  quality: NonNegInt,
+  isWhole: z.boolean(),
+  param0: NonNegInt,
+  param1: NonNegInt,
+  treasureType: NonNegInt,
+  fragment: NonNegInt,
+  fragmentMax: NonNegInt,
+});
+export type Wp13NationFameSlot = z.infer<typeof Wp13NationFameSlotSchema>;
+
+export const Wp13NationFameStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  dateKey: z.string().min(1),
+  reputation: NonNegInt,
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  chests: z.array(Wp13NationFameChestSchema),
+  removeCosts: z.array(z.object({ count: NonNegInt, cost: NonNegInt }).strict()),
+  fragments: z.array(
+    z
+      .object({
+        itemId: PosInt,
+        fragmentNum: NonNegInt,
+        fragmentMax: NonNegInt,
+        finished: z.boolean(),
+      })
+      .strict(),
+  ),
+  session: z
+    .object({ chestId: PosInt, cards: z.array(Wp13NationFameSlotSchema) })
+    .nullable(),
+});
+export type Wp13NationFameStateResponse = z.infer<typeof Wp13NationFameStateResponseSchema>;
+
+export const Wp13NationFameStartRequestSchema = z
+  .object({ chestId: PosInt })
+  .strict();
+export type Wp13NationFameStartRequest = z.infer<typeof Wp13NationFameStartRequestSchema>;
+
+export const Wp13NationFameStartResponseSchema = z.object({
+  chestId: PosInt,
+  cost: NonNegInt,
+  items: z.array(Wp13NationFameSlotSchema),
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationFameStartResponse = z.infer<typeof Wp13NationFameStartResponseSchema>;
+
+export const Wp13NationFameDrawRequestSchema = z
+  .object({
+    removecards: z.array(z.number().int().min(1).max(9)).max(9),
+    n: z.number().int().min(-1).max(9),
+  })
+  .strict();
+export type Wp13NationFameDrawRequest = z.infer<typeof Wp13NationFameDrawRequestSchema>;
+
+export const Wp13NationFameDrawResponseSchema = z.object({
+  slot: z.number().int().min(1).max(9),
+  itemId: PosInt,
+  goldCost: NonNegInt,
+  isWhole: z.boolean(),
+  fragment: z
+    .object({
+      itemId: PosInt,
+      fragmentNum: NonNegInt,
+      fragmentMax: NonNegInt,
+      finished: z.boolean(),
+    })
+    .nullable(),
+  reward: RewardSchema.nullable(),
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationFameDrawResponse = z.infer<typeof Wp13NationFameDrawResponseSchema>;
+
+/* ----------------------------- 幻影部队 ---------------------------------- */
+
+export const Wp13NationPhantomSchema = z.object({
+  id: Id,
+  cityId: PosInt,
+  phantomTimesBefore: NonNegInt,
+  createdAt: TimestampSchema,
+  expiresAt: TimestampSchema,
+  status: z.string().min(1),
+});
+export type Wp13NationPhantom = z.infer<typeof Wp13NationPhantomSchema>;
+
+export const Wp13NationPhantomStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  phantomTimes: NonNegInt,
+  nextPhantomTime: NonNegInt,
+  cost: NonNegInt,
+  cooldownRemainingMs: NonNegInt,
+  maxPerCity: NonNegInt,
+  cities: z.array(
+    z.object({ cityId: PosInt, myCount: NonNegInt, maxCount: NonNegInt }).strict(),
+  ),
+  phantoms: z.array(Wp13NationPhantomSchema),
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationPhantomStateResponse = z.infer<typeof Wp13NationPhantomStateResponseSchema>;
+
+export const Wp13NationPhantomSummonRequestSchema = z
+  .object({ cityId: PosInt })
+  .strict();
+export type Wp13NationPhantomSummonRequest = z.infer<typeof Wp13NationPhantomSummonRequestSchema>;
+
+export const Wp13NationPhantomSummonResponseSchema = z.object({
+  phantom: Wp13NationPhantomSchema,
+  cost: NonNegInt,
+  phantomTimes: NonNegInt,
+  nextPhantomTime: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationPhantomSummonResponse = z.infer<typeof Wp13NationPhantomSummonResponseSchema>;
 
 /* ------------------------------ 天梯 ------------------------------------- */
 
@@ -808,18 +969,120 @@ export type Wp13PointRaceClaimResponse = z.infer<typeof Wp13PointRaceClaimRespon
 
 /* -------------------------- 驰援 / 团战 / 争霸赛 ------------------------- */
 
+/* --- 驰援原版 7 张配置表（device seed，行数锁定） --- */
+export const WP13_RESCUE_TABLE_COUNTS = Object.freeze({
+  rescue_shop_items: 3114,
+  rescue_bonus_templates: 40,
+  rescue_daily_bonuss: 9,
+  rescue_refresh_levelup_chances: 10,
+  rescue_resource_templates: 4,
+  rescue_settingss: 1,
+  rescue_user_armys: 184,
+});
+
+/** ref: js-origin/extracted/tables/device/rescue_shop_items.json（0 值字段在 JSON 中省略）。 */
+export const RescueShopItemRowSchema = z.object({
+  id: PosInt,
+  shopid: PosInt,
+  quality: NonNegInt.optional(),
+  cost_treasure_type: PosInt,
+  cost: PosInt,
+  treasure_type: PosInt,
+  param0: NonNegInt.optional(),
+  param1: NonNegInt.optional(),
+  purchase_limit: NonNegInt.optional(),
+  advertisement: NonNegInt.optional(),
+});
+export const RescueBonusTemplateRowSchema = z.object({
+  id: PosInt,
+  level: PosInt,
+  number: PosInt,
+  chance: PosInt,
+});
+export const RescueDailyBonusRowSchema = z.object({
+  id: PosInt,
+  rescueid: PosInt,
+  day: PosInt,
+  treasure_type: PosInt,
+  param1: PosInt,
+});
+export const RescueRefreshLevelupChanceRowSchema = z.object({
+  id_levelup: PosInt,
+  chance: NonNegInt,
+});
+export const RescueResourceTemplateRowSchema = z.object({
+  id_quality: PosInt,
+  treasure_type: PosInt,
+  vaule: PosInt,
+  quest_cost: NonNegInt,
+});
+export const RescueSettingsRowSchema = z.object({
+  id: PosInt,
+  refight_free_times: NonNegInt,
+  refresh_free_times: NonNegInt,
+  one_click_vip_require: NonNegInt,
+  gold_refight: NonNegInt,
+  gold_refresh: NonNegInt,
+  gold_one_click: NonNegInt,
+});
+export const RescueUserArmyRowSchema = z.object({
+  armyid: PosInt,
+});
+
+/* --- 驰援响应契约 --- */
+export const Wp13RescueSettingsSchema = z.object({
+  refightFreeTimes: NonNegInt,
+  refreshFreeTimes: NonNegInt,
+  oneClickVipRequire: NonNegInt,
+  goldRefight: NonNegInt,
+  goldRefresh: NonNegInt,
+  goldOneClick: NonNegInt,
+});
+
+export const Wp13RescueQuestSchema = z.object({
+  id: PosInt,
+  name: z.string().min(1),
+  troopId: NonNegInt,
+  battleField: PosInt,
+  cleared: z.boolean(),
+  /** rescue_bonus_templates.level（1..12），升星后提高。 */
+  bonusLevel: PosInt,
+  stars: NonNegInt,
+  /** 奖励信物档位 = (bonusLevel - 1) / 3 + 1。 */
+  tier: PosInt,
+  /** 该 bonusLevel 下信物数量区间（rescue_bonus_templates.number 最小/最大）。 */
+  bonusMin: NonNegInt,
+  bonusMax: NonNegInt,
+  rewardPreview: RewardListSchema,
+});
+
+export const Wp13RescueShopItemSchema = z.object({
+  id: PosInt,
+  shopid: PosInt,
+  quality: NonNegInt,
+  cost_treasure_type: PosInt,
+  cost: PosInt,
+  /** seed 中缺省为 0（原版 _Treasure.type=0 走 SpecialGetUI 道具展示）。 */
+  treasure_type: NonNegInt,
+  param0: NonNegInt,
+  param1: NonNegInt,
+  purchase_limit: NonNegInt,
+  advertisement: NonNegInt,
+  bought: NonNegInt,
+  soldOut: z.boolean(),
+});
+
+export const Wp13RescueResourceExchangeRowSchema = z.object({
+  id_quality: PosInt,
+  treasure_type: PosInt,
+  vaule: PosInt,
+  quest_cost: NonNegInt,
+});
+
 export const Wp13RescueStateResponseSchema = z.object({
   dateKey: z.string().min(1),
-  quests: z.array(
-    z.object({
-      id: PosInt,
-      name: z.string().min(1),
-      troopId: NonNegInt,
-      battleField: PosInt,
-      cleared: z.boolean(),
-      rewardPreview: RewardListSchema,
-    }),
-  ),
+  shopId: PosInt,
+  quests: z.array(Wp13RescueQuestSchema),
   tokens: z.object({
     green: NonNegInt,
     blue: NonNegInt,
@@ -828,6 +1091,25 @@ export const Wp13RescueStateResponseSchema = z.object({
   }),
   dailyClaimable: z.boolean(),
   dailyClaimed: z.boolean(),
+  settings: Wp13RescueSettingsSchema,
+  shop: z.array(Wp13RescueShopItemSchema),
+  resourceExchange: z.array(Wp13RescueResourceExchangeRowSchema),
+  dailyBonus: z
+    .object({
+      day: PosInt,
+      treasure_type: PosInt,
+      param1: PosInt,
+    })
+    .nullable(),
+  dailyDay: PosInt,
+  refreshFreeRemaining: NonNegInt,
+  refightFreeRemaining: NonNegInt,
+  oneClick: z.object({
+    vipRequired: PosInt,
+    vipLevel: NonNegInt,
+    allowed: z.boolean(),
+    goldCost: NonNegInt,
+  }),
 });
 export type Wp13RescueStateResponse = z.infer<typeof Wp13RescueStateResponseSchema>;
 
@@ -844,6 +1126,71 @@ export const Wp13RescueChallengeResponseSchema = z.object({
   replayId: Id,
 });
 export type Wp13RescueChallengeResponse = z.infer<typeof Wp13RescueChallengeResponseSchema>;
+
+export const Wp13RescueRefreshRequestSchema = z.object({ isGold: z.boolean().optional() }).strict();
+export type Wp13RescueRefreshRequest = z.infer<typeof Wp13RescueRefreshRequestSchema>;
+export const Wp13RescueRefreshResponseSchema = z.object({
+  state: Wp13RescueStateResponseSchema,
+  goldCost: NonNegInt,
+  freeUsed: NonNegInt,
+  leveledUpQuestIds: z.array(PosInt),
+});
+export type Wp13RescueRefreshResponse = z.infer<typeof Wp13RescueRefreshResponseSchema>;
+
+export const Wp13RescueQuestBuyRequestSchema = z.object({ qualityId: z.number().int().min(1).max(4) }).strict();
+export type Wp13RescueQuestBuyRequest = z.infer<typeof Wp13RescueQuestBuyRequestSchema>;
+export const Wp13RescueQuestBuyResponseSchema = z.object({
+  state: Wp13RescueStateResponseSchema,
+  questId: PosInt,
+  qualityId: PosInt,
+  goldCost: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13RescueQuestBuyResponse = z.infer<typeof Wp13RescueQuestBuyResponseSchema>;
+
+export const Wp13RescueOneClickResponseSchema = z.object({
+  state: Wp13RescueStateResponseSchema,
+  goldCost: NonNegInt,
+  clearedQuestIds: z.array(PosInt),
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13RescueOneClickResponse = z.infer<typeof Wp13RescueOneClickResponseSchema>;
+
+export const Wp13RescueDailyBonusResponseSchema = z.object({
+  claimType: z.literal('rescue_daily'),
+  claimKey: Id,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13RescueStateResponseSchema,
+});
+export type Wp13RescueDailyBonusResponse = z.infer<typeof Wp13RescueDailyBonusResponseSchema>;
+
+export const Wp13RescueShopBuyRequestSchema = z.object({ itemId: PosInt }).strict();
+export type Wp13RescueShopBuyRequest = z.infer<typeof Wp13RescueShopBuyRequestSchema>;
+export const Wp13RescueShopBuyResponseSchema = z.object({
+  state: Wp13RescueStateResponseSchema,
+  itemId: PosInt,
+  cost: z.object({ treasure_type: PosInt, amount: NonNegInt }),
+  rewards: RewardListSchema,
+  bought: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13RescueShopBuyResponse = z.infer<typeof Wp13RescueShopBuyResponseSchema>;
+
+export const Wp13RescueResourceExchangeRequestSchema = z
+  .object({ qualityId: z.number().int().min(2).max(4), times: z.number().int().min(1).max(9999) })
+  .strict();
+export type Wp13RescueResourceExchangeRequest = z.infer<typeof Wp13RescueResourceExchangeRequestSchema>;
+export const Wp13RescueResourceExchangeResponseSchema = z.object({
+  state: Wp13RescueStateResponseSchema,
+  qualityId: PosInt,
+  times: PosInt,
+  cost: z.object({ treasure_type: PosInt, amount: NonNegInt }),
+  bonus: z.object({ treasure_type: PosInt, amount: NonNegInt }),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13RescueResourceExchangeResponse = z.infer<typeof Wp13RescueResourceExchangeResponseSchema>;
 
 export const Wp13TeamfightStateResponseSchema = z.object({
   map: z.object({ id: PosInt, name: z.string().min(1), desc: z.string() }),
