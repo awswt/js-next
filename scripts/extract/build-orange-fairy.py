@@ -3,7 +3,7 @@
 Q-02 橙将幻境（campaigns.idcampaign_type = 13）配置确定性提取脚本。
 
 真源（只读，js-origin 已解码 device 表；manifest.zigzagDecoded = true，禁止再 ZigZag）:
-- campaigns（9 部：258/259/260 关羽、343/344/345 杨戬、723/725/726 斗姆元君）
+- campaigns（9 部：258/259/260 关圣帝君、343/344/345 二郎真君、723/725/726 斗姆元君）
 - campaign_troops（节点 troopId/name/level/boss/start/next_troops）
 - campaign_troop_armys（敌阵；location 0..8 直接沿用，队长 9 号位 → 0..8 槽位 4）
 - campaign_troop_conditions（节点挑战条件，这 9 部全部 condition_type=2 指定武将）
@@ -36,11 +36,12 @@ CAMPAIGN_TYPE = 13
 CAMPAIGN_IDS = (258, 259, 260, 343, 344, 345, 723, 725, 726)
 STAR_LEVELS = (0, 1, 2)
 
-# 产品默认顺序（显式字段，不冒充原版静态表规则）：关羽(212) → 杨戬(247) → 斗姆元君(1220)
+# 产品默认顺序（显式字段，不冒充原版静态表规则）：212 → 247 → 1220。
+# 链展示名（审计 P2-5）不再硬编码，构建时从 general_templates 表按 generalTemplateId 取真名
+# （212 关圣帝君 / 247 二郎真君 / 1220 斗姆元君，origin_query 核实）。
 CHAIN_SPECS: tuple[dict[str, Any], ...] = (
     {
         "id": "guanyu",
-        "name": "关羽",
         "order": 0,
         "generalTemplateId": 212,
         "goddessHeroId": "hero_gen_212",
@@ -48,7 +49,6 @@ CHAIN_SPECS: tuple[dict[str, Any], ...] = (
     },
     {
         "id": "yangjian",
-        "name": "杨戬",
         "order": 1,
         "generalTemplateId": 247,
         "goddessHeroId": "hero_gen_247",
@@ -56,7 +56,6 @@ CHAIN_SPECS: tuple[dict[str, Any], ...] = (
     },
     {
         "id": "doumuyuanjun",
-        "name": "斗姆元君",
         "order": 2,
         "generalTemplateId": 1220,
         "goddessHeroId": "hero_gen_1220",
@@ -83,7 +82,10 @@ ITEM_SPECS: dict[int, tuple[str, str]] = {
     57: ("item_mat_xuantie", "玄铁"),
 }
 
-# 原版小兵名称 → 真实武将（与 build-anecdote-elite.py ARMY_ROLE_HERO_NAMES 对齐）。
+# 【启发式映射，非原版真值（审计 P2-8）】：原版 campaign_troop_armys 仅存 idarmy/captain/
+# location/army_name，真实兵种属性在 army_templates 表，本脚本无「兵种模板 → 英雄模板」真值表，
+# 故按小兵名称关键词与兵种代表武将推导 enemies[].heroId（与 build-anecdote-elite.py 对齐）。
+# 该映射仅用于 seed 预览与九宫格占位；服务端接入 army_templates 真值映射后应替换。
 ARMY_ROLE_HERO_NAMES: list[tuple[str, str]] = [
     ("明月", "明月仙子"),
     ("文和", "贾诩"),
@@ -438,6 +440,9 @@ def build(source_dir: Path, origin_label: str) -> dict[str, Any]:
     # general_quests 链：idgeneral = 神将模板 ID（212 / 247 / 1220），每链 5 步
     quests = tables["general_quests"]
     quests_by_id = {_int(row.get("id")): row for row in quests}
+    general_templates_by_id = {
+        _int(row.get("id")): row for row in tables["general_templates"]
+    }
     chains: list[dict[str, Any]] = []
     chain_by_campaign: dict[int, tuple[str, int]] = {}
     for spec in CHAIN_SPECS:
@@ -452,6 +457,14 @@ def build(source_dir: Path, origin_label: str) -> dict[str, Any]:
                 f"general_quests.idgeneral={gid} 的步骤数应为 5，实际 {quest_ids}"
             )
         final_quest_id = max(quest_ids)
+        general_template = general_templates_by_id.get(gid)
+        chain_name = _clean_text(
+            general_template.get("name") if general_template else None, ""
+        )
+        if not chain_name:
+            raise BuildError_Runtime(
+                f"general_templates 缺少 id={gid} 的展示名（链展示名必须取原表真名）"
+            )
         campaign_ids = [int(cid) for cid in spec["campaignIds"]]
         for cid in campaign_ids:
             camp = campaigns_by_id[cid]
@@ -474,7 +487,7 @@ def build(source_dir: Path, origin_label: str) -> dict[str, Any]:
         chains.append(
             {
                 "id": str(spec["id"]),
-                "name": str(spec["name"]),
+                "name": chain_name,
                 "order": int(spec["order"]),
                 "generalTemplateId": gid,
                 "goddessHeroId": str(spec["goddessHeroId"]),
@@ -660,6 +673,16 @@ def build(source_dir: Path, origin_label: str) -> dict[str, Any]:
         },
         "productChainOrder": list(PRODUCT_CHAIN_ORDER),
         "defaultOpenChainId": DEFAULT_OPEN_CHAIN_ID,
+        "meta": {
+            "derivationNotes": {
+                "enemyHeroMapping": (
+                    "启发式推导（审计 P2-8）：原版 campaign_troop_armys 仅存 idarmy/captain/location/"
+                    "army_name，兵种属性在 army_templates。enemies[].heroId 由 ARMY_ROLE_HERO_NAMES/"
+                    "FALLBACK_KEYWORDS/general_templates 同兵种代表/GENERAL_POOL_FALLBACK 逐级匹配，"
+                    "非原版真值；待服务端兵种表→武将真值映射接入后替换。"
+                ),
+            },
+        },
         "chains": chains,
         "campaigns": out_campaigns,
     }

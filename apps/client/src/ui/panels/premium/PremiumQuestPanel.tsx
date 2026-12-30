@@ -479,7 +479,7 @@ export function PremiumQuestPanel({
             ) : null}
           </div>
           <p className="text-[11px] leading-snug text-mist-300" data-testid="premium-purple-owned">
-            已拥有紫品及以上武将 {milestone.ownedEligibleGenerals} 名；每档需要拥有数量大于已领档位数，账号三档每档仅可领取一次。
+            已拥有橙将及以上武将 {milestone.ownedEligibleGenerals} 名；每档需要拥有数量大于已领档位数，账号三档每档仅可领取一次。
           </p>
           {milestone.tiers.length > 0 ? (
             <ul className="flex flex-wrap gap-1.5" data-testid="premium-purple-rewards">
@@ -523,7 +523,7 @@ export function PremiumQuestPanel({
               ? `全部 ${milestone.totalTiers} 档里程碑奖励已领取，不可重复领取。`
               : milestone.canClaim && milestone.nextNum !== null
                 ? `可领取第 ${milestone.nextNum} 档：${milestone.nextTypeLabel ?? '里程碑奖励'} × ${formatQuestNumber(milestone.nextAmount)}。账号级每档仅一次，明月/赵云两线共用。`
-                : `当前已领 ${milestone.claimedTiers} 档、拥有紫品及以上武将 ${milestone.ownedEligibleGenerals} 名；拥有数量需大于已领档位数方可领取下一档。`}
+                : `当前已领 ${milestone.claimedTiers} 档、拥有橙将及以上武将 ${milestone.ownedEligibleGenerals} 名；拥有数量需大于已领档位数方可领取下一档。`}
           </p>
         </section>
       </div>

@@ -78,19 +78,24 @@ ITEM_TYPES: dict[int, tuple[str, str]] = {
     10: ("item_mat_enhance_stone", "强化石"),
     57: ("item_mat_xuantie", "玄铁"),
 }
-# 原表缺失 param1 时的确定性保底数量（按原表同类型已有数值量级取整，见提取报告）。
+# 原表缺失 param1 时的确定性保底数量。
+# 口径：js-origin/extracted/tables/device/campaign_drops.json（device 全表 2060 行）
+# 按 idtreasure_type 分组后，取所有非零 param1 的全表中位数（已解码真值，缺省/0 不参与中位数）；
+# 4=40000 / 6=192 / 8=50000 / 9=10 / 10=300 / 30=4000 / 46=1000 / 57=2000。
+# 24/27/51 在全表没有 param1 正值，保留人工保守兜底而非凭空推算。
+# ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-19
 MISSING_AMOUNT_DEFAULT: dict[int, int] = {
-    4: 30000,
-    6: 500,
-    8: 40000,
-    9: 16,
-    10: 100,
+    4: 40000,
+    6: 192,
+    8: 50000,
+    9: 10,
+    10: 300,
     24: 10,
     27: 10,
-    30: 100,
-    46: 10,
+    30: 4000,
+    46: 1000,
     51: 1,
-    57: 20,
+    57: 2000,
 }
 
 # 原版小兵名称 → 真实武将（与 scripts/extract/build-wp11-pve.py ARMY_ROLE_HERO_NAMES 对齐并补充策士/骑兵系）。

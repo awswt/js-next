@@ -9,6 +9,9 @@
  * - 节点星位（TooltipDraw_FairyCond.cs:11-63 / texts.json 321-328）：
  *   bit0(1)=通关（获胜）；bit1(2)=挑战徽章（获胜且 campaign_troop_conditions 全满足）；
  *   bit2(4)=完美徽章（获胜且我方无阵亡）。
+ * - 节点三档奖励（campaign_troop_drops star_level 0/1/2）：达成即自动发放一次，
+ *   发放账本 wp9_claims claimKind='orange_fairy_node_reward'，claimKey=`${campaignId}:${troopId}:${starLevel}`，
+ *   与 (player_id, claim_kind, claim_key) 唯一键共同保障并发/重放不重复发奖（审计 P2-1）。
  * - 战役聚合星位（Campaign.cs:164-190 makeStarLevel）：任一节点缺某位则聚合位清零；
  *   宝箱 index 0/1/2 的达成条件位为 1<<index。
  * - 宝箱领奖（FairyUI.cs:179-214）：发 CSFairyChest_0x40B {idcampaign, star_level=index}，
@@ -28,6 +31,7 @@ import {
   GENERAL_QUEST_CLAIM_KIND,
   ORANGE_FAIRY_CHEST_CLAIM_KIND,
   ORANGE_FAIRY_CHEST_COUNT,
+  ORANGE_FAIRY_NODE_REWARD_CLAIM_KIND,
   ORANGE_FAIRY_PRODUCT_CHAIN_ORDER,
   OrangeFairySeedSchema,
   simulateBattle,
@@ -44,7 +48,6 @@ import {
   type OrangeFairyNodeChallengeRequest,
   type OrangeFairyNodeChallengeResponse,
   type OrangeFairyNodeState,
-  type OrangeFairyRewardTier,
   type OrangeFairyRewardTierState,
   type OrangeFairySeed,
   type OrangeFairyStateResponse,
@@ -64,8 +67,8 @@ export const ORANGE_FAIRY_SEED_FILE = 'orange-fairy.json';
 
 /**
  * 产品默认链顺序（显式配置）：
- * - 212 关羽（guanyu）初始开放（seed.defaultOpenChainId='guanyu'）；
- * - 领取 guanyu 终步 quest 5（endgen=247）后开放 247 杨戬；
+ * - 212 关圣帝君（guanyu，general_templates真名）初始开放（seed.defaultOpenChainId='guanyu'）；
+ * - 领取 guanyu 终步 quest 5（endgen=247）后开放 247 二郎真君；
  * - 领取 yangjian 终步 quest 10（endgen=1220）后开放 1220 斗姆元君。
  * 原版静态配置表没有记录初始开放顺序，此顺序为产品拍板值，禁止当成原表规则。
  */
@@ -451,7 +454,8 @@ async function buildChainStates(
 
 /**
  * 三条神将幻境任务链状态（未开放 locked / 已开放 open / 已完成 completed）。
- * - 初始开放链：seed.defaultOpenChainId（产品默认 guanyu=212）；
+ * - 初始开放链：seed.defaultOpenChainId（产品拍板默认 guanyu=212，非原包静态值，
+ *   见 backlog v2 §6.2 决策 1）；
  * - 领取终步（5/10/15，wp9_claims claimKind='general_quest' claimKey=String(questId)）
  *   后该链 completed，并解锁 productChainOrder 中的下一条链；
  * - 链领取进度 = 该链 questIds 中已在 wp9_claims 领取的 quest id 列表。
@@ -661,9 +665,41 @@ async function buildOrangeFairyState(
 /* 战斗：节点挑战                                                              */
 /* -------------------------------------------------------------------------- */
 
-function conditionSatisfied(
+/** 评估条件所需的最小战斗上下文（便于单测直接构造，见 evaluateOrangeFairyCondition）。 */
+export interface OrangeFairyConditionBattleContext {
+  units: ReadonlyArray<{ id: string; templateId?: string }>;
+}
+
+/** 汇总战报中某个我方单位实际承受的伤害量（DAMAGE.hpDamage + DOT.amount）。 */
+function damageTakenByUnit(battleReport: BattleReport, unitId: string): number {
+  let total = 0;
+  const accumulate = (events: ReadonlyArray<{ kind: string; targetId?: string; hpDamage?: number; amount?: number }>): void => {
+    for (const event of events) {
+      if (event.targetId !== unitId) continue;
+      if (event.kind === 'DAMAGE') total += event.hpDamage ?? 0;
+      else if (event.kind === 'DOT') total += event.amount ?? 0;
+    }
+  };
+  for (const event of battleReport.setupEvents) {
+    accumulate([event]);
+  }
+  for (const round of battleReport.rounds) {
+    for (const action of round.actions) accumulate(action.events);
+    for (const spiritAction of round.spiritActions ?? []) accumulate(spiritAction.events);
+  }
+  return total;
+}
+
+/**
+ * 节点条件（campaign_troop_conditions）是否满足（审计 P2-6）。
+ * 真源：
+ * - campaign_condition_types 行 0/1/2/3/4（TooltipDraw_FairyCond.cs:29-41 的展示规则）；
+ * - type2/type4 的 {0} 取 general_templates[param0]（param0=0 时为主角，TooltipDraw_FairyCond.cs:30-32）。
+ * 当前 46 个节点仅出现 type2（指定武将出战），type3/type4 为保留实现并带单测。
+ */
+export function evaluateOrangeFairyCondition(
   condition: OrangeFairyCondition,
-  battleContext: PlayerBattleContext,
+  battleContext: OrangeFairyConditionBattleContext,
   battleReport: BattleReport,
   tables: LoadedTables,
 ): boolean {
@@ -674,20 +710,35 @@ function conditionSatisfied(
         (battleReport.summary.roundsPlayed ?? Number.POSITIVE_INFINITY) <= condition.param0
       );
     case 1:
-      // 人数限定：上阵人数不超过 N
-      return battleContext.units.length <= condition.param0;
+      // 人数限定：campaign_condition_types#1 desc「出战人数必须少于{0}人」→ 严格小于 param0
+      // （与 packages/shared formulas/campaign-conditions.ts MAX_UNITS 口径一致）。
+      return battleContext.units.length < condition.param0;
     case 2: {
       // 角色指定：武将模板 id 必须出战（heroes.json 中 hero_gen_<general_templates.id>）
       const heroId = `hero_gen_${condition.param0}`;
       if (!tables.heroesById.has(heroId)) return false;
       return battleContext.units.some((unit) => unit.templateId === heroId);
     }
-    case 4:
-      // 无伤限定：我方无阵亡
-      return playerHasNoCasualty(battleReport);
+    case 4: {
+      // 无伤限定（campaign_condition_types#4 desc：{0} 必须出战，并且未受到任何伤害；
+      // TooltipDraw_FairyCond.cs:30-32 将 param0 映射为 general_templates[param0].name，param0=0 为主角）：
+      // 审计 P2-6：param0 指定武将必须出战 + 我方无阵亡（playerHasNoCasualty）+ 该武将全程无伤害。
+      const heroId = condition.param0 === 0 ? 'hero_main' : `hero_gen_${condition.param0}`;
+      if (condition.param0 !== 0 && !tables.heroesById.has(heroId)) return false;
+      const unit = battleContext.units.find((item) => item.templateId === heroId);
+      if (!unit) return false;
+      if (!playerHasNoCasualty(battleReport)) return false;
+      // 口径：主将 unit.templateId 约定为 'hero_main'（loadPlayerBattleContext），
+      // 「全程无伤害」按 HP 伤害（hpDamage>0）计，由护盾完全吸收（hpDamage=0）不算受伤。
+      return damageTakenByUnit(battleReport, unit.id) === 0;
+    }
     case 3:
     default:
-      // 主角限定（兵种）：这 9 部 46 个节点均不含该条件类型，未接入前一律不判定达成，防止误发徽章
+      // 主角限定（兵种）：TooltipDraw_FairyCond.cs:34-38 用 Global.getArmyTemplate(param0).name 渲染
+      // campaign_condition_types#3 desc「主角必须使用{0}出战」，即 param0 = army_templates.id。
+      // 本工程主角兵种形态（player.mainHeroFormId / class）与 army_templates.id 的映射尚未接入本服务
+      // （packages/shared resolveTalentArmyId 仅给出 1001..1004 形态推断，未接 army_templates 真值），
+      // 当前 46 个节点不含 type3（休眠分支），保留返回 false 防止误发挑战徽章；接入映射后在此判定。
       return false;
   }
 }
@@ -709,7 +760,7 @@ function computeAchievedBits(
   let bits = 1;
   // bit1(2) 挑战徽章：获胜且 campaign_troop_conditions 全满足（TooltipDraw_FairyCond.cs / texts.json 324）
   const challengeOk = node.conditions.every((condition) =>
-    conditionSatisfied(condition, battleContext, battleReport, tables),
+    evaluateOrangeFairyCondition(condition, battleContext, battleReport, tables),
   );
   if (challengeOk) bits |= 2;
   // bit2(4) 完美徽章：获胜且我方无阵亡（texts.json 324/328 的“在不损失任何将领的前提下击败敌人”）
@@ -727,8 +778,14 @@ export interface OrangeFairyServiceDeps {
  * - 校验 campaignId/troopId 属于 seed 真源；
  * - 使用现有确定性战斗引擎 simulateBattle（Seeded PRNG）服务端权威判定胜负；
  * - 胜利后按规则计算并合并星位（幂等 upsert：star_level = 旧值 | 新达成位）；
- * - 新达成的星位档（campaign_troop_drops star_level=0/1/2）在同一事务内一次性发奖，
- *   重复通关不会再发（位已置位）。
+ * - 已达成星位档（campaign_troop_drops star_level=0/1/2）在同一事务内以
+ *   wp9_claims claimKind='orange_fairy_node_reward' 账本一次性发奖（审计 P2-1）：
+ *   逐档查 claim 记录，已发放跳过，未发放则写账本并累加奖励；即使进度位或账本残缺，
+ *   也不会重复发奖。玩家行锁 serialize 并发请求，唯一键兜底。
+ *
+ * TODO(审计 P2-7): 原版战斗会扣 stamina_consume（CampaignBaseUI.cs:500、CampaignUI.cs:942，
+ *   数值由服务端回包下发，静态表无幻境体力字段）。待产品/服务端确认幻境体力成本后，
+ *   在此处补扣减与体力不足拒绝。
  */
 export async function challengeOrangeFairyNode(
   deps: OrangeFairyServiceDeps,
@@ -773,11 +830,32 @@ export async function challengeOrangeFairyNode(
     }
 
     if (won) {
-      const newlyAchieved = node.rewardTiers.filter((tier: OrangeFairyRewardTier) => {
+      const rewards: Reward[] = [];
+      for (const tier of node.rewardTiers) {
         const bit = 1 << tier.starLevel;
-        return (nextStarLevel & bit) !== 0 && (previousStar & bit) === 0;
-      });
-      const rewards = newlyAchieved.flatMap((tier) => tier.rewards);
+        if ((nextStarLevel & bit) === 0) continue;
+        const claimKey = `${campaign.id}:${node.troopId}:${tier.starLevel}`;
+        // 玩家行锁已持有：查重与写入在同一事务内串行，wp9_claims 唯一键兜底并发。
+        const existingClaim = await repos.wp9.claims.find(
+          playerId,
+          ORANGE_FAIRY_NODE_REWARD_CLAIM_KIND,
+          claimKey,
+        );
+        if (existingClaim) continue;
+        await repos.wp9.claims.insert({
+          id: randomUUID(),
+          playerId,
+          claimKind: ORANGE_FAIRY_NODE_REWARD_CLAIM_KIND,
+          claimKey,
+          claimedAt: now,
+          payloadJson: JSON.stringify({
+            campaignId: campaign.id,
+            troopId: node.troopId,
+            starLevel: tier.starLevel,
+          }),
+        });
+        rewards.push(...tier.rewards);
+      }
       if (rewards.length > 0) {
         await applyRewards(repos, deps.tables, playerId, rewards, now);
         await settlePlayerState(repos, deps.tables, playerId, now);

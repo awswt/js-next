@@ -591,7 +591,7 @@ function Wp9HubPanelBody() {
       <ModalHeader
         icon={<Landmark size={18} aria-hidden="true" />}
         title="府邸养成"
-        subtitle="官职俸禄 · 门派宝库 · 冥想巡查 · 关羽/杨戬/赵子龙/斗姆元君橙将任务"
+        subtitle="官职俸禄 · 门派宝库 · 冥想巡查 · 关圣帝君/二郎真君/斗姆元君橙将任务"
         onClose={() => closeModal()}
       />
       <div className="grid shrink-0 grid-cols-5 gap-1 border-b border-gold-300/15 px-3 py-2">
@@ -625,7 +625,7 @@ function Wp9HubPanelBody() {
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-gold-100">橙将幻境</p>
               <p className="text-[11px] leading-snug text-mist-300">
-                挑战关羽 / 杨戬 / 斗姆元君神将试炼节点，领取三档星位奖励与战役宝箱。
+                 挑战关圣帝君 / 二郎真君 / 斗姆元君神将试炼节点，领取三档星位奖励与战役宝箱。
               </p>
             </div>
             <button

@@ -148,8 +148,19 @@ describe('P9.7 消费流水：真实扣元宝入口接线', () => {
 
   it('招财独立 GOLD 扣费写入 ledger，失败与重放不重复', async () => {
     const { app, auth, headers } = await setup('p97_consume_wealth');
-    await setPlayer(app, auth.playerId, { gold: 10_000, copper: 0 });
+    // ref: data/tables/seed/wp7-shops-economy.json vip_templates（解码真值）：VIP0 招财每日上限
+    // dailyLimit=1、首档 goldCost=50。故先验证余额不足失败不记账本，再做当日唯一一次成功扣费与重放。
+    await setPlayer(app, auth.playerId, { gold: 10, copper: 0 });
+    const failed = await app.inject({
+      method: 'POST',
+      url: '/api/v1/exchange/wealth',
+      headers,
+      payload: { requestId: 'consume-wealth-failed' },
+    });
+    expect(failed.statusCode, failed.body).toBe(400);
+    expect(await readConsumes(app, auth.playerId)).toHaveLength(0);
 
+    await setPlayer(app, auth.playerId, { gold: 10_000 });
     const requestId = 'consume-wealth-0001';
     const first = await app.inject({
       method: 'POST',
@@ -169,15 +180,6 @@ describe('P9.7 消费流水：真实扣元宝入口接线', () => {
     });
     expect(replay.statusCode, replay.body).toBe(200);
     expect(Wp7WealthExchangeResponseSchema.parse(replay.json()).idempotentReplay).toBe(true);
-
-    await setPlayer(app, auth.playerId, { gold: 10 });
-    const failed = await app.inject({
-      method: 'POST',
-      url: '/api/v1/exchange/wealth',
-      headers,
-      payload: { requestId: 'consume-wealth-failed' },
-    });
-    expect(failed.statusCode).toBe(400);
 
     const rows = await readConsumes(app, auth.playerId);
     expect(rows).toHaveLength(1);

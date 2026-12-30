@@ -52,15 +52,16 @@ export const premiumQuestsRoutes: FastifyPluginAsync = async (app) => {
     await ensureWave6cGuildCitySchema(ctx.db);
     await ensureWp9Schema(ctx.db);
     parseInput(ActionBodySchema, request.body ?? {});
-    return claimPremiumPurple(ctx, getAuth(request).playerId, 'mingyue');
+    return claimPremiumPurple(ctx, getAuth(request).playerId);
   });
 
-  // 向后兼容：旧客户端 POST /premium-quests/:line/claim 等价于统一紫将领取（忽略 line）。
+  // 向后兼容（P2-15）：旧客户端 POST /premium-quests/:line/claim 等价于统一紫将里程碑领取，
+  // :line 仅做枚举合法性校验并被忽略，不解析任务线、不读写任务线进度。
   app.post('/premium-quests/:line/claim', { preHandler: guard }, async (request) => {
     await ensureWave6cGuildCitySchema(ctx.db);
     await ensureWp9Schema(ctx.db);
-    const params = parseInput(PremiumQuestLineParamsSchema, request.params);
+    parseInput(PremiumQuestLineParamsSchema, request.params);
     parseInput(ActionBodySchema, request.body ?? {});
-    return claimPremiumPurple(ctx, getAuth(request).playerId, params.line);
+    return claimPremiumPurple(ctx, getAuth(request).playerId);
   });
 };

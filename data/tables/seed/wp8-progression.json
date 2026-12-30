@@ -80,7 +80,13 @@
         "reqlevel",
         "spec_param"
       ]
-    }
+    },
+    "carried_from_previous_seed": [
+      "general_book_guards",
+      "divine_trial_stages",
+      "divine_general_settings",
+      "divine_general_training"
+    ]
   },
   "tables": {
     "general_book_templates": [

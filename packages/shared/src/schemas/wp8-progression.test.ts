@@ -41,6 +41,14 @@ describe('WP8 配置包与纯函数', () => {
     expect(pack.meta.tableCounts.general_shengjie_skill).toBe(0);
     expect(pack.meta.tableCounts.card_rank_up).toBe(0);
     expect(pack.meta.tableCounts.general_recruit).toBe(0);
+    // ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-20；
+    // js-origin/extracted/tables/device 缺这 4 张表，seed meta.carried_from_previous_seed 如实标注沿用自旧 seed（真源待确认）
+    expect(pack.meta.carried_from_previous_seed).toEqual([
+      'general_book_guards',
+      'divine_trial_stages',
+      'divine_general_settings',
+      'divine_general_training',
+    ]);
     // ref: data/tables/seed/wp8-progression.json tables（orange_soul_exchanges 取自 device 解码源=2 行；其余 4 张为旧 seed 迁移保留表）
     expect(pack.tables.orange_soul_exchanges).toHaveLength(2);
     expect(pack.tables.general_book_guards).toHaveLength(83);

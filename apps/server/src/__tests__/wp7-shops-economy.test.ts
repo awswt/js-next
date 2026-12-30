@@ -103,9 +103,11 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(simple.offers).toHaveLength(6);
       expect(simple.offers.every((offer) => offer.available)).toBe(true);
       const offer1 = simple.offers.find((offer) => offer.offerId === 'simple:1')!;
-      expect(offer1.rewards).toEqual([{ kind: 'COPPER', key: 'copper', label: '铜钱', amount: 400000 }]);
+      // ref: js-origin/extracted/tables/device/simple_shop_items.json id=1 param1=200000/cost_param1=100；
+      //      审计报告 audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P1-2
+      expect(offer1.rewards).toEqual([{ kind: 'COPPER', key: 'copper', label: '铜钱', amount: 200000 }]);
       expect(offer1.costOptions[0]).toEqual([
-        { kind: 'CURRENCY', key: 'ladder_gift', label: '神赐', amount: 200 },
+        { kind: 'CURRENCY', key: 'ladder_gift', label: '神赐', amount: 100 },
       ]);
 
       // 2) 余额不足：拒绝且不落库
@@ -118,8 +120,10 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(poorRes.statusCode).toBe(400);
       expect(poorRes.json().code).toBe('INSUFFICIENT_RESOURCES');
 
-      await addCurrency(app, playerId, 'ladder_gift', 1000);
+      // ref: simple_shop_items id=1 cost_param1=100 → 首次 100 + 批量 2×100 = 300，余额归零后批量 3 必须被拒
+      await addCurrency(app, playerId, 'ladder_gift', 300);
       const before = await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: h });
+      expect(before.statusCode, before.body).toBe(200);
       const copperBefore = (before.json() as { player: { copper: number } }).player.copper;
 
       // 3) 首次购买成功
@@ -132,9 +136,9 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(buyRes.statusCode).toBe(200);
       const bought = Wp7BuyResponseSchema.parse(buyRes.json());
       expect(bought.idempotentReplay).toBe(false);
-      expect(bought.rewards[0]).toMatchObject({ kind: 'COPPER', amount: 400000 });
-      expect(bought.wallet.copper).toBe(copperBefore + 400000);
-      expect(bought.wallet.currencies.ladder_gift).toBe(800);
+      expect(bought.rewards[0]).toMatchObject({ kind: 'COPPER', amount: 200000 });
+      expect(bought.wallet.copper).toBe(copperBefore + 200000);
+      expect(bought.wallet.currencies.ladder_gift).toBe(200);
 
       // 4) 相同 requestId 幂等重放：不重复扣费/发奖
       const replayRes = await app.inject({
@@ -147,8 +151,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       const replay = Wp7BuyResponseSchema.parse(replayRes.json());
       expect(replay.idempotentReplay).toBe(true);
       expect(replay.purchaseId).toBe(bought.purchaseId);
-      expect(replay.wallet.currencies.ladder_gift).toBe(800);
-      expect(replay.wallet.copper).toBe(copperBefore + 400000);
+      expect(replay.wallet.currencies.ladder_gift).toBe(200);
+      expect(replay.wallet.copper).toBe(copperBefore + 200000);
 
       // 5) 批量 quantity=2；余额不足时整单回滚（钱包不变）
       const batchRes = await app.inject({
@@ -160,9 +164,9 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(batchRes.statusCode).toBe(200);
       const batch = Wp7BuyResponseSchema.parse(batchRes.json());
       expect(batch.quantity).toBe(2);
-      expect(batch.cost[0]).toMatchObject({ key: 'ladder_gift', amount: 400 });
-      expect(batch.rewards[0]).toMatchObject({ amount: 800000 });
-      expect(batch.wallet.currencies.ladder_gift).toBe(400);
+      expect(batch.cost[0]).toMatchObject({ key: 'ladder_gift', amount: 200 });
+      expect(batch.rewards[0]).toMatchObject({ amount: 400000 });
+      expect(batch.wallet.currencies.ladder_gift).toBe(0);
       const walletBeforeFail = batch.wallet;
       const failRes = await app.inject({
         method: 'POST',
@@ -198,18 +202,20 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(marketBuy.statusCode, marketBuy.body).toBe(200);
       const marketResult = Wp7BuyResponseSchema.parse(marketBuy.json());
       // Ch.03：装备类奖励（原版 treasure_type 3）不再并入钱包货币，而是落为 wp10 实例装备。
+      // ref: js-origin/extracted/tables/device/shops.json id=2 param1=1/cost=1000（审计报告 P1-2）
       expect(marketResult.rewards).toEqual([
-        { kind: 'CURRENCY', key: 'instance:equipment', label: '装备', amount: 2 },
+        { kind: 'CURRENCY', key: 'instance:equipment', label: '装备', amount: 1 },
       ]);
       expect(marketResult.wallet.currencies.equipment).toBeUndefined();
       const grantedEquipment = await app.context.db.withTransaction(async (tx) =>
         createRepositories(tx).wp10.equipment.listByPlayer(playerId),
       );
-      expect(grantedEquipment).toHaveLength(2);
+      expect(grantedEquipment).toHaveLength(1);
       expect(grantedEquipment.every((row) => row.templateId.length > 0)).toBe(true);
-      expect(marketResult.wallet.copper).toBe(walletBeforeFail.copper - 2000);
+      expect(marketResult.wallet.copper).toBe(walletBeforeFail.copper - 1000);
 
-      // 7) diamond：34 档中 16 档当前可购；其余 18 档已映射但受 Lv.80 门槛约束
+      // 7) diamond：34 档中 16 档当前可购；其余 18 档已映射但受解码后 Lv.40 门槛约束
+      // ref: shops.json category>=100 共 34 行，其中 18 行 unlock_level=40（ZigZag 解码值），16 行无门槛
       await addCurrency(app, playerId, 'diamond', 100);
       const diamondLocked = Wp7ShopCatalogResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/shop/diamond', headers: h })).json(),
@@ -217,25 +223,104 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(diamondLocked.offers).toHaveLength(34);
       expect(diamondLocked.offers.filter((offer) => offer.available)).toHaveLength(16);
       expect(diamondLocked.offers.filter((offer) => !offer.available)).toHaveLength(18);
-      const copperOffer = diamondLocked.offers.find((offer) => offer.offerId === 'shop:146')!;
+      // ref: shops.json id=73（旧偏移 id=146 的 ZigZag 解码行）treasure_type=4 param1=100000 cost=30 diamond
+      const copperOffer = diamondLocked.offers.find((offer) => offer.offerId === 'shop:73')!;
       expect(copperOffer.available).toBe(true);
       expect(copperOffer.costOptions[0]).toEqual([
-        { kind: 'CURRENCY', key: 'diamond', label: '金钻', amount: 60 },
+        { kind: 'CURRENCY', key: 'diamond', label: '金钻', amount: 30 },
       ]);
-      const runeOffer = diamondLocked.offers.find((offer) => offer.offerId === 'shop:110')!;
+      // ref: shops.json id=55（旧偏移 id=110 的 ZigZag 解码行）category=101 unlock_level=40
+      const runeOffer = diamondLocked.offers.find((offer) => offer.offerId === 'shop:55')!;
       expect(runeOffer.available).toBe(false);
-      expect(runeOffer.requiredLevel).toBe(80);
-      expect(runeOffer.unavailableReason).toContain('Lv.80');
+      expect(runeOffer.requiredLevel).toBe(40);
+      expect(runeOffer.unavailableReason).toContain('Lv.40');
       const diamondBuy = await app.inject({
         method: 'POST',
         url: '/api/v1/shop/diamond/buy',
         headers: h,
-        payload: { offerId: 'shop:146', requestId: 'wp7-diamond-req-0001' },
+        payload: { offerId: 'shop:73', requestId: 'wp7-diamond-req-0001' },
       });
       expect(diamondBuy.statusCode).toBe(200);
       const diamondResult = Wp7BuyResponseSchema.parse(diamondBuy.json());
-      expect(diamondResult.wallet.currencies.diamond).toBe(40);
-      expect(diamondResult.rewards[0]).toMatchObject({ kind: 'COPPER', amount: 200000 });
+      expect(diamondResult.wallet.currencies.diamond).toBe(70);
+      expect(diamondResult.rewards[0]).toMatchObject({ kind: 'COPPER', amount: 100000 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('神秘商店特殊日：历史解码前翻倍 templateId 的当日库存自动归一化并保留货架', async () => {
+    // ref: 审计 P1-2 存量兼容 — 旧 seed mystery_shop_special_item_templates id 为解码后 2 倍；
+    // 新 seed 共 168 行 id=1..168（见 data/tables/seed/wp7-shops-economy.json），旧库存 templateId 为 2/4/…/336。
+    const currentNow = Date.UTC(2026, 0, 1, 8, 0, 0);
+    let seedCounter = 5000;
+    const app = await createTestApp({
+      now: () => currentNow,
+      seedGenerator: () => {
+        seedCounter += 11;
+        return seedCounter;
+      },
+    });
+    try {
+      const auth = await register(app, 'wp7_mystery_legacy_stock');
+      const h = headers(auth.token);
+      await setPlayer(app, auth.playerId, { copper: 50_000_000, gold: 5_000_000 });
+      await app.inject({ method: 'GET', url: '/api/v1/shop/mystery', headers: h });
+      const specialRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/shop/mystery/special-day',
+        headers: h,
+        payload: { requestId: 'wp7-legacy-special-0001', dayOffset: 15 },
+      });
+      expect(specialRes.statusCode).toBe(200);
+      const before = Wp7ShopActionResponseSchema.parse(specialRes.json());
+      expect(before.catalog.specialOffers).toHaveLength(3);
+      const beforeOfferIds = before.catalog.specialOffers.map((offer) => offer.offerId);
+
+      // 读出现有当日 special_stock_json，把 templateId 改成旧解码前的 2 倍再写回，模拟升级当天已有的旧缓存
+      const rowRes = await app.context.db.client.execute({
+        sql: 'SELECT special_stock_json FROM wp7_mystery_shop_state WHERE player_id = ?',
+        args: [auth.playerId],
+      });
+      const stock = JSON.parse(String(rowRes.rows[0]!.special_stock_json)) as Array<{
+        stockId: string;
+        templateId: number;
+        purchased: boolean;
+      }>;
+      const originalIds = stock.map((entry) => entry.templateId).sort((a, b) => a - b);
+      expect(stock.every((entry) => entry.stockId.startsWith('ms2-'))).toBe(true);
+      // 旧版（解码前）库存：stockId 前缀 ms- 且 templateId 为解码后 2 倍（旧 seed id 2/4/…）。
+      const legacy = stock.map((entry) => ({
+        ...entry,
+        stockId: entry.stockId.replace(/^ms2-/, 'ms-'),
+        templateId: entry.templateId * 2,
+      }));
+      await app.context.db.client.execute({
+        sql: 'UPDATE wp7_mystery_shop_state SET special_stock_json = ? WHERE player_id = ?',
+        args: [JSON.stringify(legacy), auth.playerId],
+      });
+
+      const afterRes = await app.inject({ method: 'GET', url: '/api/v1/shop/mystery', headers: h });
+      expect(afterRes.statusCode).toBe(200);
+      const after = Wp7ShopCatalogResponseSchema.parse(afterRes.json());
+      // 归一化后原 3 个特殊商品货架完整保留（旧实现会因 templateId 命中失败丢空）
+      expect(after.specialOffers.map((offer) => offer.offerId)).toEqual(beforeOfferIds);
+      expect(after.specialOffers.every((offer) => offer.available)).toBe(true);
+      const normalizedRow = await app.context.db.client.execute({
+        sql: 'SELECT special_stock_json FROM wp7_mystery_shop_state WHERE player_id = ?',
+        args: [auth.playerId],
+      });
+      const normalizedStock = JSON.parse(String(normalizedRow.rows[0]!.special_stock_json)) as Array<{
+        stockId: string;
+        templateId: number;
+      }>;
+      expect(normalizedStock.map((entry) => entry.templateId).sort((a, b) => a - b)).toEqual(originalIds);
+      expect(normalizedStock.every((entry) => entry.stockId.startsWith('ms2-'))).toBe(true);
+      // 第二次 GET 走 ms2- 前缀分支不应再改变任何值（幂等）
+      const thirdRes = await app.inject({ method: 'GET', url: '/api/v1/shop/mystery', headers: h });
+      expect(thirdRes.statusCode).toBe(200);
+      const third = Wp7ShopCatalogResponseSchema.parse(thirdRes.json());
+      expect(third.specialOffers.map((offer) => offer.offerId)).toEqual(beforeOfferIds);
     } finally {
       await app.close();
     }
@@ -359,7 +444,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       });
       expect(specialRes.statusCode).toBe(200);
       const special = Wp7ShopActionResponseSchema.parse(specialRes.json());
-      expect(special.catalog.mystery?.specialDay).toMatchObject({ dayOffset: 15, type: 2 });
+      // ref: js-origin/extracted/tables/device/mystery_shop_special_days.json day_offset=15 → type=1（审计报告 P1-2）
+      expect(special.catalog.mystery?.specialDay).toMatchObject({ dayOffset: 15, type: 1 });
       expect(special.catalog.specialOffers).toHaveLength(3);
       expect(special.catalog.specialOffers.every((offer) => offer.specialDayOffset === 15)).toBe(true);
       expect(special.catalog.specialOffers.every((offer) => offer.available)).toBe(true);
@@ -422,24 +508,27 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(catalogRes.statusCode).toBe(200);
       const catalog = Wp7ShopCatalogResponseSchema.parse(catalogRes.json());
       expect(catalog.offers).toHaveLength(56);
-      // Ch.03：13 档以「符石」(treasure_type 60) 计价的兑换不再可用——符石已是实例奖励，
-      // 不能当钱包货币扣减；可用档位由 51 降为 38（exchange:2 原本就受 Lv.80 门槛限制）。
-      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(38);
-      const runePriced = catalog.offers.filter((offer) =>
-        offer.costOptions.flat().some((option) => option.key === 'legacy_60'),
-      );
-      expect(runePriced).toHaveLength(14);
-      expect(runePriced.every((offer) => offer.available === false)).toBe(true);
+      // ref: js-origin/extracted/tables/device/exchange_shops.json 仅 id=1/2/3 为 Lv.80；
+      //      exchange_shop_item_rights id=56/57 缺少 idtreasure_type → 不可映射；其余 51 档可用（审计报告 P1-2）
+      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(51);
+      expect(
+        catalog.offers
+          .filter((offer) => !offer.available)
+          .map((offer) => offer.offerId)
+          .sort(),
+      ).toEqual(['exchange:1', 'exchange:2', 'exchange:3', 'exchange:56', 'exchange:57']);
+      // ref: exchange_shop_item_lefts id=31 treasure_type=6(param1=1000)；rights id=19 treasure_type=39(param1=250)
       const ex19 = catalog.offers.find((offer) => offer.offerId === 'exchange:19')!;
       expect(ex19.available).toBe(true);
-      expect(ex19.costOptions[0]).toEqual([{ kind: 'CURRENCY', key: 'energy', label: '活力', amount: 2000 }]);
-      expect(ex19.rewards).toEqual([{ kind: 'CURRENCY', key: 'craft_point', label: '争霸积分', amount: 500 }]);
+      expect(ex19.costOptions[0]).toEqual([{ kind: 'PRACTICE', key: 'practice', label: '战魂', amount: 1000 }]);
+      expect(ex19.rewards).toEqual([{ kind: 'CURRENCY', key: 'soul_purple', label: '紫魂', amount: 250 }]);
       const ex1 = catalog.offers.find((offer) => offer.offerId === 'exchange:1')!;
       expect(ex1.available).toBe(false);
       expect(ex1.unavailableReason).toContain('Lv.80');
 
-      // 批量：exchange:21 消耗经验 400000 → 将星录经验 1000
-      await setPlayer(app, playerId, { exp: 1_000_000 });
+      // 批量：exchange:21 消耗铜钱 200000 → 宝石精华 500
+      // ref: exchange_shop_item_lefts id=33 treasure_type=4(param1=200000)；rights id=21 treasure_type=46(param1=500)
+      await setPlayer(app, playerId, { copper: 500_000 });
       const batchRes = await app.inject({
         method: 'POST',
         url: '/api/v1/shop/exchange/buy',
@@ -449,10 +538,10 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(batchRes.statusCode).toBe(200);
       const batch = Wp7BuyResponseSchema.parse(batchRes.json());
       expect(batch.quantity).toBe(2);
-      expect(batch.cost[0]).toMatchObject({ kind: 'PLAYER_EXP', amount: 800000 });
-      expect(batch.rewards[0]).toMatchObject({ kind: 'CURRENCY', key: 'general_public_exp', amount: 2000 });
-      expect(batch.wallet.exp).toBe(200000);
-      expect(batch.wallet.currencies.general_public_exp).toBe(2000);
+      expect(batch.cost[0]).toMatchObject({ kind: 'COPPER', key: 'copper', amount: 400000 });
+      expect(batch.rewards[0]).toMatchObject({ kind: 'CURRENCY', key: 'gem_essence', amount: 1000 });
+      expect(batch.wallet.copper).toBe(100000);
+      expect(batch.wallet.currencies.gem_essence).toBe(1000);
 
       // 支付不足整单回滚
       const poorRes = await app.inject({
@@ -466,11 +555,19 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       const afterPoor = Wp7ShopCatalogResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/shop/exchange', headers: h })).json(),
       );
-      expect(afterPoor.wallet.exp).toBe(200000);
-      expect(afterPoor.wallet.currencies.general_public_exp).toBe(2000);
+      expect(afterPoor.wallet.copper).toBe(100000);
+      expect(afterPoor.wallet.currencies.gem_essence).toBe(1000);
 
       // VIP6 自动兑换门槛
-      await addCurrency(app, playerId, 'energy', 30000);
+      // 战魂（treasure_type 6）走主角货币表，不是 wp7_player_currencies；ref: 审计报告 P1-2
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).mainHero.upsertCurrencies(
+          playerId,
+          30000,
+          0,
+          Date.UTC(2026, 0, 1, 8, 0, 0),
+        );
+      });
       const autoLocked = await app.inject({
         method: 'POST',
         url: '/api/v1/shop/exchange/buy',
@@ -488,13 +585,14 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
         headers: h,
         payload: { offerId: 'exchange:19', auto: true, requestId: 'wp7-exchange-req-0004' },
       });
-      expect(autoRes.statusCode).toBe(200);
+      expect(autoRes.statusCode, autoRes.body).toBe(200);
       const auto = Wp7BuyResponseSchema.parse(autoRes.json());
-      expect(auto.quantity).toBe(15); // floor(30000 / 2000) = 15
-      expect(auto.cost[0]).toMatchObject({ key: 'energy', amount: 30000 });
-      expect(auto.rewards[0]).toMatchObject({ key: 'craft_point', amount: 7500 });
-      expect(auto.wallet.currencies.energy).toBe(0);
-      expect(auto.wallet.currencies.craft_point).toBe(7500);
+      // ref: exchange:19 decoded cost practice=1000 / reward soul_purple=250 → floor(30000/1000)=30 份
+      expect(auto.quantity).toBe(30);
+      expect(auto.cost[0]).toMatchObject({ kind: 'PRACTICE', key: 'practice', amount: 30000 });
+      expect(auto.rewards[0]).toMatchObject({ kind: 'CURRENCY', key: 'soul_purple', amount: 7500 });
+      expect(auto.wallet.practice).toBe(0);
+      expect(auto.wallet.currencies.soul_purple).toBe(7500);
 
       // 幂等重放
       const autoReplay = Wp7BuyResponseSchema.parse(
@@ -509,7 +607,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       );
       expect(autoReplay.idempotentReplay).toBe(true);
       expect(autoReplay.purchaseId).toBe(auto.purchaseId);
-      expect(autoReplay.wallet.currencies.energy).toBe(0);
+      expect(autoReplay.wallet.practice).toBe(0);
 
       // 指定 quantity 超出可负担数量 → 拒绝
       const overRes = await app.inject({
@@ -537,7 +635,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       const stateRes = await app.inject({ method: 'GET', url: '/api/v1/exchange/wealth', headers: h });
       expect(stateRes.statusCode).toBe(200);
       const state = Wp7WealthExchangeStateSchema.parse(stateRes.json());
-      expect(state.dailyLimit).toBe(SEED.vipTemplates[0]!.changeGoldTimes);
+      // ref: js-origin/extracted/tables/device/vip_templates.json level=0 changegold_times=1（审计报告 P1-2）
+      expect(state.dailyLimit).toBe(1);
       expect(state.goldCost).toBe(50);
       expect(state.used).toBe(0);
 
@@ -555,30 +654,23 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(first.wallet.gold).toBe(9950);
       expect(first.wallet.copper).toBe(first.copperGained);
 
-      // 同 seed 再次招财 → 同暴击结果（可复现）
+      // 第 2 次超过 VIP0 每日 1 次上限（原旧翻倍值为 2）
       const secondRes = await app.inject({
         method: 'POST',
         url: '/api/v1/exchange/wealth',
         headers: h,
         payload: { requestId: 'wp7-wealth-req-0002' },
       });
-      expect(secondRes.statusCode).toBe(200);
-      const second = Wp7WealthExchangeResponseSchema.parse(secondRes.json());
-      expect(second.copperGained).toBe(first.copperGained);
-      expect(second.crit).toBe(first.crit);
-      expect(second.wallet.gold).toBe(9900);
+      expect(secondRes.statusCode).toBe(409);
+      expect(secondRes.json().code).toBe('SHOP_LIMIT_REACHED');
+      const afterLimit = Wp7WealthExchangeStateSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/exchange/wealth', headers: h })).json(),
+      );
+      expect(afterLimit.used).toBe(1);
+      expect(afterLimit.wallet.gold).toBe(9950);
+      expect(afterLimit.wallet.copper).toBe(first.copperGained);
 
-      // 第 3 次超过 VIP0 每日 2 次
-      const limitRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/wealth',
-        headers: h,
-        payload: { requestId: 'wp7-wealth-req-0003' },
-      });
-      expect(limitRes.statusCode).toBe(409);
-      expect(limitRes.json().code).toBe('SHOP_LIMIT_REACHED');
-
-      // 幂等重放第一次请求
+      // 幂等重放第一次请求：同 seed 同暴击结果（可复现），不重复扣费
       const replay = Wp7WealthExchangeResponseSchema.parse(
         (
           await app.inject({
@@ -592,13 +684,17 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(replay.idempotentReplay).toBe(true);
       expect(replay.attempt).toBe(1);
       expect(replay.goldCost).toBe(50);
+      expect(replay.copperGained).toBe(first.copperGained);
+      expect(replay.crit).toBe(first.crit);
+      expect(replay.wallet.gold).toBe(9950);
 
       // 提升仙缘等级（VIP10 阈值 5500）→ 招财次数扩容
       await setPlayer(app, playerId, { vipGrowth: 5500 });
       const vipState = Wp7WealthExchangeStateSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/exchange/wealth', headers: h })).json(),
       );
-      expect(vipState.dailyLimit).toBe(SEED.vipTemplates[10]!.changeGoldTimes);
+      // ref: vip_templates.json level=10 changegold_times=200（审计报告 P1-2）
+      expect(vipState.dailyLimit).toBe(200);
       expect(vipState.critChancePct).toBeGreaterThanOrEqual(20);
 
       // 金币不足
@@ -656,7 +752,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(initial.currentSlots).toBe(20);
       expect(initial.maxSlots).toBe(70);
       expect(initial.tiers).toHaveLength(10);
-      expect(initial.tiers[0]).toMatchObject({ tier: 1, goldCost: 2, slotsGained: 5, purchased: false });
+      // ref: js-origin/extracted/tables/device/depot_slots.json slot=1 gold=1（审计报告 P1-2）
+      expect(initial.tiers[0]).toMatchObject({ tier: 1, goldCost: 1, slotsGained: 5, purchased: false });
 
       await setPlayer(app, playerId, { gold: 1000 });
       const firstRes = await app.inject({
@@ -667,8 +764,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       });
       expect(firstRes.statusCode).toBe(200);
       const first = Wp7DepotExpandResponseSchema.parse(firstRes.json());
-      expect(first).toMatchObject({ tier: 1, goldCost: 2, slotsGained: 5, purchasedTiers: 1, currentSlots: 25 });
-      expect(first.wallet.gold).toBe(998);
+      expect(first).toMatchObject({ tier: 1, goldCost: 1, slotsGained: 5, purchasedTiers: 1, currentSlots: 25 });
+      expect(first.wallet.gold).toBe(999);
 
       const replay = Wp7DepotExpandResponseSchema.parse(
         (
@@ -681,9 +778,10 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
         ).json(),
       );
       expect(replay.idempotentReplay).toBe(true);
-      expect(replay.wallet.gold).toBe(998);
+      expect(replay.wallet.gold).toBe(999);
 
-      // 继续扩到满档（剩余 9 档金币合计 2+4+6+10+14+20+40+60+80+100=336）
+      // 继续扩到满档（解码后 10 档金币 1+2+3+5+7+10+20+30+40+50=168）
+      // ref: depot_slots.json gold 列（审计报告 P1-2）
       for (let i = 2; i <= 10; i += 1) {
         const res = await app.inject({
           method: 'POST',
@@ -698,7 +796,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       );
       expect(fullState.purchasedTiers).toBe(10);
       expect(fullState.currentSlots).toBe(70);
-      expect(fullState.wallet.gold).toBe(1000 - 336);
+      expect(fullState.wallet.gold).toBe(1000 - 168);
       const maxRes = await app.inject({
         method: 'POST',
         url: '/api/v1/depot/expand',
@@ -746,7 +844,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
         headers: h,
         payload: { kind: 'ITEM', targetId: 'item_mat_xuantie', quantity: 2 },
       });
-      expect(sellRes.statusCode).toBe(200);
+      expect(sellRes.statusCode, sellRes.body).toBe(200);
       const sellBody = sellRes.json() as { copperGained: number };
       expect(sellBody.copperGained).toBeGreaterThan(0);
 
@@ -889,7 +987,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       });
       expect(vipBuy.statusCode).toBe(200);
       const vipBought = Wp7BuyResponseSchema.parse(vipBuy.json());
-      expect(vipBought.rewards[0]).toMatchObject({ kind: 'PLAYER_EXP', key: 'exp', amount: 60000 });
+      // ref: js-origin/extracted/tables/device/vip_daily_shops.json id=1 treasure_type=4 copper param1=30000（审计报告 P1-2）
+      expect(vipBought.rewards[0]).toMatchObject({ kind: 'COPPER', key: 'copper', amount: 30000 });
       expect(vipBought.wallet.gold).toBe(997);
       expect(vipBought.remainingToday).toBe(0);
       const vipAgain = await app.inject({
@@ -906,7 +1005,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
   });
 
   it('神秘商店特殊日：UTC 日期命中 day_offset 时自动开启特殊货架', async () => {
-    // day 20385 % 210 = 15 → 命中 special_day.day_offset=15（type=2）
+    // day 20385 % 210 = 15 → 命中 special_day.day_offset=15（解码真值 type=1，审计报告 P1-2）
     const specialDate = Date.UTC(2025, 9, 24, 8, 0, 0);
     const app = await createTestApp({ now: () => specialDate });
     try {
@@ -915,7 +1014,8 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       const catalog = Wp7ShopCatalogResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/shop/mystery', headers: h })).json(),
       );
-      expect(catalog.mystery?.specialDay).toMatchObject({ dayOffset: 15, type: 2 });
+      // ref: js-origin/extracted/tables/device/mystery_shop_special_days.json day_offset=15 → type=1
+      expect(catalog.mystery?.specialDay).toMatchObject({ dayOffset: 15, type: 1 });
       expect(catalog.specialOffers).toHaveLength(3);
       expect(catalog.specialOffers.every((offer) => offer.specialDayOffset === 15 && offer.available)).toBe(true);
       // 普通货架仍是 6 件

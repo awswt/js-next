@@ -1722,6 +1722,8 @@ export async function getGeneralQuestsState(
     let requiredProgress = 1;
     let allMet = conditionInfos.length > 0;
     let requiresBattle = false;
+    // 审计 P2-4：requiresBattle 任务的目标橙将幻境战役（general_quest_conditions type3 param0）。
+    let targetCampaignId: number | null = null;
     for (const [index, entry] of conditionInfos.entries()) {
       const info = entry.info;
       let progress = 0;
@@ -1736,6 +1738,7 @@ export async function getGeneralQuestsState(
         met = progress >= required;
       } else if (info.conditionType === 3) {
         requiresBattle = true;
+        if (targetCampaignId === null && info.param0 !== null) targetCampaignId = info.param0;
         // ref: GeneralQuestUI.cs:221-238 check_camp：该战役全部 troop 的 (star_level & 2) !== 0 才算「全部挑战徽章」。
         const badge =
           info.param0 !== null
@@ -1784,6 +1787,7 @@ export async function getGeneralQuestsState(
       final: Boolean(quest.final),
       isPremium: false,
       requiresBattle,
+      campaignId: targetCampaignId,
       status,
       conditionText: conditionInfos.map((entry) => entry.info.text).join(' 且 ') || '无条件',
       progress: currentProgress,

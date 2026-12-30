@@ -337,6 +337,65 @@ describe('橙将幻境（campaign_type=13）', () => {
     expect(errorCode(badBody)).toBe('VALIDATION_ERROR');
   });
 
+  it('节点挑战并发（Promise.all 同一节点）：档位奖励只发一次、进度与 wp9_claims 账本幂等', async () => {
+    const h = await openHarness();
+    await bumpPlayer(h.app, h.playerId);
+    await getState(h);
+    const copperBefore = await readCopper(h.app, h.playerId);
+    const challenge = () =>
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/orange-fairy/node/challenge',
+        headers: h.headers,
+        payload: { campaignId: 258, troopId: 1 },
+      });
+    const results = await Promise.all([challenge(), challenge()]);
+    const parsed = results.map((res) => {
+      expect(res.statusCode, res.body).toBe(200);
+      return OrangeFairyNodeChallengeResponseSchema.parse(res.json());
+    });
+    for (const body of parsed) {
+      expect(body.won).toBe(true);
+      // ref: orange-fairy.json 战役258节点1 conditions = REQUIRE_HERO 67（游客初始拥有 hero_gen_67 且上阵）→ 胜利同时点亮 bit0|bit1
+      expect(body.starLevel & 1).toBe(1);
+      expect(body.starLevel & 2).toBe(2);
+    }
+    // ref: campaign_troop_drops 258/节点1/star_level0 → COPPER 20000；并发两个请求只应发一次
+    expect((await readCopper(h.app, h.playerId)) - copperBefore).toBe(20000);
+    // ref: 审计 P2-1：每个新达成档位以 wp9_claims (claimKind=orange_fairy_node_reward, claimKey=258:1:<starLevel>) 记账一次
+    const claimRows = await h.app.context.db.client.execute({
+      sql: `SELECT claim_key, COUNT(*) AS n FROM wp9_claims
+            WHERE player_id = ? AND claim_kind = 'orange_fairy_node_reward'
+            GROUP BY claim_key ORDER BY claim_key`,
+      args: [h.playerId],
+    });
+    const ledger = claimRows.rows.map((row) => ({
+      key: String((row as Record<string, unknown>).claim_key),
+      n: Number((row as Record<string, unknown>).n),
+    }));
+    expect(ledger).toEqual([
+      { key: '258:1:0', n: 1 },
+      { key: '258:1:1', n: 1 },
+      // ref: orange-fairy.json 战役258节点1 rewardTiers 含 starLevel=2（CURRENCY practice 200）；
+      // 首战无阵亡同时点亮 bit2，并发两请求仅记一次
+      { key: '258:1:2', n: 1 },
+    ]);
+    const progressRows = await h.app.context.db.client.execute({
+      sql: 'SELECT star_level FROM orange_fairy_progress WHERE player_id = ? AND campaign_id = 258 AND troop_id = 1',
+      args: [h.playerId],
+    });
+    expect(progressRows.rows).toHaveLength(1);
+    const finalStar = Number((progressRows.rows[0] as Record<string, unknown>).star_level);
+    expect(finalStar).toBe(parsed[0]!.starLevel);
+    // 三档奖励均已入账且返回状态一致
+    for (const body of parsed) {
+      const node = body.state.campaigns.find((c) => c.id === 258)!.nodes.find((n) => n.troopId === 1)!;
+      expect(node.rewardTiers.find((t) => t.starLevel === 0)!.claimed).toBe(true);
+      expect(node.rewardTiers.find((t) => t.starLevel === 1)!.claimed).toBe(true);
+      expect(node.rewardTiers.find((t) => t.starLevel === 2)!.claimed).toBe(true);
+    }
+  });
+
   it('宝箱领取：未达成拒绝、达成领一次发真值奖励、重复领拒绝、下一档未达成拒绝、空险达成依次领取', async () => {
     const h = await openHarness();
     await getState(h);

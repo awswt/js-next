@@ -627,11 +627,27 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账�
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
     );
-    // ref: P1-2 解锁条件 = 紫品及以上武将数 > 已领档位数；1 不大于 1 → 拒绝领取
+    // ref: P1-2 / P-04 解锁条件 = 橙将及以上武将数（原版 color>=4）> 已领档位数；1 不大于 1 → 拒绝领取
     expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
     expect(html).toContain('暂不可领取紫将里程碑奖励');
     expect(html).toContain('当前已领 1 档');
-    expect(html).toContain('拥有紫品及以上武将 1 名');
+    expect(html).toContain('拥有橙将及以上武将 1 名');
+    expect(html).not.toContain('紫品及以上');
+  });
+
+  it('P2-10 明月线被服务端按拥有 22 同源族过滤后：仅剩 zhaoyun 时面板回退到首条可用线，不渲染 mingyue 页签', () => {
+    const state = premiumState({
+      lines: [lineState('zhaoyun', { currentStep: 1 })],
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: PremiumUI.cs:4933-4944 checkMingyue（未持有 22 同源族不开放明月入口）；state.lines 过滤后仅余 zhaoyun
+    expect(html).not.toContain('data-testid="premium-line-mingyue"');
+    expect(html).toContain('data-testid="premium-line-zhaoyun"');
+    expect(html).toContain('data-testid="premium-step-4"');
+    expect(html).toContain('赵云');
+    expect(html).toContain('入口 69 赵云、最高可得 234 赵子龙');
   });
 
   it('沉没元宝领取记录展示：已用元宝完成的步骤带「元宝领取」标记', () => {

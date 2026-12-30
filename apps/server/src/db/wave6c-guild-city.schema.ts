@@ -1,7 +1,7 @@
 import type { DatabaseHandle } from './client.js';
 
 /**
- * Wave 6C（公会/主城玩法线）新增表：建筑怪物、好友协助、公会 BOSS、公会神树、公会抽奖、公告、贵族任务。
+ * Wave 6C（公会/主城玩法线）新增表：建筑怪物、好友协助、公会 BOSS、公会神树、公会抽奖、公告。
  *
  * 迁移文件（已在 main 底座提交占号，并行分支不得改号或改列名）：
  * - SQLite: `apps/server/drizzle/0029_wave_6c_guild_city.sql`
@@ -18,7 +18,6 @@ import type { DatabaseHandle } from './client.js';
  * - `guild_tree_participants`         神树浇水/召唤参与计数（T6C-7，UTC 日切）
  * - `guild_lottery_draws`             公会抽奖每日/每周次数（T6C-7）
  * - `guild_notices`                   公会公告/神树邀请通知（T6C-7）
- * - `player_premium_quests`           贵族任务进度与领奖（T6C-8）
  *
  * 约定：时间戳为 Unix 毫秒整数（SQLite INTEGER / PG BIGINT），JSON 一律存 TEXT。
  * 既有公会表（p9_wp13_guilds/members/applications/techs/donations/claim_ledger）不动。
@@ -129,17 +128,6 @@ function statements(dialect: DatabaseHandle['dialect']): string[] {
       created_at ${big} NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_wave6c_guild_notices_guild ON guild_notices (guild_id, created_at)`,
-    `CREATE TABLE IF NOT EXISTS player_premium_quests (
-      player_id TEXT NOT NULL,
-      quest_line TEXT NOT NULL,
-      step INTEGER NOT NULL DEFAULT 0,
-      gold_paid INTEGER NOT NULL DEFAULT 0,
-      gold_claims_json TEXT NOT NULL DEFAULT '[]',
-      claimed_at ${big} NOT NULL DEFAULT 0,
-      date_key TEXT NOT NULL DEFAULT '',
-      updated_at ${big} NOT NULL,
-      PRIMARY KEY (player_id, quest_line)
-    )`,
   ];
 }
 

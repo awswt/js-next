@@ -137,6 +137,80 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
     }
   });
 
+  it('condition_type 53 (爵位达成) uses decoded condition_param1=10 and gates claim by arena rank', async () => {
+    // ref: device/quests.json id=46 {condition_type:53, condition_param1:10, name:'爵位达成'}（ZigZag 已解码，禁止再 /2）
+    // ref: packages/shared/src/formulas/quests.ts:99-101 questTargetFromCondition(10)=10
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const blockedAuth = await registerPlayer(app, 'wp5_quest_rank_blocked');
+      const blockedHeaders = { authorization: `Bearer ${blockedAuth.token}` };
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).arena.upsert({
+          playerId: blockedAuth.playerId,
+          rank: 10,
+          defenseFormationJson: '[]',
+          combatPower: 0,
+          updatedAt: now,
+        });
+      });
+      const blockedRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: blockedHeaders });
+      expect(blockedRes.statusCode).toBe(200);
+      const blockedQuest = QuestsResponseSchema.parse(blockedRes.json()).quests.find((quest) => quest.id === '46');
+      // ref: deriveQuestProgress case53 = max(0, 10 - rank + 1)；rank=10 → progress=1 < target=10
+      expect(blockedQuest).toMatchObject({ progress: 1, target: 10, claimable: false, status: 'ACTIVE' });
+      const blockedClaim = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: blockedHeaders,
+        payload: {},
+      });
+      // ref: 未达门槛拒绝（未达 target=10）
+      expect(blockedClaim.statusCode).toBe(400);
+      expect(blockedClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+      const readyAuth = await registerPlayer(app, 'wp5_quest_rank_ready');
+      const readyHeaders = { authorization: `Bearer ${readyAuth.token}` };
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).arena.upsert({
+          playerId: readyAuth.playerId,
+          rank: 1,
+          defenseFormationJson: '[]',
+          combatPower: 0,
+          updatedAt: now,
+        });
+      });
+      const readyRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: readyHeaders });
+      expect(readyRes.statusCode).toBe(200);
+      const readyQuest = QuestsResponseSchema.parse(readyRes.json()).quests.find((quest) => quest.id === '46');
+      // ref: rank=1 → progress=10 = target=10，可领取（旧 /2 实现下最大 progress 恒为 6 永不可领）
+      expect(readyQuest).toMatchObject({ progress: 10, target: 10, claimable: true, status: 'COMPLETE' });
+      const readyClaim = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: readyHeaders,
+        payload: {},
+      });
+      expect(readyClaim.statusCode).toBe(200);
+      expect(QuestClaimResponseSchema.parse(readyClaim.json()).quest).toMatchObject({
+        id: '46',
+        progress: 10,
+        target: 10,
+        claimed: true,
+      });
+      const duplicate = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: readyHeaders,
+        payload: {},
+      });
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json().code).toBe('EVENT_ALREADY_CLAIMED');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('tracks 24 activity rows, scales six reward tracks and atomically claims four chest tiers', async () => {
     const now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);

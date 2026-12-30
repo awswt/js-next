@@ -14,7 +14,9 @@
  *   bit0(1)=通关（获胜）；bit1(2)=挑战（获胜且 campaign_troop_conditions 全满足）；
  *   bit2(4)=完美（获胜且我方无阵亡）。
  * - 任务链：general_quests 1..15，神将 212→247→1220（产品默认顺序，显式写入
- *   ORANGE_FAIRY_PRODUCT_CHAIN_ORDER / seed.productChainOrder）。
+ *   ORANGE_FAIRY_PRODUCT_CHAIN_ORDER / seed.productChainOrder）。此顺序与初始开放链是
+ *   产品拍板默认值，非原包静态值（见 backlog v2 §6.2 决策 1：原版由服务端登录包
+ *   gens_finished/gens_notfinished 与 SCGeneralQuestFinish 回包 endgen 运行时下发）。
  */
 import { z } from 'zod';
 import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './api.schema.js';
@@ -28,18 +30,27 @@ export const ORANGE_FAIRY_CHAIN_IDS = ['guanyu', 'yangjian', 'doumuyuanjun'] as 
 export const OrangeFairyChainIdSchema = z.enum(ORANGE_FAIRY_CHAIN_IDS);
 export type OrangeFairyChainId = z.infer<typeof OrangeFairyChainIdSchema>;
 
-/** 产品默认开放顺序：先关羽(212)→杨戬(247)→斗姆元君(1220)。 */
+/**
+ * 产品拍板默认开放顺序：关圣帝君(212)→二郎真君(247)→斗姆元君(1220)。
+ * 非原包静态值（见 backlog v2 §6.2 决策 1）。
+ */
 export const ORANGE_FAIRY_PRODUCT_CHAIN_ORDER: readonly OrangeFairyChainId[] = Object.freeze([
   'guanyu',
   'yangjian',
   'doumuyuanjun',
 ]);
 
-/** 初始开放链（产品默认）。 */
+/** 初始开放链：产品拍板默认，非原包静态值（见 backlog v2 §6.2 决策 1）。 */
 export const ORANGE_FAIRY_DEFAULT_OPEN_CHAIN_ID: OrangeFairyChainId = 'guanyu';
 
 /** 宝箱领取记录：wp9_claims.claimKind='orange_fairy_chest'，claimKey=`${campaignId}:${chestIndex}`。 */
 export const ORANGE_FAIRY_CHEST_CLAIM_KIND = 'orange_fairy_chest';
+/**
+ * 节点三档奖励发放账本（审计 P2-1）：wp9_claims.claimKind='orange_fairy_node_reward'，
+ * claimKey=`${campaignId}:${troopId}:${starLevel}`（starLevel 0/1/2 对应 bit 1/2/4）。
+ * 达成即自动发放一次，与 wp9_claims (player_id, claim_kind, claim_key) 唯一键共同保障幂等。
+ */
+export const ORANGE_FAIRY_NODE_REWARD_CLAIM_KIND = 'orange_fairy_node_reward';
 /** 任务链领取记录：wp9_claims.claimKind='general_quest'，claimKey=String(questId)。 */
 export const GENERAL_QUEST_CLAIM_KIND = 'general_quest';
 
@@ -179,6 +190,21 @@ export const OrangeFairySeedSchema = z
     productChainOrder: z.array(OrangeFairyChainIdSchema).length(3),
     /** 初始开放链。 */
     defaultOpenChainId: OrangeFairyChainIdSchema,
+    /**
+     * 推导说明（审计 P2-8）：种子中非原表真值字段的依据标注，仅信息用途。
+     * 当前 enemyHeroMapping 说明敌方阵容 heroId 为启发式映射（原版 campaign_troop_armys
+     * 仅存 idarmy/captain 等属性，真实兵种属性在 army_templates，由服务端另行映射）。
+     */
+    meta: z
+      .object({
+        derivationNotes: z
+          .object({
+            enemyHeroMapping: z.string().min(1),
+          })
+          .strict(),
+      })
+      .strict()
+      .optional(),
     chains: z.array(OrangeFairyChainSchema).length(3),
     campaigns: z.array(OrangeFairyCampaignSchema).length(9),
   })

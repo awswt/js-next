@@ -1,9 +1,9 @@
 """Phase 7 WT-3 配置表提取脚本：
-从原版已解码 device JSON（js-origin/extracted/tables/device）提取通天塔（skytower*）、封魔/降魔（sealdevil*/sealmonster*）、
+从原版 raw_assets/_decoded_tables.pkl 提取通天塔（skytower*）、封魔/降魔（sealdevil*/sealmonster*）、
 试炼副本（trial*/campaign_copys）标准化 JSON，输出至 data/tables/seed/p7-pve-towers.json。
 
 约束：
-- 只读读取 js-origin/extracted/tables/device，严禁修改或提交原版资产；
+- 只读读取 raw_assets/_decoded_tables.pkl，严禁修改或提交 raw_assets/；
 - 全部敌方 heroId 严格对齐 data/tables/seed/heroes.json；
 - 全部 ITEM 类奖励 itemId 严格对齐 data/tables/seed/items.json；
 - 同关卡敌方九宫格 slot ∈ [0, 8] 唯一不重复。
@@ -12,26 +12,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import pickle
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from config import REPO_ROOT  # noqa: E402
-
-_EXTRACT_DIR = REPO_ROOT / "scripts" / "extract"
-if str(_EXTRACT_DIR) not in sys.path:
-    sys.path.insert(0, str(_EXTRACT_DIR))
-
-from lib.origin_tables import (  # noqa: E402
-    SOURCE_LABEL,
-    load_tables,
-    resolve_origin_dir,
-)
+from config import RAW_ASSETS_DIR, REPO_ROOT
 
 SEED_DIR = REPO_ROOT / "data" / "tables" / "seed"
 DEFAULT_OUT_PATH = SEED_DIR / "p7-pve-towers.json"
@@ -703,14 +690,17 @@ def build_trials_section(
     }
 
 
-def extract_p7_pve_towers(out_path: Path, source_dir: Path | None = None) -> dict[str, Any]:
-    origin = resolve_origin_dir(source_dir)
-    pkl: dict[str, list[dict[str, Any]]] = load_tables(origin)
+def extract_p7_pve_towers(out_path: Path) -> dict[str, Any]:
+    pkl_path = RAW_ASSETS_DIR / "_decoded_tables.pkl"
+    if not pkl_path.exists():
+        raise FileNotFoundError(f"未找到原始配置表缓存: {pkl_path}")
+    with pkl_path.open("rb") as fh:
+        pkl: dict[str, list[dict[str, Any]]] = pickle.load(fh)
 
     hero_by_id, hero_by_name, item_ids, _ = load_seed_indexes()
     payload = {
         "version": 1,
-        "source": SOURCE_LABEL,
+        "source": "raw_assets/_decoded_tables.pkl",
         "tower": build_tower_section(pkl, hero_by_id, hero_by_name, item_ids),
         "sealDevil": build_seal_devil_section(pkl, hero_by_id, hero_by_name, item_ids),
         "trials": build_trials_section(pkl, hero_by_id, hero_by_name, item_ids),

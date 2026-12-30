@@ -64,8 +64,39 @@ describe('Phase 9.5 WP7 配置表提取与宝藏映射', () => {
     expect(seed.exchangeShops.reduce((sum, shop) => sum + shop.lefts.length, 0)).toBe(68);
     // VIP 模板按等级升序 0..10
     expect(seed.vipTemplates.map((row) => row.level)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(seed.vipTemplates[0]?.changeGoldTimes).toBe(2);
+    // ref: js-origin/extracted/tables/device/vip_templates.json level=0（changegold_times=1/stamina_buy_times=2/energy_buy_times=2/challenge_buy_times=3/general_slot=6/training_slot=1/training_times=20/patrol_times=3）
+    expect(seed.vipTemplates[0]).toMatchObject({
+      changeGoldTimes: 1,
+      staminaBuyTimes: 2,
+      energyBuyTimes: 2,
+      challengeBuyTimes: 3,
+      generalSlot: 6,
+      trainingSlot: 1,
+      trainingTimes: 20,
+      patrolTimes: 3,
+    });
+    // ref: js-origin/extracted/tables/device/vip_templates.json level=10（godharvest_times=6）
     expect(seed.vipTemplates[10]?.godHarvestTimes).toBe(6);
+    // ref: js-origin/extracted/tables/device/vip_templates.json（全部 11 级 enchant_incd_time 解码真值为 -1）
+    expect(seed.vipTemplates.every((row) => row.enchantIncdTime === -1)).toBe(true);
+    // ref: js-origin/extracted/tables/device/shops.json id=1
+    expect(seed.shops[0]).toMatchObject({
+      id: 1,
+      treasureType: 3,
+      param0: 1,
+      param1: 1,
+      costType: 4,
+      cost: 1000,
+    });
+    // ref: js-origin/extracted/tables/device/practice_exchange_golds.json（times=1/2/3 → gold=25/50/50）
+    expect(seed.practiceExchangeGolds.slice(0, 3)).toEqual([
+      { times: 1, gold: 25 },
+      { times: 2, gold: 50 },
+      { times: 3, gold: 50 },
+    ]);
+    // ref: js-origin/extracted/tables/device/god_bonuss.json（proto3 缺省 0 不落 key：level_down=8/6/4/2/0，idtroop=0/1/2/3/4）
+    expect(seed.godBonuss.map((row) => row.levelDown ?? 0)).toEqual([8, 6, 4, 2, 0]);
+    expect(seed.godBonuss.map((row) => row.idTroop ?? 0)).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('原版 treasure_types 与扩展资源全部映射到重制版资源/钱包/道具', () => {

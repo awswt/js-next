@@ -43,8 +43,11 @@ const WAVE6_TABLES = [
   'guild_tree_participants',
   'guild_lottery_draws',
   'guild_notices',
-  'player_premium_quests',
 ] as const;
+
+// 历史迁移保留表：已无服务读写，当前 ensure*Schema 不再建表，但既有迁移文件不可删改。
+// ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-12
+const WAVE6_LEGACY_MIGRATION_TABLES = ['player_premium_quests'] as const;
 
 const SQLITE_TAGS = ['0027_wave_6a_growth', '0028_wave_6b_pve', '0029_wave_6c_guild_city'];
 const PG_TAGS = ['0025_wave_6a_growth', '0026_wave_6b_pve', '0027_wave_6c_guild_city'];
@@ -98,13 +101,17 @@ interface JournalEntry {
 }
 
 describe('Wave 6 数据库底座', () => {
-  it('空 SQLite 库仅通过 migrateDatabase 即可创建全部 21 张 Wave 6 表，且两套迁移清单登记正确', async () => {
+  it('空 SQLite 库仅通过 migrateDatabase 即可创建 20 张现行表与 1 张历史迁移表，且两套迁移清单登记正确', async () => {
     const handle = await freshSqlite('js-w6-mig-');
     try {
       await migrateDatabase(handle);
       const names = await tableNames(handle);
       for (const expected of WAVE6_TABLES) {
         expect(names.has(expected), `缺少迁移表 ${expected}`).toBe(true);
+      }
+      // ref: apps/server/drizzle/0029_wave_6c_guild_city.sql / drizzle-pg/0027_wave_6c_guild_city.sql 仍保留历史表
+      for (const legacy of WAVE6_LEGACY_MIGRATION_TABLES) {
+        expect(names.has(legacy), `迁移不应删除历史表 ${legacy}`).toBe(true);
       }
     } finally {
       await handle.close();
@@ -145,7 +152,7 @@ describe('Wave 6 数据库底座', () => {
     }
   });
 
-  it('四个 ensure*Schema 幂等建表，且列集合与迁移 SQL 逐列一致', async () => {
+  it('四个 ensure*Schema 幂等建表，现行表列集合与迁移 SQL 逐列一致且不再创建历史表', async () => {
     const migrated = await freshSqlite('js-w6-parity-mig-');
     const ensured = await freshSqlite('js-w6-parity-ensure-');
     try {
@@ -169,6 +176,10 @@ describe('Wave 6 数据库底座', () => {
           await columnSignature(ensured, table),
           `表 ${table} 的 ensure DDL 与迁移 SQL 列不一致`,
         ).toEqual(await columnSignature(migrated, table));
+      }
+      // ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-12（无服务读写的残留 DDL 从当前 schema 移除）
+      for (const legacy of WAVE6_LEGACY_MIGRATION_TABLES) {
+        expect(ensuredNames.has(legacy), `ensure 不应再创建历史表 ${legacy}`).toBe(false);
       }
     } finally {
       await migrated.close();

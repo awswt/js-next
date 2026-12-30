@@ -200,7 +200,8 @@ export const Wp7VipTemplateSchema = z.object({
   buildingCdLimit: NonNegInt,
   generalSlot: NonNegInt,
   trainingSlot: NonNegInt,
-  enchantIncdTime: NonNegInt,
+  // ref: js-origin/extracted/tables/device/vip_templates.json — 解码后各等级 enchant_incd_time 均为 -1（未启用哨兵值）
+  enchantIncdTime: z.number().int().min(-1),
   enchantMode: NonNegInt,
   desc: OptStr,
   extras: z.record(z.string(), z.unknown()).default({}),

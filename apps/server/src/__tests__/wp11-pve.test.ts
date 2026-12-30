@@ -925,10 +925,8 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
       sql: 'SELECT amount, spend_kind, product_kind, product_ref_id FROM player_consume_ledger WHERE player_id = ? AND product_kind = ?',
       args: [g.playerId, 'wp11_zhenyaota_tili'],
     });
-    expect(ledger.rows).toHaveLength(1);
-    expect(Number(ledger.rows[0]!.amount)).toBe(1);
-    expect(String(ledger.rows[0]!.spend_kind)).toBe('item');
-    expect(String(ledger.rows[0]!.product_ref_id)).toContain('item_consumable_stamina');
+    // ref: 审计 P2-17 — 道具支付不写元宝消费返利账本（统计侧只累计 spendKind='gold'）
+    expect(ledger.rows).toHaveLength(0);
     await app.context.db.client.execute({
       sql: 'DELETE FROM player_inventory WHERE player_id = ? AND item_id = ?',
       args: [g.playerId, 'item_consumable_stamina'],
@@ -976,6 +974,14 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
     expect(goldAdd.modeState.zhenyaota!.tili).toBe(10);
     expect(goldAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(1);
     expect(goldAdd.playerState.player.gold).toBe(480);
+    // ref: 审计 P2-17 — 仅元宝支付写入 gold 消费账本（amount=20 对应本次补充 1 次 × 单价 20）
+    const ledgerAfterGold = await app.context.db.client.execute({
+      sql: 'SELECT amount, spend_kind FROM player_consume_ledger WHERE player_id = ? AND product_kind = ?',
+      args: [g.playerId, 'wp11_zhenyaota_tili'],
+    });
+    expect(ledgerAfterGold.rows).toHaveLength(1);
+    expect(Number(ledgerAfterGold.rows[0]!.amount)).toBe(20);
+    expect(String(ledgerAfterGold.rows[0]!.spend_kind)).toBe('gold');
   });
 });
 

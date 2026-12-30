@@ -438,7 +438,12 @@ export function Wp9OrangeQuestSection() {
                 <button
                   type="button"
                   data-testid={`wp9-fairy-entry-${quest.id}`}
-                  onClick={() => useUiStore.getState().openModal({ type: 'orange-fairy' })}
+                  onClick={() =>
+                    useUiStore.getState().openModal({
+                      type: 'orange-fairy',
+                      ...(quest.campaignId !== null ? { initialCampaignId: quest.campaignId } : {}),
+                    })
+                  }
                   className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-gold-300/35 bg-ink-900 px-2 text-[11px] font-semibold text-gold-100 ${FOCUS_RING}`}
                 >
                   {quest.progress > 0 ? '继续幻境挑战' : '前往幻境挑战'}

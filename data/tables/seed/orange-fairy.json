@@ -22,10 +22,15 @@
     "doumuyuanjun"
   ],
   "defaultOpenChainId": "guanyu",
+  "meta": {
+    "derivationNotes": {
+      "enemyHeroMapping": "启发式推导（审计 P2-8）：原版 campaign_troop_armys 仅存 idarmy/captain/location/army_name，兵种属性在 army_templates。enemies[].heroId 由 ARMY_ROLE_HERO_NAMES/FALLBACK_KEYWORDS/general_templates 同兵种代表/GENERAL_POOL_FALLBACK 逐级匹配，非原版真值；待服务端兵种表→武将真值映射接入后替换。"
+    }
+  },
   "chains": [
     {
       "id": "guanyu",
-      "name": "关羽",
+      "name": "关圣帝君",
       "order": 0,
       "generalTemplateId": 212,
       "goddessHeroId": "hero_gen_212",
@@ -45,7 +50,7 @@
     },
     {
       "id": "yangjian",
-      "name": "杨戬",
+      "name": "二郎真君",
       "order": 1,
       "generalTemplateId": 247,
       "goddessHeroId": "hero_gen_247",

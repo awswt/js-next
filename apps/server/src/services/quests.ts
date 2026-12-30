@@ -394,8 +394,10 @@ function deriveQuestProgress(
     case 52:
       return maxSpiritNodeLevel(snapshot);
     case 53:
+      // ref: quests.id=46 condition_type=53 condition_param1=10（已解码真值，禁止再 /2；
+      // 与 packages/shared/src/formulas/quests.ts:99 questTargetFromCondition 对齐）
       return snapshot.arenaRank
-        ? Math.max(0, Math.floor((row.condition_param1 ?? 2) / 2) - snapshot.arenaRank.rank + 1)
+        ? Math.max(0, Math.floor(row.condition_param1 ?? 1) - snapshot.arenaRank.rank + 1)
         : 0;
     case 62:
       return Math.floor(activityScore / 10);

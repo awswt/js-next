@@ -92,6 +92,7 @@ function generalState(): Wp9GeneralQuestsResponse {
     final: false,
     isPremium: false,
     requiresBattle: false,
+    campaignId: null,
     status: 'available',
     conditionText: '完成任务条件',
     progress: 0,
@@ -102,11 +103,20 @@ function generalState(): Wp9GeneralQuestsResponse {
     ...overrides,
   });
   return {
-    chains: [chain('guanyu', '关羽', true), chain('yangjian', '杨戬', true), chain('doumuyuanjun', '斗姆元君', false)],
+    chains: [
+      chain('guanyu', '关圣帝君', true),
+      chain('yangjian', '二郎真君', true),
+      chain('doumuyuanjun', '斗姆元君', false),
+    ],
     quests: [
-      quest(101, 'guanyu', '关羽', { requiresBattle: true, conditionText: '幻境通关 1 星' }),
-      quest(102, 'guanyu', '关羽', { status: 'completed', progress: 1, rewardText: '橙魂 x20' }),
-      quest(201, 'yangjian', '杨戬'),
+      quest(101, 'guanyu', '关圣帝君', {
+        requiresBattle: true,
+        // ref: general_quest_conditions#7（任务 7 → campaign 343 同构）；任务 2 → campaign 258
+        campaignId: 258,
+        conditionText: '幻境通关 1 星',
+      }),
+      quest(102, 'guanyu', '关圣帝君', { status: 'completed', progress: 1, rewardText: '橙魂 x20' }),
+      quest(201, 'yangjian', '二郎真君'),
     ],
     orangeSoulCount: 88,
     ownedGeneralIds: [212],
@@ -159,7 +169,7 @@ function fairyState(): OrangeFairyStateResponse {
   ];
   const chain = (id: OrangeFairyChainId, order: number, status: OrangeFairyChainStatus, campaignIds: number[]) => ({
     id,
-    name: id === 'guanyu' ? '关羽' : id === 'yangjian' ? '杨戬' : '斗姆元君',
+    name: id === 'guanyu' ? '关圣帝君' : id === 'yangjian' ? '二郎真君' : '斗姆元君',
     order,
     generalTemplateId: id === 'guanyu' ? 212 : id === 'yangjian' ? 247 : 1220,
     goddessHeroId: 'hero-1',
@@ -272,7 +282,8 @@ describe('Q-01/Q-02/Q-03 橙将任务区块真实交互', () => {
     await click(openTab);
     expect(byTestId('wp9-chain-detail-yangjian')).not.toBeNull();
     expect(byTestId('wp9-chain-detail-guanyu')).toBeNull();
-    expect(container.textContent).toContain('杨戬任务201');
+    // ref: general_templates id=247 真名「二郎真君」
+    expect(container.textContent).toContain('二郎真君任务201');
   });
 
   it('Q-02：requiresBattle 步骤只提供幻境入口并打开 orange-fairy 模态；无假战斗按钮', async () => {
@@ -285,8 +296,43 @@ describe('Q-01/Q-02/Q-03 橙将任务区块真实交互', () => {
     expect(entry).not.toBeNull();
     expect(entry!.textContent).toContain('前往幻境挑战');
     await click(entry);
-    expect(useUiStore.getState().modalStack.some((entry) => entry.type === 'orange-fairy')).toBe(true);
+    const opened = useUiStore
+      .getState()
+      .modalStack.find((modal) => modal.type === 'orange-fairy');
+    expect(opened).toBeDefined();
+    // ref: 审计 P2-4——quest.campaignId 由服务端 general_quest_conditions type3 param0 透出，深链携带进模态
+    expect(opened).toMatchObject({ type: 'orange-fairy', initialCampaignId: 258 });
     expect(mocks.generalQuestAction).not.toHaveBeenCalled();
+  });
+
+  it('P2-4：深链进入 FairySelectUI 时高亮并滚动定位目标战役卡片（其余战役不高亮）', async () => {
+    // ref: 审计 P2-4——任务面板 requiresBattle 入口携带目标 campaignId，幻境面板定位目标战役
+    let scrolledTarget: Element | null = null;
+    const scrollSpy = vi.fn(function (this: Element) {
+      scrolledTarget = this;
+    });
+    const originalScroll = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      const api = { getState: vi.fn(), challengeNode: mocks.challengeNode, claimChest: mocks.claimChest };
+      await render(
+        <FairySelectUI
+          api={api}
+          initialState={fairyState()}
+          initialCampaignId={258}
+          onClose={() => undefined}
+        />,
+      );
+      const target = byTestId('fairy-campaign-258');
+      expect(target).not.toBeNull();
+      expect(target!.getAttribute('data-highlighted')).toBe('true');
+      expect(target!.getAttribute('aria-current')).toBe('true');
+      expect(byTestId('fairy-campaign-259')!.getAttribute('data-highlighted')).toBeNull();
+      expect(scrollSpy).toHaveBeenCalled();
+      expect(scrolledTarget).toBe(target);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScroll;
+    }
   });
 
   it('领取奖励调用 claim 并刷新玩家状态；按钮文案回到已领取', async () => {

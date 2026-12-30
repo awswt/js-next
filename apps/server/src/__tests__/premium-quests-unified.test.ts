@@ -9,6 +9,10 @@
  * - PremiumUI.cs:3562（赵云新表 quest69+startid）/ :3577（端口 1833）/ :3601（回包 quest69-1+startid）。
  */
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -236,6 +240,8 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
   it('明月：三步免费推进扣铜钱/强化石/紫魂，终态发 hero_gen_211 且不出现 hero_gen_3003', async () => {
     const app = await makeApp();
     const guest = await createGuest(app);
+    // ref: PremiumUI.cs:4933-4944 checkMingyue → doHaveGeneral(22)；general_origins origin=22 族 22/211
+    await insertHero(app, guest.playerId, 'hero_gen_22');
     await adminGrant(app, guest.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
     await adminGrant(app, guest.playerId, [{ type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 200 }]);
     await seedSouls(app, guest.playerId, { purple: 6000 });
@@ -394,9 +400,159 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
     expect((await claimsFor(app, guest.playerId, 'premium_line_step')).length).toBe(5);
   });
 
+  it('P1-3 赵云 id=5 拥有判定按 general_origin 同源族：仅持 hero_gen_234 放行，仅持低 form hero_gen_66 或异源 hero_gen_211 拒绝', async () => {
+    // ref: js-origin/extracted/tables/device/general_origins.json：69 赵云(origin=66,form=20)、234 赵子龙(origin=66,form=30) 同源；66(origin=66,form=10) form 更低
+    // ref: js-origin/source/Assembly-CSharp/PremiumUI.cs:5760-5792 doHaveGeneral 仅并入同 origin 且 form 更高的模板
+    // ref: premium_quests id=5 need_treasure=255 need_amount=69 → 拥有赵云（同源进阶形态等价）
+    const app = await makeApp();
+
+    // 正向：仅持有 hero_gen_234（赵子龙）亦可通过 id=5，发声望 1000 且不扣资源
+    const positive = await createGuest(app);
+    await adminGrant(app, positive.playerId, [{ type: 'PLAYER_EXP', amount: 500_000_000 }]);
+    await insertHero(app, positive.playerId, 'hero_gen_234');
+    const posStep0 = await postAction(app, positive, '/api/v1/premium-quests/zhaoyun/advance');
+    expect(posStep0.statusCode, posStep0.body).toBe(200);
+    const posStep1 = await postAction(app, positive, '/api/v1/premium-quests/zhaoyun/advance');
+    expect(posStep1.statusCode, posStep1.body).toBe(200);
+    const posParsed = PremiumQuestActionResponseSchema.parse(posStep1.json());
+    expect(posParsed.step).toBe(2);
+    expect(posParsed.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 1000 },
+    ]);
+    expect((await questProgress(app, positive.playerId, 69))?.progress).toBe(2);
+    expect((await claimsFor(app, positive.playerId, 'premium_line_step')).map((row) => row.claim_key)).toEqual([
+      'zhaoyun:4',
+      'zhaoyun:5',
+    ]);
+
+    // 负向 A：仅持有同 origin 更低 form 的 hero_gen_66（form 10 < 69 form 20）→ 拒绝且不推进/不发奖
+    const lowerForm = await createGuest(app);
+    await adminGrant(app, lowerForm.playerId, [{ type: 'PLAYER_EXP', amount: 500_000_000 }]);
+    await insertHero(app, lowerForm.playerId, 'hero_gen_66');
+    expect((await postAction(app, lowerForm, '/api/v1/premium-quests/zhaoyun/advance')).statusCode).toBe(200);
+    const lowerReject = await postAction(app, lowerForm, '/api/v1/premium-quests/zhaoyun/advance');
+    expect(lowerReject.statusCode, lowerReject.body).toBe(400);
+    expect(lowerReject.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(lowerReject.json().message).toContain('赵云');
+    expect((await questProgress(app, lowerForm.playerId, 69))?.progress).toBe(1);
+    expect((await claimsFor(app, lowerForm.playerId, 'premium_line_step')).map((row) => row.claim_key)).toEqual([
+      'zhaoyun:4',
+    ]);
+
+    // 负向 B：仅持有异源 hero_gen_211（origin=22）→ 同样拒绝
+    const otherOrigin = await createGuest(app);
+    await adminGrant(app, otherOrigin.playerId, [{ type: 'PLAYER_EXP', amount: 500_000_000 }]);
+    await insertHero(app, otherOrigin.playerId, 'hero_gen_211');
+    expect((await postAction(app, otherOrigin, '/api/v1/premium-quests/zhaoyun/advance')).statusCode).toBe(200);
+    const otherReject = await postAction(app, otherOrigin, '/api/v1/premium-quests/zhaoyun/advance');
+    expect(otherReject.statusCode, otherReject.body).toBe(400);
+    expect(otherReject.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(otherReject.json().message).toContain('赵云');
+    expect((await questProgress(app, otherOrigin.playerId, 69))?.progress).toBe(1);
+    expect((await claimsFor(app, otherOrigin.playerId, 'premium_line_step')).map((row) => row.claim_key)).toEqual([
+      'zhaoyun:4',
+    ]);
+  });
+
+  it('P2-10 明月入口门禁：未拥有 22 同源族时 state 隐藏 mingyue、推进/元宝均拒绝不扣资源；持同源进阶 hero_gen_211 亦开放', async () => {
+    // ref: js-origin/source/Assembly-CSharp/PremiumUI.cs:4933-4944 checkMingyue：quest22!=3 且 doHaveGeneral(22) 才开放
+    // ref: PremiumUI.cs:5760-5792 doHaveGeneral 按 general_origin：origin=22 族 = 22 明月(form10) + 211 明月仙子(form20)
+    const app = await makeApp();
+
+    const locked = await createGuest(app);
+    await adminGrant(app, locked.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
+    await adminGrant(app, locked.playerId, [{ type: 'GOLD', amount: 2000 }]);
+    await execSql(app, 'UPDATE players SET vip_growth = ?, vip_level = ? WHERE id = ?', [600, 3, locked.playerId]);
+
+    const lockedState = await readState(app, locked);
+    expect(lockedState.lines.map((line) => line.line)).toEqual(['zhaoyun']);
+
+    const copperBefore = (await readPlayer(app, locked)).player.copper;
+    const goldBefore = (await readPlayer(app, locked)).player.gold;
+    const advanceReject = await postAction(app, locked, '/api/v1/premium-quests/mingyue/advance');
+    expect(advanceReject.statusCode, advanceReject.body).toBe(400);
+    expect(advanceReject.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(advanceReject.json().message).toContain('明月');
+    const goldReject = await postAction(app, locked, '/api/v1/premium-quests/mingyue/gold');
+    expect(goldReject.statusCode, goldReject.body).toBe(400);
+    expect(goldReject.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(goldReject.json().message).toContain('明月');
+    expect((await readPlayer(app, locked)).player.copper).toBe(copperBefore);
+    expect((await readPlayer(app, locked)).player.gold).toBe(goldBefore);
+    expect(await questProgress(app, locked.playerId, 22)).toBeNull();
+    expect(await claimsFor(app, locked.playerId, 'premium_line_step')).toEqual([]);
+
+    // 正向：仅持同源进阶 hero_gen_211（origin=22 form=20）即视为拥有明月，线可见且可推进
+    const advanced = await createGuest(app);
+    await adminGrant(app, advanced.playerId, [{ type: 'COPPER', amount: 100_000 }]);
+    await insertHero(app, advanced.playerId, 'hero_gen_211');
+    const unlockedState = await readState(app, advanced);
+    expect(unlockedState.lines.map((line) => line.line)).toEqual(['mingyue', 'zhaoyun']);
+    const mingyue = lineState(unlockedState, 'mingyue');
+    expect(mingyue.currentStep).toBe(0);
+    const copperAdv = (await readPlayer(app, advanced)).player.copper;
+    const advOk = await postAction(app, advanced, '/api/v1/premium-quests/mingyue/advance');
+    expect(advOk.statusCode, advOk.body).toBe(200);
+    const advParsed = PremiumQuestActionResponseSchema.parse(advOk.json());
+    expect(advParsed.step).toBe(1);
+    expect(advParsed.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 500 },
+    ]);
+    expect((await readPlayer(app, advanced)).player.copper).toBe(copperAdv - 100000);
+    expect((await claimsFor(app, advanced.playerId, 'premium_line_step')).map((row) => row.claim_key)).toEqual([
+      'mingyue:1',
+    ]);
+  });
+
+  it('同线并发领取不双发：明月终步 Promise.all 两次请求仅一次成功发 hero_gen_211，另一次 409；后续重复仍 409', async () => {
+    // ref: docs/AGENTS.md §5.7 正反成双（重复领取幂等不双发）；premium_quests id=3 need_treasure=39 need_amount=6000 award_param=211 award_amount=1
+    // ref: apps/server/src/db/client.ts:255-280 SQLite 写事务经 transactionTail 串行排队
+    const app = await makeApp();
+    const guest = await createGuest(app);
+    await insertHero(app, guest.playerId, 'hero_gen_22');
+    await adminGrant(app, guest.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
+    await adminGrant(app, guest.playerId, [{ type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 200 }]);
+    await seedSouls(app, guest.playerId, { purple: 6000 });
+
+    expect((await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance')).statusCode).toBe(200);
+    expect((await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance')).statusCode).toBe(200);
+
+    const [firstRes, secondRes] = await Promise.all([
+      postAction(app, guest, '/api/v1/premium-quests/mingyue/advance'),
+      postAction(app, guest, '/api/v1/premium-quests/mingyue/advance'),
+    ]);
+    const statuses = [firstRes.statusCode, secondRes.statusCode].sort((a, b) => a - b);
+    expect(statuses, `${firstRes.body} | ${secondRes.body}`).toEqual([200, 409]);
+    const winner = firstRes.statusCode === 200 ? firstRes : secondRes;
+    const loser = firstRes.statusCode === 200 ? secondRes : firstRes;
+    const parsed = PremiumQuestActionResponseSchema.parse(winner.json());
+    expect(parsed.step).toBe(3);
+    expect(parsed.completed).toBe(true);
+    expect(parsed.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'hero:hero_gen_211', currencyLabel: '明月仙子', amount: 1 },
+    ]);
+    expect(loser.json().code).toBe('EVENT_ALREADY_CLAIMED');
+
+    expect((await readPlayer(app, guest)).heroes.filter((hero) => hero.templateId === 'hero_gen_211')).toHaveLength(1);
+    expect(await getSoul(app, guest.playerId, 'purple')).toBe(0);
+    expect((await claimsFor(app, guest.playerId, 'premium_line_step')).map((row) => row.claim_key)).toEqual([
+      'mingyue:1',
+      'mingyue:2',
+      'mingyue:3',
+    ]);
+
+    const repeat = await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance');
+    expect(repeat.statusCode, repeat.body).toBe(409);
+    expect(repeat.json().code).toBe('EVENT_ALREADY_CLAIMED');
+    expect((await readPlayer(app, guest)).heroes.filter((hero) => hero.templateId === 'hero_gen_211')).toHaveLength(1);
+    expect((await claimsFor(app, guest.playerId, 'premium_line_step')).length).toBe(3);
+  });
+
   it('元宝直领：明月需 VIP3（不足 400 拒绝不扣元宝）；达 VIP3 后三步扣 50/100/1600 并标记 goldPaid，重复请求 409 不重复发奖', async () => {
     const app = await makeApp();
     const guest = await createGuest(app);
+    // ref: PremiumUI.cs:4933-4944 checkMingyue → doHaveGeneral(22)；general_origins origin=22 族 22/211
+    await insertHero(app, guest.playerId, 'hero_gen_22');
     await adminGrant(app, guest.playerId, [{ type: 'GOLD', amount: 2000 }]);
     const goldBefore = (await readPlayer(app, guest)).player.gold;
 
@@ -488,6 +644,8 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
   it('资源不足/重复推进：失败步骤不扣资源不推进，成功步骤只发一次奖励', async () => {
     const app = await makeApp();
     const guest = await createGuest(app);
+    // ref: PremiumUI.cs:4933-4944 checkMingyue → doHaveGeneral(22)；general_origins origin=22 族 22/211
+    await insertHero(app, guest.playerId, 'hero_gen_22');
     await adminGrant(app, guest.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
 
     const firstRes = await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance');
@@ -519,6 +677,42 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
     expect(second.rewards).toEqual([{ type: 'PLAYER_EXP', amount: 150000 }]);
     expect(await getItemQuantity(app, guest.playerId, 'item_mat_enhance_stone')).toBe(0);
     expect((await claimsFor(app, guest.playerId, 'premium_line_step')).length).toBe(2);
+  });
+
+  it('P2-15 兼容领取路由忽略 line：/zhaoyun/claim 与 /mingyue/claim 推进同一账号级里程碑且不触碰任务线进度', async () => {
+    // ref: 原 premium-quests.ts:737-791 claimPremiumPurple 账号级 purple_gen_award 按档领取；premium_purple_gens num=1 type9×10 / num=2 type10×100
+    // ref: 任务单 P2-15 里程碑语义：step=已领档位数、completed=全部档位是否领完；line 仅为兼容 Action 响应 schema 的占位
+    const app = await makeApp();
+    const guest = await createGuest(app);
+
+    const firstRes = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/claim');
+    expect(firstRes.statusCode, firstRes.body).toBe(200);
+    const first = PremiumQuestActionResponseSchema.parse(firstRes.json());
+    expect(first.rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_consumable_spirit_food', amount: 10 },
+    ]);
+    expect(first.state.purpleMilestone.claimedTiers).toBe(1);
+    expect(first.step).toBe(1);
+    expect(first.completed).toBe(false);
+
+    const secondRes = await postAction(app, guest, '/api/v1/premium-quests/mingyue/claim');
+    expect(secondRes.statusCode, secondRes.body).toBe(200);
+    const second = PremiumQuestActionResponseSchema.parse(secondRes.json());
+    expect(second.rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 100 },
+    ]);
+    expect(second.state.purpleMilestone.claimedTiers).toBe(2);
+    expect(second.step).toBe(2);
+
+    // 兼容路由忽略 line：不推进明月/赵云任一线进度，也不写任务线步骤 claim
+    expect(await questProgress(app, guest.playerId, 22)).toBeNull();
+    expect(await questProgress(app, guest.playerId, 69)).toBeNull();
+    expect(await claimsFor(app, guest.playerId, 'premium_line_step')).toEqual([]);
+    expect((await claimsFor(app, guest.playerId, 'premium_purple_award')).map((row) => row.claim_key)).toEqual([
+      '1',
+      '2',
+    ]);
+    expect(await getCurrency(app, guest.playerId, 'purple_gen_award')).toBe(2);
   });
 
   it('紫将里程碑：按拥有橙将及以上数量逐档领取，每次仅领下一档并发放 10 仙果/100 强化石/1000 铭石', async () => {
@@ -609,6 +803,8 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
   it('旧入口 100000+id 被拒绝且不重复发奖', async () => {
     const app = await makeApp();
     const guest = await createGuest(app);
+    // ref: PremiumUI.cs:4933-4944 checkMingyue → doHaveGeneral(22)；general_origins origin=22 族 22/211
+    await insertHero(app, guest.playerId, 'hero_gen_22');
     await adminGrant(app, guest.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
 
     const unified = await postAction(app, guest, '/api/v1/premium-quests/mingyue/advance');
@@ -661,5 +857,54 @@ describe('高级招募任务线统一服务（P-01~P-04）', () => {
       awardLabel: '铭石 × 5,000',
     });
     expect(await getCurrency(app, guest.playerId, 'stone')).toBe(5000);
+  });
+
+  it('P2-16 赵云 id=6 扣费资源类型读原表 need_treasure：夹具将 id=6 need_treasure 改为 4（铜钱）时扣铜钱 3000 而非硬编码强化石', async () => {
+    // ref: data/tables/seed/wp9-hero-systems.json premium_quests id=6 {need_treasure:10（强化石）,need_amount:3000}
+    // ref: packages/shared/src/formulas/wp7-economy.ts WP7_LEGACY_TREASURE_SPECS：4=铜钱、10=强化石
+    const sourcePath = fileURLToPath(
+      new URL('../../../../data/tables/seed/wp9-hero-systems.json', import.meta.url),
+    );
+    const tmpDir = await mkdtemp(path.join(tmpdir(), 'premium-quests-p216-'));
+    const previousWp9File = process.env.WP9_TABLES_FILE;
+    try {
+      const table = JSON.parse(await readFile(sourcePath, 'utf8')) as {
+        tables: { premium_quests: Array<Record<string, unknown>> };
+      };
+      const row6 = table.tables.premium_quests.find((row) => row.id === 6);
+      expect(row6, 'wp9-hero-systems.json 缺少 premium_quests id=6').toBeDefined();
+      row6!.need_treasure = 4;
+      const mutatedPath = path.join(tmpDir, 'wp9-hero-systems.json');
+      await writeFile(mutatedPath, JSON.stringify(table), 'utf8');
+      process.env.WP9_TABLES_FILE = mutatedPath;
+
+      const app = await makeApp();
+      const guest = await createGuest(app);
+      await adminGrant(app, guest.playerId, [{ type: 'PLAYER_EXP', amount: 500_000_000 }]);
+      await adminGrant(app, guest.playerId, [{ type: 'COPPER', amount: 1_000_000 }]);
+      await insertHero(app, guest.playerId, 'hero_gen_69');
+      // 不发放强化石：若实现仍硬编码 10（强化石）会在 id=6 报 INSUFFICIENT_RESOURCES
+      expect(await getItemQuantity(app, guest.playerId, 'item_mat_enhance_stone')).toBe(0);
+
+      const step0 = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/advance');
+      expect(step0.statusCode, step0.body).toBe(200);
+      const step1 = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/advance');
+      expect(step1.statusCode, step1.body).toBe(200);
+      const copperBefore = (await readPlayer(app, guest)).player.copper;
+
+      const step2Res = await postAction(app, guest, '/api/v1/premium-quests/zhaoyun/advance');
+      expect(step2Res.statusCode, step2Res.body).toBe(200);
+      const step2 = PremiumQuestActionResponseSchema.parse(step2Res.json());
+      expect(step2.step).toBe(3);
+      expect(step2.rewards).toEqual([
+        { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 5000 },
+      ]);
+      expect((await readPlayer(app, guest)).player.copper).toBe(copperBefore - 3000);
+      expect(await getItemQuantity(app, guest.playerId, 'item_mat_enhance_stone')).toBe(0);
+    } finally {
+      if (previousWp9File === undefined) delete process.env.WP9_TABLES_FILE;
+      else process.env.WP9_TABLES_FILE = previousWp9File;
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

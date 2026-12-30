@@ -416,7 +416,7 @@ function renderModalContent(entry: HostModalEntry) {
     case 'premium-quests':
       return <PremiumQuestPanel initialLine={entry.initialLine} />;
     case 'orange-fairy':
-      return <OrangeFairyPanel />;
+      return <OrangeFairyPanel initialCampaignId={entry.initialCampaignId} />;
     case 'god-list':
       return <Wp14aGodListPanel initialTab={entry.initialTab} />;
     case 'world-map':

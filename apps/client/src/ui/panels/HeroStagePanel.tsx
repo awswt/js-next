@@ -453,7 +453,7 @@ export function HeroStagePanel({
                 data-testid={`hero-stage-tab-${tab.key}`}
                 title={
                   tab.key === 'quest'
-                    ? '关羽 / 杨戬 / 赵子龙 / 斗姆元君橙将任务链'
+                    ? '关圣帝君 / 二郎真君 / 斗姆元君橙将任务链'
                     : undefined
                 }
                 onClick={() => setActiveTab(tab.key)}

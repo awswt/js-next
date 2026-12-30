@@ -108,11 +108,68 @@ function generalNameForTemplate(tables: LoadedTables, templateId: number): strin
   return hero?.name ?? null;
 }
 
+const MINGYUE_REQUIRED_TEMPLATE = 22;
+
+/**
+ * 武将拥有判定（原版 PremiumUI.doHaveGeneral，js-origin/source/Assembly-CSharp/PremiumUI.cs:5760-5792）：
+ * 原版取 general_origin 表，把同 origin 且 form 更高的进阶形态一并视为拥有。
+ * - origin 22 族：22 明月(form 10) → {22, 211 明月仙子(form 20)}；
+ * - origin 66 族：69 赵云(form 20) → {69, 234 赵子龙(form 30)}（66 form 10 更低，不视为拥有 69/234）。
+ * ref: js-origin/extracted/tables/device/general_origins.json idgeneral_template=22/211/66/69/234。
+ * js-next 玩家持有武将在 player_heroes（模板 id 形如 hero_gen_69 / hero_gen_234），
+ * 因此以 player_heroes 中出现同源族任一模板即视为拥有。
+ */
+const GENERAL_OWNERSHIP_FAMILY: Readonly<Record<number, readonly number[]>> = {
+  22: [22, 211],
+  69: [69, 234],
+};
+
+async function playerHasGeneralFamily(
+  repos: Repositories,
+  playerId: string,
+  templateId: number,
+): Promise<boolean> {
+  const candidates = GENERAL_OWNERSHIP_FAMILY[templateId] ?? [templateId];
+  for (const candidate of candidates) {
+    const owned = await repos.heroes.findByPlayerAndTemplate(playerId, `hero_gen_${candidate}`);
+    if (owned) return true;
+  }
+  return false;
+}
+
+/**
+ * 明月线入口门禁（P2-10）：
+ * 原版 PremiumUI.checkMingyue（js-origin/source/Assembly-CSharp/PremiumUI.cs:4933-4944）：
+ * quest22 == 3 时隐藏，否则 doHaveGeneral(22) 才开放；doHaveGeneral 按 general_origin
+ * 将同源更高 form 的进阶形态一并视为拥有（PremiumUI.cs:5760-5792），origin 22 族为 22/211。
+ * js-next 口径：state 视图过滤未拥有 22 同源族的 mingyue 线，advance/gold 服务端入口同样拒绝；
+ * 原版 quest22==3 完成后隐藏入口，本统一面板保留已完成线以回显通关态（产品口径）。
+ */
+async function requireMingyueUnlocked(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+): Promise<void> {
+  if (await playerHasGeneralFamily(repos, playerId, MINGYUE_REQUIRED_TEMPLATE)) return;
+  const name = generalNameForTemplate(tables, MINGYUE_REQUIRED_TEMPLATE) ?? '明月';
+  throw appError(
+    'PREREQUISITE_NOT_MET',
+    `需要拥有武将 ${name}（模板 ${MINGYUE_REQUIRED_TEMPLATE} 或其同源进阶形态）`,
+  );
+}
+
+/**
+ * 临时适配（P2-13）：原版 Global.isNewNewbieActivity / Global.isNewerZhaoYunQuest 为角色级标志
+ * （js-origin/source/Assembly-CSharp/PremiumUI.cs:2168-2178、:3562-3584）。
+ * 本工程尚未落玩家级字段，暂以进程级环境变量 PREMIUM_ZHAOYUN_NEW_TABLE 全进程切换旧表/新表，
+ * 多角色共存时无法按角色分流；两表仅步骤 id=6 奖励不同（旧表声望 5000 / 新表铭石 5000）。
+ * 后续如需角色级切换须改为玩家/存档状态位。
+ */
 function isZhaoyunNewTable(): boolean {
   return process.env.PREMIUM_ZHAOYUN_NEW_TABLE === '1';
 }
 
-/** 选表：明月固定旧表；赵云按 env PREMIUM_ZHAOYUN_NEW_TABLE 选 premium_quest_new / premium_quests。 */
+/** 选表：明月固定旧表；赵云按临时进程级 env PREMIUM_ZHAOYUN_NEW_TABLE 选 premium_quest_new / premium_quests。 */
 function selectRows(data: Wp9HeroSystemsTablesData, line: PremiumQuestLineId): PremiumQuestRow[] {
   if (line === 'zhaoyun' && isZhaoyunNewTable()) {
     return data.tables.premium_quest_news as unknown as PremiumQuestRow[];
@@ -120,6 +177,12 @@ function selectRows(data: Wp9HeroSystemsTablesData, line: PremiumQuestLineId): P
   return data.tables.premium_quests;
 }
 
+/**
+ * 待产品拍板（P2-11 / P-02 #4）：premium_quests id=9
+ * （need_treasure=254×7 → award_treasure=36 法宝 param=31 ×1）未接入 steps。
+ * 原版 PremiumUI.cs:3410-3413 在 quest69==4 || VIPLEVEL>=7 时另渲染第 5 条并走 cs_zhaoyun_quest_new；
+ * 254 对应计数来源（SCZhaoyunQuest* 回包字段）尚无定论，当前不新造钱包键、不伪造计数，待产品确认后再实现。
+ */
 function resolveLineDef(
   data: Wp9HeroSystemsTablesData,
   tables: LoadedTables,
@@ -408,8 +471,8 @@ async function settleRowRewards(
 /**
  * 普通推进（非元宝）条件校验与资源扣减（P-02）：
  * - 明月 id1 扣铜钱 100000；id2 扣强化石 200；id3 扣紫魂 6000；
- * - 赵云 id4 校验玩家等级>=70（不扣资源）；id5 校验拥有 hero_gen_69；
- *   id6 扣强化石 3000；id7 扣橙魂 2000；id8 无额外条件。
+ * - 赵云 id4 校验玩家等级>=70（不扣资源）；id5 校验拥有赵云同源族（69/234，原版 doHaveGeneral）；
+ *   id6 按原表 need_treasure+need_amount 扣资源（premium_quests id=6：need_treasure=10 强化石、need_amount=3000）；id7 扣橙魂 2000；id8 无额外条件。
  */
 async function deductAdvanceRequirement(
   repos: Repositories,
@@ -431,17 +494,28 @@ async function deductAdvanceRequirement(
       return;
     }
     if (row.id === 5) {
-      const templateId = `hero_gen_${row.need_amount !== undefined ? Math.floor(row.need_amount) : ZHAOYUN_REQUIRED_TEMPLATE}`;
-      const owned = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
-      if (!owned) {
-        throw appError('PREREQUISITE_NOT_MET', `需要拥有武将 ${generalNameForTemplate(tables, ZHAOYUN_REQUIRED_TEMPLATE) ?? '赵云'}（${templateId}）`);
+      // ref: PremiumUI.cs:5760-5792 doHaveGeneral 按 general_origin 同源更高 form 归一；
+      // premium_quests id=5 need_amount=69 赵云 → 持有 hero_gen_69 或同源进阶 hero_gen_234 均视为拥有。
+      const requiredTemplate =
+        row.need_amount !== undefined ? Math.floor(row.need_amount) : ZHAOYUN_REQUIRED_TEMPLATE;
+      if (!(await playerHasGeneralFamily(repos, playerId, requiredTemplate))) {
+        const name = generalNameForTemplate(tables, requiredTemplate) ?? '赵云';
+        const family = GENERAL_OWNERSHIP_FAMILY[requiredTemplate] ?? [requiredTemplate];
+        throw appError(
+          'PREREQUISITE_NOT_MET',
+          `需要拥有武将 ${name}（模板 ${requiredTemplate} 或其同源进阶形态 ${family.join('/')}）`,
+        );
       }
       return;
     }
     if (row.id === 6) {
       const amount = Math.floor(row.need_amount ?? 0);
-      const resolved = resolveTreasureCost(10, amount);
-      if (!resolved.ok) throw appError('INTERNAL_ERROR', `强化石扣费映射失败：${resolved.reason}`);
+      // P2-16：扣费资源类型读原表 need_treasure（premium_quests id=6 need_treasure=10 强化石），禁止硬编码。
+      if (row.need_treasure === undefined || row.need_treasure === 255) {
+        throw appError('INTERNAL_ERROR', `步骤 #${row.id} 缺少 need_treasure 扣费配置`);
+      }
+      const resolved = resolveTreasureCost(row.need_treasure, amount);
+      if (!resolved.ok) throw appError('INTERNAL_ERROR', `步骤 #${row.id} 扣费映射失败：${resolved.reason}`);
       await deductPremiumGrants(repos, playerId, player, [resolved.grant], now, `premium-quest:${row.id}`);
       return;
     }
@@ -605,6 +679,11 @@ async function buildResponse(
 ): Promise<PremiumQuestStateResponse> {
   const lines: PremiumQuestLineState[] = [];
   for (const line of PremiumQuestLineIdSchema.options) {
+    // P2-10：state 视图按拥有 22 同源族过滤明月线可见性/开放态（原版 checkMingyue，PremiumUI.cs:4933-4944；
+    // doHaveGeneral 同源更高 form 归一口径见 PremiumUI.cs:5760-5792，origin 22 族 = 22/211）。
+    if (line === 'mingyue' && !(await playerHasGeneralFamily(repos, playerId, MINGYUE_REQUIRED_TEMPLATE))) {
+      continue;
+    }
     lines.push(await buildLineState(tx, repos, tables, data, playerId, line));
   }
   const { state: purpleMilestone } = await buildPurpleMilestoneWithTables(tx, repos, tables, data, playerId);
@@ -640,6 +719,7 @@ export async function advancePremiumQuest(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (line === 'mingyue') await requireMingyueUnlocked(repos, ctx.tables, playerId);
     const rawProgress = await readProgress(repos, playerId, def.questId);
     const step = Math.min(rawProgress, def.steps.length);
     if (step >= def.steps.length) {
@@ -680,6 +760,7 @@ export async function payPremiumQuestWithGold(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (line === 'mingyue') await requireMingyueUnlocked(repos, ctx.tables, playerId);
     const rawProgress = await readProgress(repos, playerId, def.questId);
     const step = Math.min(rawProgress, def.steps.length);
     if (step >= def.steps.length) {
@@ -733,15 +814,14 @@ export async function payPremiumQuestWithGold(
 /**
  * P-04 紫将奖池：单字段 purple_gen_award 0..3，每次只领下一档 num；
  * 资格 N = 拥有橙将及以上（quality GOLD/RED/GOD，原版 color>=4）的武将数量，N >= num 可领。
+ * P2-15：里程碑为账号级，不隶属 mingyue/zhaoyun 任何一线，不解析 line、不读/写任务线进度；
+ * 兼容路由 POST /premium-quests/:line/claim 传入的 line 被忽略。
  */
 export async function claimPremiumPurple(
   ctx: PremiumQuestsCtx,
   playerId: string,
-  lineInput: string = 'mingyue',
 ): Promise<PremiumQuestActionResponse> {
-  const line = PremiumQuestLineIdSchema.parse(lineInput);
   const data = await loadData(ctx);
-  const def = resolveLineDef(data, ctx.tables, line);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
@@ -777,13 +857,14 @@ export async function claimPremiumPurple(
     }
     const applied = await applyQuestRewardGrant(repos, ctx.tables, playerId, resolved.grant, now);
     await repos.wp7.currencies.add(playerId, PURPLE_GEN_AWARD_FIELD, 1, now);
-    const rawProgress = await readProgress(repos, playerId, def.questId);
-    const step = Math.min(rawProgress, def.steps.length);
     const state = await buildResponse(tx, repos, ctx.tables, data, playerId, now);
+    const after = state.purpleMilestone;
+    // 响应 schema 保持兼容：line 固定占位（账号级里程碑不隶属任务线）；step/completed 取里程碑语义
+    // （step=已领档位数，completed=全部档位领完），不再读取任务线进度。
     return PremiumQuestActionResponseSchema.parse({
-      line,
-      step,
-      completed: step >= def.steps.length,
+      line: 'mingyue',
+      step: after.claimedTiers,
+      completed: after.allClaimed,
       goldSpent: 0,
       rewards: [applied.reward],
       state,

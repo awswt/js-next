@@ -3,7 +3,7 @@
  *
  * 4 个页签对应 campaigns.idcampaign_type（device/campaign_types.json）：
  * - 12 外传幻境：本批暂未开放（占位，不是死链）
- * - 13 橙将幻境：本批可用，展示 3 条神将链（关羽 / 杨戬 / 斗姆元君）与 9 部幻境
+ * - 13 橙将幻境：本批可用，展示 3 条神将链（关圣帝君 / 二郎真君 / 斗姆元君，general_templates 212/247/1220）与 9 部幻境
  * - 14 节日幻境：暂未开放
  * - 22 活动幻境：暂未开放
  *
@@ -37,6 +37,8 @@ export interface FairySelectUIProps {
   initialState?: OrangeFairyStateResponse;
   /** 初始错误提示（单测/Storybook 展示错误态用）。 */
   initialError?: string | null;
+  /** 审计 P2-4：任务面板深链进入时的目标战役 ID（高亮并滚动定位到对应卡片）。 */
+  initialCampaignId?: number;
   /** 关闭钩子；默认调用全局 closeModal。 */
   onClose?: () => void;
 }
@@ -164,17 +166,26 @@ function FairyNodeCard({
 
 function FairyCampaignCard({
   campaign,
+  highlighted = false,
   busyAction,
   onChallenge,
   onClaimChest,
 }: {
   campaign: OrangeFairyCampaignState;
+  highlighted?: boolean;
   busyAction: BusyAction;
   onChallenge: (campaignId: number, troopId: number) => void;
   onClaimChest: (campaignId: number, chestIndex: number) => void;
 }) {
   return (
-    <section className={`${CARD} space-y-2`} data-testid={`fairy-campaign-${campaign.id}`}>
+    <section
+      className={`${CARD} space-y-2 ${
+        highlighted ? 'ring-2 ring-gold-300/80 shadow-[0_0_0_1px_rgba(242,213,143,0.35)]' : ''
+      }`}
+      data-testid={`fairy-campaign-${campaign.id}`}
+      data-highlighted={highlighted ? 'true' : undefined}
+      aria-current={highlighted ? 'true' : undefined}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h4 className="truncate text-[14px] font-bold text-gold-100">{campaign.name}</h4>
@@ -241,6 +252,7 @@ export function FairySelectUI({
   api = orangeFairyApi,
   initialState,
   initialError = null,
+  initialCampaignId,
   onClose,
 }: FairySelectUIProps) {
   const closeModal = useUiStore((state) => state.closeModal);
@@ -260,6 +272,18 @@ export function FairySelectUI({
       aliveRef.current = false;
     };
   }, []);
+
+  // 审计 P2-4：从任务面板深链进入时，滚动定位到目标战役卡片（卡片高亮由 highlighted 决定）。
+  useEffect(() => {
+    if (initialCampaignId === undefined || state === null) return;
+    if (typeof document === 'undefined') return;
+    const target = document.querySelector(
+      `[data-testid="fairy-campaign-${initialCampaignId}"]`,
+    ) as HTMLElement | null;
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }, [initialCampaignId, state]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -425,7 +449,7 @@ export function FairySelectUI({
         ) : null}
 
         <p className="text-[11px] leading-snug text-mist-300">
-          橙将幻境共 9 部，按神将任务链分组：关羽（212）→杨戬（247）→斗姆元君（1220）。
+          橙将幻境共 9 部，按神将任务链分组：关圣帝君（212）→二郎真君（247）→斗姆元君（1220）。
           每节点三档星位：通关（获胜）、挑战（满足全部挑战条件）、完美（我方无阵亡）；每部战役三档宝箱需该战役全部节点对应星位达成后领取。
         </p>
 
@@ -476,6 +500,7 @@ export function FairySelectUI({
                   <FairyCampaignCard
                     key={campaign.id}
                     campaign={campaign}
+                    highlighted={campaign.id === initialCampaignId}
                     busyAction={busyAction}
                     onChallenge={(campaignId, troopId) => void handleChallenge(campaignId, troopId)}
                     onClaimChest={(campaignId, chestIndex) => void handleClaimChest(campaignId, chestIndex)}
@@ -493,7 +518,7 @@ export function FairySelectUI({
     <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_5%,rgba(242,213,143,0.14),rgba(8,16,31,0.94)_52%,rgba(4,9,20,0.98))] backdrop-blur-md">
       <StageShell
         title="幻境"
-        subtitle="外传 / 橙将 / 节日 / 活动四大幻境；当前开放橙将幻境（关羽 · 杨戬 · 斗姆元君）"
+        subtitle="外传 / 橙将 / 节日 / 活动四大幻境；当前开放橙将幻境（关圣帝君 · 二郎真君 · 斗姆元君）"
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={(key) => setActiveTab(key as FairyTabKey)}

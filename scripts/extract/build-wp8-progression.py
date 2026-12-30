@@ -5,6 +5,8 @@ WP8 progression extractor.
 Reads the read-only decoded device JSON tables and emits a deterministic
 data/tables/seed/wp8-progression.json pack. Missing source schemas are
 reported in meta.missing; no synthetic rows or fields are invented.
+Tables carried from the previous seed (device JSON 缺失) are listed in
+meta.carried_from_previous_seed so their provenance stays explicit.
 """
 from __future__ import annotations
 
@@ -155,6 +157,9 @@ def main() -> int:
             "tableCounts": table_counts,
             "missing": missing,
             "missingFields": missing_fields,
+            # 从旧 seed 沿用的 4 张 device 缺失表（真源待确认，不伪造来源）
+            # ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-20
+            "carried_from_previous_seed": carried,
         },
         "tables": tables,
     }

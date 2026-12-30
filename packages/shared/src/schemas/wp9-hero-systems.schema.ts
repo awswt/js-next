@@ -931,6 +931,11 @@ export const Wp9GeneralQuestViewSchema = z.object({
   final: z.boolean(),
   isPremium: z.boolean(),
   requiresBattle: z.boolean(),
+  /**
+   * 审计 P2-4：requiresBattle 时目标橙将幻境战役 ID（取 general_quest_conditions
+   * type=3 param0，如任务 2→258），供任务面板「前往幻境挑战」深链定位；其余任务为 null。
+   */
+  campaignId: PositiveInt.nullable().default(null),
   status: z.enum(['locked', 'available', 'in_progress', 'completed', 'claimed']),
   conditionText: z.string(),
   progress: NonNegativeInt,

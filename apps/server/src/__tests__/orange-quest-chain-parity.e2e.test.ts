@@ -10,7 +10,7 @@
  *   Q-03（默认开放关圣链、终步解锁下一链、管理员/玩家不可绕过链锁）。
  *
  * 断言期望值全部取自上述权威表/文档，不从服务端响应反推：
- * - 任务 1..15 归属 3 条链（212 关羽 → 247 杨戬 → 1220 斗姆元君），每链 5 步。
+ * - 任务 1..15 归属 3 条链（212 关圣帝君 → 247 二郎真君 → 1220 斗姆元君），每链 5 步。
  * - 任务 2/3/4 条件 param0 = 258/259/260（战役 ID），节点数 6/6/5；任务 5 条件 type1 param0=40 param1=3000。
  * - 任务 6 条件 type2 param0=15；奖励表：1→treasure 18 x1000，2→treasure 18 x2000；5→param0=212（解锁神将）。
  */
@@ -188,12 +188,13 @@ async function addOrangeSouls(h: TestHarness, amount: number): Promise<void> {
 }
 
 /** 给玩家发放一个武将模板（拥有条件用）。 */
-async function grantHero(h: TestHarness, templateId: string): Promise<void> {
+async function grantHero(h: TestHarness, templateId: string): Promise<string> {
+  const heroId = randomUUID();
   await h.app.context.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.heroes.createMany([
       {
-        id: randomUUID(),
+        id: heroId,
         playerId: h.playerId,
         templateId,
         level: 1,
@@ -207,6 +208,43 @@ async function grantHero(h: TestHarness, templateId: string): Promise<void> {
       },
     ]);
   });
+  return heroId;
+}
+
+/** 通过真实 PUT /api/v1/formation 把一个已拥有武将替换上阵（保留主角与其余阵位）。 */
+async function deployHero(h: TestHarness, heroRowId: string): Promise<void> {
+  const repos = createRepositories(h.app.context.db.db);
+  const [row, heroRows] = await Promise.all([
+    repos.formations.findByPlayerId(h.playerId),
+    repos.heroes.listByPlayer(h.playerId),
+  ]);
+  expect(row).toBeTruthy();
+  const mainHero = heroRows.find((hero) => hero.isMainHero);
+  expect(mainHero).toBeTruthy();
+  const slots = [row!.slot0, row!.slot1, row!.slot2, row!.slot3, row!.slot4, row!.slot5, row!.slot6, row!.slot7, row!.slot8]
+    .map((value, slot) => ({ slot, heroId: value ?? '' }))
+    .filter((entry) => entry.heroId !== '')
+    .map((entry) => ({ slot: entry.slot, heroId: entry.heroId }));
+  if (!slots.some((entry) => entry.heroId === mainHero!.id)) {
+    slots.unshift({ slot: 0, heroId: mainHero!.id });
+  }
+  let replaceIndex = -1;
+  for (let index = slots.length - 1; index >= 0; index -= 1) {
+    if (slots[index]!.heroId !== mainHero!.id) {
+      replaceIndex = index;
+      break;
+    }
+  }
+  const next = slots.map((entry) => ({ ...entry }));
+  if (replaceIndex >= 0) next[replaceIndex]!.heroId = heroRowId;
+  else next.push({ slot: next.length, heroId: heroRowId });
+  const res = await h.app.inject({
+    method: 'PUT',
+    url: '/api/v1/formation',
+    headers: h.headers,
+    payload: { formation: next },
+  });
+  expect(res.statusCode, res.body).toBe(200);
 }
 
 describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
@@ -263,7 +301,7 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(q2.requiredProgress).toBe(6);
     expect(q2.conditionText).toContain('#258');
 
-    // ref: general_quests#6（杨戬链首步）链未开放 → 状态 locked
+    // ref: general_quests#6（二郎真君链首步）链未开放 → 状态 locked
     expect(state.quests.find((q) => q.id === 6)!.status).toBe('locked');
 
     // 旧 challenge 假关卡分支下线：返回 409，不推进进度
@@ -271,7 +309,7 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(challenge.statusCode).toBe(409);
     expect(errorCode(challenge)).toBe('PREREQUISITE_NOT_MET');
 
-    // 链锁 API 拒绝：未开放链（杨戬）直接调 claim
+    // 链锁 API 拒绝：未开放链（二郎真君）直接调 claim
     const lockedChainClaim = await claimRaw(h, 6);
     expect(lockedChainClaim.statusCode).toBe(400);
     expect(errorCode(lockedChainClaim)).toBe('PREREQUISITE_NOT_MET');
@@ -405,7 +443,7 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(afterEarly5.ownedGeneralIds).not.toContain(212);
     expect(afterEarly5.chains.map((c) => c.open)).toEqual([true, false, false]);
 
-    // 注入 3000 橙魂 → 任务 5 completed；领取后精确扣 3000、发解锁神将 212、endgen=247（杨戬）
+    // 注入 3000 橙魂 → 任务 5 completed；领取后精确扣 3000、发解锁神将 212、endgen=247（二郎真君）
     await addOrangeSouls(h, 3000);
     const pre5 = await getQuestState(h);
     const q5Ready = pre5.quests.find((q) => q.id === 5)!;
@@ -415,7 +453,7 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(pre5.orangeSoulCount).toBe(3000);
     const act5 = await claimOk(h, 5);
     expect(act5.quest.claimed).toBe(true);
-    // ref: general_quest_rewards#5 param0=212（解锁神将关羽 212）；链顺序下一链杨戬 247
+    // ref: general_quest_rewards#5 param0=212（解锁神将 212）；链顺序下一链 247
     expect(act5.unlockedHeroTemplateId).toBe('hero_gen_212');
     expect(act5.endgen).toBe(247);
 
@@ -423,11 +461,11 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(post5.orangeSoulCount).toBe(0);
     expect(post5.ownedGeneralIds).toContain(212);
     expect(post5.chains.find((c) => c.key === 'guanyu')!.claimedCount).toBe(5);
-    // ref: Q-03 领终步 5 → 杨戬链解锁，斗姆链仍锁
+    // ref: Q-03 领终步 5 → 二郎真君链解锁，斗姆链仍锁
     expect(post5.chains.map((c) => c.open)).toEqual([true, true, false]);
     expect(post5.chains.find((c) => c.key === 'yangjian')!.open).toBe(true);
 
-    // 杨戬链首步任务 6：condition_type 2 param0=15（拥有武将 #15）未满足 → claim 拒绝
+    // 二郎真君链首步任务 6：condition_type 2 param0=15（拥有武将 #15）未满足 → claim 拒绝
     const q6Before = post5.quests.find((q) => q.id === 6)!;
     expect(q6Before.status).toBe('available');
     expect(q6Before.progress).toBe(0);
@@ -452,9 +490,214 @@ describe('Q-01/Q-02/Q-03 橙将神将任务链（统一任务模型）', () => {
     expect(errorCode(doumuLocked)).toBe('PREREQUISITE_NOT_MET');
     expect(doumuLocked.body).toContain('尚未开放');
 
-    // 任务 7（杨戬链第二链段前置 6 已领，但条件 campaign 343 未达成）→ 条件拒绝而非 404
+    // 任务 7（二郎真君链第二链段前置 6 已领，但条件 campaign 343 未达成）→ 条件拒绝而非 404
     const q7Early = await claimRaw(h, 7);
     expect(errorCode(q7Early)).toBe('PREREQUISITE_NOT_MET');
     expect(q7Early.body).toContain('343');
   }, 120_000);
+
+  it('P2-3①：仅拥有 hero_gen_134（雷铜）时任务 1 条件不满足并拒绝；拥有 hero_gen_67 后才可领取', async () => {
+    const h = await openHarness();
+    // 夹具：移除游客初始武将，仅发放 hero_gen_134（雷铜），验证任务 1 不按品质误判
+    await execSql(h.app, 'DELETE FROM player_heroes WHERE player_id = ?', [h.playerId]);
+    await grantHero(h, 'hero_gen_134');
+
+    const before = await getQuestState(h);
+    // ref: general_quest_conditions#1 = condition_type 2 param0 67（必须拥有武将 #67）
+    expect(before.ownedGeneralIds).toContain(134);
+    expect(before.ownedGeneralIds).not.toContain(67);
+    const q1 = before.quests.find((q) => q.id === 1)!;
+    expect(q1.status).not.toBe('completed');
+    expect(q1.claimed).toBe(false);
+    expect(q1.conditionText).toContain('拥有武将 #67');
+    expect(q1.progress).toBe(0);
+    expect(q1.requiredProgress).toBeGreaterThan(0);
+
+    const rejected = await claimRaw(h, 1);
+    expect(rejected.statusCode).toBe(400);
+    expect(errorCode(rejected)).toBe('PREREQUISITE_NOT_MET');
+    expect(rejected.body).toContain('#67');
+    const afterReject = await getQuestState(h);
+    expect(afterReject.quests.find((q) => q.id === 1)!.claimed).toBe(false);
+    expect(afterReject.chains.find((c) => c.key === 'guanyu')!.claimedCount).toBe(0);
+
+    // 补发 hero_gen_67 后任务 1 达成；正向真实 claim 通过
+    await grantHero(h, 'hero_gen_67');
+    const ready = await getQuestState(h);
+    expect(ready.quests.find((q) => q.id === 1)!.status).toBe('completed');
+    const ok = await claimOk(h, 1);
+    expect(ok.quest.claimed).toBe(true);
+    // ref: general_quest_rewards#1 → treasure_type 18 param1 1000
+    expect(ok.rewards[0]!.amount).toBe(1000);
+  });
+
+  it('P2-3②③：type1 缴纳余额差 1 点拒绝且不扣费；任务 10/15 走真实 claim 端到端验证终奖 247/1220 与链解锁', async () => {
+    const h = await openHarness();
+    await bumpBattleReady(h.app, h.playerId);
+    // 任务 6 需拥有 #15（condition#6 type2 param0=15），任务 11 需拥有 #277（condition#11 type2 param0=277）
+    const hero15RowId = await grantHero(h, 'hero_gen_15');
+    await deployHero(h, hero15RowId);
+    const hero277RowId = await grantHero(h, 'hero_gen_277');
+
+    const challengeCampaign = async (campaignId: number): Promise<number> => {
+      const fairy = await getFairyState(h);
+      const campaign = fairy.campaigns.find((c) => c.id === campaignId);
+      expect(campaign, `campaign ${campaignId} 不存在`).toBeDefined();
+      for (const node of campaign!.nodes) {
+        const res = await h.app.inject({
+          method: 'POST',
+          url: '/api/v1/orange-fairy/node/challenge',
+          headers: h.headers,
+          payload: { campaignId, troopId: node.troopId },
+        });
+        expect(res.statusCode, res.body).toBe(200);
+        const body = OrangeFairyNodeChallengeResponseSchema.parse(res.json());
+        expect(body.won).toBe(true);
+        // ref: 节点 conditions 全为 type2 且所需武将已拥有/上阵 → 胜利同时点亮 bit0 通关 + bit1 挑战徽章
+        expect(body.starLevel & 1).toBe(1);
+        expect(body.starLevel & 2).toBe(2);
+      }
+      return campaign!.nodes.length;
+    };
+
+    // 任务 1：初始拥有 hero_gen_67 → 可领
+    expect((await claimOk(h, 1)).rewards[0]!.amount).toBe(1000);
+
+    // 战役 258（6 节点）→ 任务 2 可领
+    expect(await challengeCampaign(258)).toBe(6);
+    const act2 = await claimOk(h, 2);
+    expect(act2.rewards[0]!.amount).toBe(2000);
+    // 战役 259（6 节点）→ 任务 3 可领
+    expect(await challengeCampaign(259)).toBe(6);
+    const act3 = await claimOk(h, 3);
+    expect(act3.rewards[0]!.amount).toBe(2000);
+    // 战役 260（5 节点）→ 任务 4 可领
+    expect(await challengeCampaign(260)).toBe(5);
+    await claimOk(h, 4);
+
+    // 任务 5：type1 缴纳 3000 橙魂（general_quest_conditions#5 param0=40 param1=3000）——余额差 1 点拒绝且不扣费
+    await addOrangeSouls(h, 2999);
+    const q5Short = await getQuestState(h);
+    expect(q5Short.orangeSoulCount).toBe(2999);
+    expect(q5Short.quests.find((q) => q.id === 5)!.status).not.toBe('completed');
+    expect(q5Short.quests.find((q) => q.id === 5)!.progress).toBe(2999);
+    const early5 = await claimRaw(h, 5);
+    expect(early5.statusCode).toBe(400);
+    expect(errorCode(early5)).toBe('PREREQUISITE_NOT_MET');
+    expect(early5.body).toContain('3000');
+    const afterShort5 = await getQuestState(h);
+    expect(afterShort5.quests.find((q) => q.id === 5)!.claimed).toBe(false);
+    expect(afterShort5.orangeSoulCount).toBe(2999);
+    expect(afterShort5.ownedGeneralIds).not.toContain(212);
+    const claim5Rows = await h.app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS n FROM wp9_claims
+            WHERE player_id = ? AND claim_kind = 'general_quest' AND claim_key = '5'`,
+      args: [h.playerId],
+    });
+    expect(Number((claim5Rows.rows[0] as Record<string, unknown>).n)).toBe(0);
+
+    await addOrangeSouls(h, 1);
+    const act5 = await claimOk(h, 5);
+    // ref: general_quest_rewards#5 param0=212（解锁神将 212）；链顺序下一链 247
+    expect(act5.unlockedHeroTemplateId).toBe('hero_gen_212');
+    expect(act5.endgen).toBe(247);
+    const post5 = await getQuestState(h);
+    // ref: general_quest_conditions#5 param1=3000：领取后精确扣 3000
+    expect(post5.orangeSoulCount).toBe(0);
+    expect(post5.chains.map((c) => c.open)).toEqual([true, true, false]);
+
+    // 任务 6：type2 param0=15（已拥有）→ 可领
+    const act6 = await claimOk(h, 6);
+    // ref: general_quest_rewards#6 treasure_type 8 param1 200000
+    expect(act6.rewards[0]!.amount).toBe(200_000);
+
+    // 战役 343（5 节点）/344（3 节点）/345（4 节点）→ 任务 7/8/9 可领
+    expect(await challengeCampaign(343)).toBe(5);
+    await claimOk(h, 7);
+    expect(await challengeCampaign(344)).toBe(3);
+    await claimOk(h, 8);
+    expect(await challengeCampaign(345)).toBe(4);
+    await claimOk(h, 9);
+
+    // 任务 10：type1 缴纳 5000 橙魂（general_quest_conditions#10 param0=40 param1=5000）——差 1 点拒绝且不扣费
+    await addOrangeSouls(h, 4999);
+    const q10Short = await getQuestState(h);
+    expect(q10Short.orangeSoulCount).toBe(4999);
+    expect(q10Short.quests.find((q) => q.id === 10)!.progress).toBe(4999);
+    expect(q10Short.quests.find((q) => q.id === 10)!.status).not.toBe('completed');
+    const early10 = await claimRaw(h, 10);
+    expect(early10.statusCode).toBe(400);
+    expect(errorCode(early10)).toBe('PREREQUISITE_NOT_MET');
+    expect(early10.body).toContain('5000');
+    const afterShort10 = await getQuestState(h);
+    expect(afterShort10.orangeSoulCount).toBe(4999);
+    expect(afterShort10.ownedGeneralIds).not.toContain(247);
+    const claim10Rows = await h.app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS n FROM wp9_claims
+            WHERE player_id = ? AND claim_kind = 'general_quest' AND claim_key = '10'`,
+      args: [h.playerId],
+    });
+    expect(Number((claim10Rows.rows[0] as Record<string, unknown>).n)).toBe(0);
+
+    await addOrangeSouls(h, 1);
+    const act10 = await claimOk(h, 10);
+    // ref: general_quest_rewards#10 param0=247（终奖发放解锁神将 247 二郎真君）；链顺序下一链 1220
+    expect(act10.unlockedHeroTemplateId).toBe('hero_gen_247');
+    expect(act10.endgen).toBe(1220);
+    const post10 = await getQuestState(h);
+    // ref: general_quest_conditions#10 param1=5000：领取后精确扣 5000
+    expect(post10.orangeSoulCount).toBe(0);
+    expect(post10.ownedGeneralIds).toContain(247);
+    // ref: Q-03 领终步 10 → 斗姆元君链解锁
+    expect(post10.chains.map((c) => c.open)).toEqual([true, true, true]);
+    expect(post10.chains.find((c) => c.key === 'doumuyuanjun')!.open).toBe(true);
+
+    // 任务 11：type2 param0=277（已拥有）→ 可领
+    await claimOk(h, 11);
+    // 战役 723/725/726 节点条件 type2 param0=277 要求 277 出战 → 真实换阵上阵
+    await deployHero(h, hero277RowId);
+
+    // 战役 723（8 节点）/725（6 节点）/726（3 节点）→ 任务 12/13/14 可领
+    expect(await challengeCampaign(723)).toBe(8);
+    await claimOk(h, 12);
+    expect(await challengeCampaign(725)).toBe(6);
+    await claimOk(h, 13);
+    expect(await challengeCampaign(726)).toBe(3);
+    await claimOk(h, 14);
+
+    // 任务 15：type1 缴纳 7000 橙魂（general_quest_conditions#15 param0=40 param1=7000）——差 1 点拒绝且不扣费
+    await addOrangeSouls(h, 6999);
+    const q15Short = await getQuestState(h);
+    expect(q15Short.orangeSoulCount).toBe(6999);
+    expect(q15Short.quests.find((q) => q.id === 15)!.progress).toBe(6999);
+    expect(q15Short.quests.find((q) => q.id === 15)!.status).not.toBe('completed');
+    const early15 = await claimRaw(h, 15);
+    expect(early15.statusCode).toBe(400);
+    expect(errorCode(early15)).toBe('PREREQUISITE_NOT_MET');
+    expect(early15.body).toContain('7000');
+    const afterShort15 = await getQuestState(h);
+    expect(afterShort15.orangeSoulCount).toBe(6999);
+    expect(afterShort15.ownedGeneralIds).not.toContain(1220);
+    const claim15Rows = await h.app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS n FROM wp9_claims
+            WHERE player_id = ? AND claim_kind = 'general_quest' AND claim_key = '15'`,
+      args: [h.playerId],
+    });
+    expect(Number((claim15Rows.rows[0] as Record<string, unknown>).n)).toBe(0);
+
+    await addOrangeSouls(h, 1);
+    const act15 = await claimOk(h, 15);
+    // ref: general_quest_rewards#15 param0=1220（终奖发放解锁神将 1220 斗姆元君）；无后续链 → endgen=0
+    expect(act15.unlockedHeroTemplateId).toBe('hero_gen_1220');
+    expect(act15.endgen).toBe(0);
+    const finalState = await getQuestState(h);
+    // ref: general_quest_conditions#15 param1=7000：领取后精确扣 7000
+    expect(finalState.orangeSoulCount).toBe(0);
+    expect(finalState.ownedGeneralIds).toContain(1220);
+    expect(finalState.chains.map((c) => c.open)).toEqual([true, true, true]);
+    expect(finalState.chains.map((c) => c.claimedCount)).toEqual([5, 5, 5]);
+    expect(finalState.quests.every((q) => q.claimed)).toBe(true);
+    // ref: general_quest_conditions#1/#6/#11 param0=67/15/277 均已在夹具中拥有
+    expect(finalState.ownedGeneralIds).toEqual(expect.arrayContaining([67, 15, 277]));
+  }, 180_000);
 });
