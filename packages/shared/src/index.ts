@@ -115,3 +115,5 @@ export * from './formulas/wave7-club-groupon.js';
 export * from './schemas/wave7-anti-addiction.schema.js';
 export * from './formulas/wave7-anti-addiction.js';
 export * from './schemas/orange-fairy.js';
+export * from './schemas/assault-shop.schema.js';
+export * from './formulas/wp13-assault-shop.js';
