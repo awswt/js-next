@@ -1,0 +1,333 @@
+/**
+ * PARITY-F01 名将试炼面板 + 主界面泊位入口。
+ * - TrialPanel：全屏浮层内容（ModalHost type='trial' 挂载），数据全部来自权威服务端 /trial/* 接口。
+ * - TrialDockButton / TrialDockButtonView：主界面玩法泊位按钮，未达解锁等级禁用并给出中文提示。
+ * - handleTrialDockClick：纯函数入口守卫（真实按钮 onClick 复用），便于无 DOM 单测真实入口链路。
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { Crown, Gift, Lock, Swords, X } from 'lucide-react';
+import {
+  TRIAL_CHEST_COUNT,
+  TRIAL_RAPID_GOLD_COST,
+  TRIAL_SLOT_COUNT,
+  type TrialCampaignResponse,
+  type TrialStateResponse,
+} from '@js/shared';
+import { trialApi } from '../../../net/trial-api';
+import { useUiStore } from '../../../stores/ui-store';
+import { FOCUS_RING } from '../../lib/styles';
+
+/**
+ * 名将试炼入口解锁等级。
+ * ref: activitys.json id=14 名将试炼 id_uibutton=44 cond_param=10；原版 ui_buttons 44 开启条件细节未在笔记中证实，按 cond_param=10 取主公等级 10。
+ */
+export const TRIAL_UNLOCK_LEVEL = 10;
+
+export function isTrialUnlocked(playerLevel: number): boolean {
+  return Number.isFinite(playerLevel) && playerLevel >= TRIAL_UNLOCK_LEVEL;
+}
+
+export function handleTrialDockClick(unlocked: boolean): boolean {
+  if (!unlocked) return false;
+  useUiStore.getState().openModal({ type: 'trial' });
+  return true;
+}
+
+export interface TrialDockButtonViewProps {
+  locked: boolean;
+  requiredLevel: number;
+  onOpen: () => void;
+}
+
+export function TrialDockButtonView({ locked, requiredLevel, onOpen }: TrialDockButtonViewProps) {
+  return (
+    <button
+      type="button"
+      data-testid="trial-dock-button"
+      aria-label="名将试炼"
+      disabled={locked}
+      title={locked ? `主公达到 Lv.${requiredLevel} 解锁名将试炼` : '名将试炼'}
+      onClick={onOpen}
+      className={`flex items-center gap-1 rounded-lg border border-amber-400/40 bg-slate-900/70 px-2 py-1 text-[12px] text-amber-200 disabled:opacity-50 ${FOCUS_RING}`}
+    >
+      {locked ? <Lock className="h-4 w-4" aria-hidden /> : <Crown className="h-4 w-4" aria-hidden />}
+      <span>名将试炼</span>
+      {locked ? <span className="text-[11px] text-mist-400">Lv.{requiredLevel}</span> : null}
+    </button>
+  );
+}
+
+export function TrialDockButton({ playerLevel }: { playerLevel: number }) {
+  const unlocked = isTrialUnlocked(playerLevel);
+  return (
+    <TrialDockButtonView
+      locked={!unlocked}
+      requiredLevel={TRIAL_UNLOCK_LEVEL}
+      onOpen={() => {
+        handleTrialDockClick(unlocked);
+      }}
+    />
+  );
+}
+
+export interface TrialPanelViewProps {
+  state: TrialStateResponse | null;
+  campaign: TrialCampaignResponse | null;
+  busy: boolean;
+  message: string | null;
+  onSelectSlot: (index: number) => void;
+  onBattle: (campaignId: number, categoryId: number, idtroop: number) => void;
+  onChest: () => void;
+  onRapid: () => void;
+  onBack: () => void;
+  onClose: () => void;
+}
+
+function slotLabel(state: TrialStateResponse, index: number): string {
+  const slot = state.slots[index];
+  if (!slot) return '未开放';
+  if (slot.cleared) return '已通关';
+  if (slot.unlocked) return '可挑战';
+  return '未解锁';
+}
+
+export function TrialPanelView({
+  state,
+  campaign,
+  busy,
+  message,
+  onSelectSlot,
+  onBattle,
+  onChest,
+  onRapid,
+  onBack,
+  onClose,
+}: TrialPanelViewProps) {
+  const closeButton = (
+    <button
+      type="button"
+      aria-label="关闭名将试炼"
+      title="关闭名将试炼"
+      onClick={onClose}
+      className={`ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-slate-900/70 text-mist-200 ${FOCUS_RING}`}
+    >
+      <X className="h-4 w-4" aria-hidden />
+    </button>
+  );
+  if (!state) {
+    return (
+      <div data-testid="trial-panel" className="flex h-full flex-col gap-3 p-4 text-[13px] text-mist-300">
+        <header className="flex items-center gap-3">
+          <h2 className="text-[16px] font-semibold text-amber-200">名将试炼</h2>
+          {closeButton}
+        </header>
+        <div>{message ?? '正在读取名将试炼…'}</div>
+      </div>
+    );
+  }
+  const chestFull = state.chestGot >= TRIAL_CHEST_COUNT;
+  return (
+    <div data-testid="trial-panel" className="flex h-full flex-col gap-3 p-4 text-mist-100">
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className="text-[16px] font-semibold text-amber-200">名将试炼</h2>
+        <span data-testid="trial-level" className="text-[13px]">第 {state.curLevel} 层</span>
+        <span data-testid="trial-stamina" className="text-[13px]">试炼体力 {state.stamina}/{state.staminaMax}</span>
+        <span data-testid="trial-chest-count" className="text-[13px]">经验宝箱 {state.chestGot}/{TRIAL_CHEST_COUNT}</span>
+        {state.serverOpen ? (
+          <span data-testid="trial-server-open" className="text-[12px] text-mist-300">
+            开服嘉奖 第{state.serverOpen.day}天 {state.serverOpen.exp} 经验 · {state.serverOpen.claimable ? '可领取' : '已领取'}
+          </span>
+        ) : null}
+        {closeButton}
+      </header>
+
+      <div className="flex flex-wrap gap-2">
+        {Array.from({ length: TRIAL_SLOT_COUNT }, (_, i) => {
+          const slot = state.slots[i];
+          const locked = !slot || !slot.unlocked;
+          return (
+            <button
+              key={i}
+              type="button"
+              data-testid={`trial-slot-${i}`}
+              disabled={locked || busy}
+              onClick={() => onSelectSlot(i)}
+              className={`rounded-lg border px-3 py-2 text-left text-[12px] ${slot?.unlocked ? 'border-amber-400/50 bg-amber-500/10' : 'border-slate-600/50 bg-slate-900/50 opacity-60'} ${FOCUS_RING}`}
+            >
+              <div className="flex items-center gap-1">
+                {locked ? <Lock className="h-3 w-3" aria-hidden /> : null}
+                <span>{slot ? slot.name : '未开放'}</span>
+              </div>
+              <div className="text-[11px] text-mist-400">{slotLabel(state, i)}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-testid="trial-chest-button"
+          disabled={busy || chestFull}
+          onClick={onChest}
+          className={`flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
+        >
+          <Gift className="h-4 w-4" aria-hidden />
+          <span>领取经验宝箱（{state.chestGot}/{TRIAL_CHEST_COUNT}）</span>
+        </button>
+        <button
+          type="button"
+          data-testid="trial-rapid-button"
+          disabled={busy || chestFull}
+          onClick={onRapid}
+          className={`flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
+        >
+          <Swords className="h-4 w-4" aria-hidden />
+          <span>快速通关（{TRIAL_RAPID_GOLD_COST} 元宝）</span>
+        </button>
+      </div>
+
+      {state.bonus ? (
+        <div data-testid="trial-bonus-preview" className="text-[12px] text-mist-300">
+          当前层奖励预览：经验 {state.bonus.exp} · 银采石镐 {state.bonus.enchantpick} · 钱币 {state.bonus.money} · 金币 {state.bonus.gold} · 铭石 {state.bonus.stone}
+        </div>
+      ) : null}
+
+      {message ? (
+        <div data-testid="trial-message" className="text-[12px] text-amber-300">
+          {message}
+        </div>
+      ) : null}
+
+      {campaign ? (
+        <section data-testid="trial-campaign" className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
+          <div className="flex items-center gap-2">
+            <button type="button" data-testid="trial-back-button" onClick={onBack} className={`rounded-lg border border-slate-600/50 px-2 py-1 text-[12px] ${FOCUS_RING}`}>
+              返回关卡
+            </button>
+            <span className="text-[13px]">
+              {campaign.name} {campaign.finish ? '（已全部击杀）' : ''}
+            </span>
+          </div>
+          {campaign.troops.map((troop) => (
+            <div key={troop.idtroop} data-testid={`trial-troop-${troop.idtroop}`} className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px]">
+                  {troop.name} · 难度 {troop.difficulty} {troop.finished ? '· 已击败' : ''}
+                </span>
+                <button
+                  type="button"
+                  data-testid={`trial-battle-${troop.idtroop}`}
+                  disabled={busy || troop.finished}
+                  onClick={() => onBattle(campaign.campaignId, campaign.categoryId, troop.idtroop)}
+                  className={`rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-[12px] disabled:opacity-50 ${FOCUS_RING}`}
+                >
+                  挑战
+                </button>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-mist-400">
+                {troop.armys.map((army) => (
+                  <span key={army.location}>
+                    {army.captain ? '主将 ' : '护卫 '}
+                    {army.armyName} · 剩余 {army.currentSoldiers}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export function TrialPanel() {
+  const [state, setState] = useState<TrialStateResponse | null>(null);
+  const [campaign, setCampaign] = useState<TrialCampaignResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const refreshState = useCallback(async () => {
+    const next = await trialApi.getState();
+    setState(next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    trialApi
+      .getState()
+      .then((next) => {
+        if (!cancelled) setState(next);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setMessage(err instanceof Error ? err.message : '读取名将试炼失败');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const run = useCallback(async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+    } catch (err: unknown) {
+      setMessage(err instanceof Error ? err.message : '操作失败');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy]);
+
+  const onSelectSlot = useCallback((index: number) => {
+    const slot = state?.slots[index];
+    if (!slot || !slot.unlocked) return;
+    void run(async () => {
+      const view = await trialApi.getCampaign(slot.campaignId, slot.categoryId);
+      setCampaign(view);
+    });
+  }, [run, state]);
+
+  const onBattle = useCallback((campaignId: number, categoryId: number, idtroop: number) => {
+    void run(async () => {
+      const result = await trialApi.battle({ campaignId, categoryId, idtroop });
+      setMessage(result.iswin ? `挑战胜利，获得经验 ${result.exp}` : '挑战失败，敌军剩余兵力已保留');
+      await refreshState();
+      setCampaign(await trialApi.getCampaign(campaignId, categoryId));
+    });
+  }, [refreshState, run]);
+
+  const onChest = useCallback(() => {
+    void run(async () => {
+      const result = await trialApi.chest();
+      setMessage(`领取经验宝箱 ${result.chestGot}/${TRIAL_CHEST_COUNT}，经验 +${result.exp}`);
+      await refreshState();
+    });
+  }, [refreshState, run]);
+
+  const onRapid = useCallback(() => {
+    void run(async () => {
+      const result = await trialApi.rapid();
+      setMessage(`快速通关完成，当前第 ${Math.min(6, (state?.curLevel ?? 1) + 1)} 层，经验 +${result.exp}`);
+      setCampaign(null);
+      await refreshState();
+    });
+  }, [refreshState, run, state]);
+
+  return (
+    <TrialPanelView
+      state={state}
+      campaign={campaign}
+      busy={busy}
+      message={message}
+      onSelectSlot={onSelectSlot}
+      onBattle={onBattle}
+      onChest={onChest}
+      onRapid={onRapid}
+      onBack={() => setCampaign(null)}
+      onClose={() => useUiStore.getState().closeModal()}
+    />
+  );
+}

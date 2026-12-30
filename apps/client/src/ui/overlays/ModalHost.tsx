@@ -85,6 +85,9 @@ const PremiumQuestPanel = lazy(() =>
 const OrangeFairyPanel = lazy(() =>
   import('../panels/fairy/FairySelectUI').then((m) => ({ default: m.FairySelectUI })),
 );
+const TrialPanel = lazy(() =>
+  import('../panels/trial/TrialPanel').then((m) => ({ default: m.TrialPanel })),
+);
 const Wp14bSocialEventsPanel = lazy(() =>
   import('../panels/wp14b/SocialEventsPanel').then((m) => ({ default: m.Wp14bSocialEventsPanel })),
 );
@@ -157,6 +160,7 @@ const MODAL_SIZE: Record<HostModalEntry['type'], string> = {
   wp13: 'h-full max-w-none',
   'premium-quests': 'h-full max-w-none',
   'orange-fairy': 'h-full max-w-none',
+  trial: 'h-[90%] max-h-[700px] max-w-[960px]',
   'god-list': 'max-w-none',
   'world-map': 'max-w-none',
   convoy: 'max-w-none',
@@ -183,6 +187,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<HostModalEntry['type']> = [
   'wp13',
   'premium-quests',
   'orange-fairy',
+  'trial',
   'god-list',
   'world-map',
   'convoy',
@@ -261,6 +266,8 @@ function getModalLabel(entry: HostModalEntry): string {
       return '高级招募任务线';
     case 'orange-fairy':
       return '幻境';
+    case 'trial':
+      return '名将试炼';
     case 'god-list':
       return '封神榜 · 神格';
     case 'world-map':
@@ -445,6 +452,8 @@ function renderModalContent(entry: HostModalEntry) {
       return <PremiumQuestPanel initialLine={entry.initialLine} />;
     case 'orange-fairy':
       return <OrangeFairyPanel initialCampaignId={entry.initialCampaignId} />;
+    case 'trial':
+      return <TrialPanel />;
     case 'god-list':
       return <Wp14aGodListPanel initialTab={entry.initialTab} />;
     case 'world-map':

@@ -119,3 +119,5 @@ export * from './schemas/hero-treasure.schema.js';
 export * from './formulas/hero-treasure.js';
 export * from './schemas/assault-shop.schema.js';
 export * from './formulas/wp13-assault-shop.js';
+export * from './formulas/trial.js';
+export * from './schemas/trial.schema.js';

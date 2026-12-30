@@ -3,6 +3,7 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import { adminApiRoutes } from './admin-vip.js';
+import { trialRoutes } from './trial.js';
 import { authRoutes } from './auth.js';
 import { campaignRoutes } from './campaign.js';
 import { capitalRoutes } from './capital.js';
@@ -129,4 +130,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave7AntiAddictionRoutes);
   await app.register(orangeFairyRoutes);
   await app.register(heroTreasureRoutes);
+  await app.register(trialRoutes);
 };

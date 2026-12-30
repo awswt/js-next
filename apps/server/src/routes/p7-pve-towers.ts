@@ -318,9 +318,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const outcome = await challengeTrial(tx, repos, ctx.tables, session.playerId, body.trialId, now, seed);
-      if (outcome.won) {
-        await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 14, now });
-      }
+      // 名将试炼 activityId 14 改由 /trial/battle 记录（ui_buttons#44），精英试炼不再冒充
       return outcome;
     });
   });
