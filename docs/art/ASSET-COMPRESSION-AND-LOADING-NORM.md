@@ -24,7 +24,7 @@ node node_modules/@gltf-transform/cli/bin/cli.js optimize <src.glb> <dst.glb> `
 
 ---
 
-## 2. 当前实盘资产目录与规模（2026-12-27 实测）
+## 2. 当前实盘资产目录与规模（2026-12-30 复核）
 
 | 目录（`apps/client/public/assets/`） | 内容说明 | 实测规模（Git LFS） | 运行期加载策略 |
 | --- | --- | --- | --- |
@@ -33,9 +33,9 @@ node node_modules/@gltf-transform/cli/bin/cli.js optimize <src.glb> <dst.glb> `
 | `models/spirit_beasts/` | 10 只原版灵兽真龙 + 5 套 UI 真龙 | 15 文件，3.23 MB | 按上阵/预览灵兽懒加载 |
 | `models/capital/` | 6 主殿地标 + 25 WP12 建筑 + 14 初始地块 + 10 外环景观建筑等 | 61 文件，11.57 MB | 主城分级加载，共享材质标记保护 |
 | `models/beasts/` | 主城 4 只骨骼奇遇灵兽（白虎/混沌/瑞狮/异兽） | 4 文件，2.21 MB | 仅在对应奇遇点存在时加载，卸载时清理克隆材质与 Mixer |
-| `models/heroes_rigs/` | 全量 36–47 骨去重共享骨架（9 套缺陷骨架已全部无损修复） | 136 文件，81.91 MB | `RUNTIME_EXCLUDED_RIG_STEMS` 已清空；按本场出战阵容懒加载 |
-| `models/heroes_pilot/` | Wave C 3 试点高骨数原型（云霄/美猴王/孟获） | 4 文件，1.14 MB | 保留对照 |
-| `models/heroes/` | 旧版 15 骨武将基线（历史遗留） | 397 文件，172.41 MB | **阶段 5 评估退场**（共享骨架全绿后可择机清理瘦身） |
+| `models/heroes_rigs/` | 全量 36–47 骨去重共享骨架（缺陷骨架已全部无损修复） | 137 文件，97.3 MB | `RUNTIME_EXCLUDED_RIG_STEMS` 已清空；按本场出战阵容懒加载 |
+| `models/heroes_pilot/` | Wave C 3 试点高骨数原型（云霄/美猴王/孟获，已瘦身） | 4 文件 | 保留对照 |
+| `models/heroes/` | 旧版 15 骨武将基线（历史遗留） | 396 文件，172.1 MB | **待评估退场**（共享骨架全绿后可择机清理瘦身） |
 | `vfx/upgraded_pro/` | 核心 34 套技能特效（GLB + meta） | 68 文件，14.20 MB | 核心档，战前共享缓存加载 |
 | `vfx/skill_fx/` | 首批 84 套高频技能特效（GLB + meta + manifest） | 169 文件，5.69 MB | 随本场技能列表预热懒加载 |
 | `vfx/all_fx/` | R4-Art-2 全量补齐的其余翻新 VFX（GLB + meta） | 1,154 文件，68.09 MB | 随本场技能与事件按需加载 |
@@ -48,7 +48,7 @@ node node_modules/@gltf-transform/cli/bin/cli.js optimize <src.glb> <dst.glb> `
 
 ## 3. 数据驱动索引与共享骨架导入门禁
 
-1. **禁止手写中文技能名映射**：`apps/client/scripts/build-skill-media-index.mjs` 读取 `skills.json`（3,360 行）、`battle-parity.json`（`skill_animations` / `skill_sounds`）与已内置 VFX/SFX 磁盘资产，自动生成 `skill-vfx-index.generated.json` 与 `skill-sfx-index.generated.json`。R4-Art-2 全量内置后，技能 VFX 命中提升至 **2,476 / 3,360**。
+1. **禁止手写中文技能名映射**：`apps/client/scripts/build-skill-media-index.mjs` 读取 `skills.json`（3,320 行）、`battle-parity.json`（`skill_animations` / `skill_sounds`）与已内置 VFX/SFX 磁盘资产，自动生成 `skill-vfx-index.generated.json` 与 `skill-sfx-index.generated.json`。
 2. **共享骨架防退化门禁**：`08d5c5b` 已加固共享骨架导入校验，包含**零贴图白坯拦截、根节点散架检测与 SHA-256 完整性校验**，任何回退或坏骨在单测阶段即被拦下。
 3. **共享缓存防误释放**：客户端 `asset-registry.ts` 通过 `markSharedAsset` / `markSharedMaterial` 保护共享 GLB 与 PBR 材质，切换战斗或卸载事件节点时仅释放实例独占材质与 `AnimationMixer` 缓存（`stopAllAction` + `uncacheRoot`）。
 

@@ -9,7 +9,7 @@
 >   3. `docs/ROADMAP.md` §四（L57–60）：
 >      - L59「视听专项升级：**78 外部录制核心武将 VO 并接入 `voice-cues.json`**；按需推进 **D-01 三阶独立形态立绘差异化与 Live2D 运行时扩展**。」
 >      - L60「远期低频外围与按需合规：01 战斗冷却细化、06 洛书阵核（待确认服务端数据）、41 木人桩、42 打坐冥想、**57/58 组队战积分与跨服竞猜**、62 公平选将切磋、63 好友详情侦察、70 全服战报管理、71 俱乐部、72 点将台、73 小秘书、74 防沉迷合规开关。」
-> - **配套前置调研**：[`PHASE-7-PREP-06-LUOSHU.md`](./PHASE-7-PREP-06-LUOSHU.md)（06 洛书阵核前置调研，其 §三建议设计与 §四 3 个待确认项在本文档 **`T7-B1`** 中全部拍板定案；若前置调研的「数据库迁移号」建议与本文档底座规范冲突，**以本文档底座规范为准**，原因见 §0.2 铁律 3）。
+> - **配套前置调研**：历史前置调研 `PHASE-7-PREP-06-LUOSHU.md`（已定案清理；06 洛书阵核前置调研，其 §三建议设计与 §四 3 个待确认项在本文档 **`T7-B1`** 中全部拍板定案；若前置调研的「数据库迁移号」建议与本文档底座规范冲突，**以本文档底座规范为准**，原因见 §0.2 铁律 3）。
 > - **原版真源（只读！严禁修改 `js-origin` 或 `raw_assets` 内任何文件）**：`E:\google\workspace\js\js-origin`
 >   - C# 客户端/数据镜像源码：`source/Assembly-CSharp/`、`source/Assembly-CSharp-firstpass/`、`source/dbdata/Database/`、`source/dbdata/game/net/data/StoC/`（pbdata 类同时位于 `source/pbdata/game/net/data/`）
 >   - 原始配置二进制：`extracted/text_assets/files__db_template1.bytes`、`files__db_template2.bytes`、`files__db_template3.bytes`

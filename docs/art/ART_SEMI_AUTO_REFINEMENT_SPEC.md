@@ -12,7 +12,7 @@
 > | 制作总控 | DSH 游戏工作室（主程）+ 通用插件 `game-art-studio` |
 > | 审计对象 | 负责人、独立任务审计官（Antigravity / Gemini） |
 > | 现行基线 | [UNIFIED_ART_UPGRADE_PLAN.md](UNIFIED_ART_UPGRADE_PLAN.md)（当前 3D/2D/特效原模翻新唯一执行方案，见 `ADR-20261226-05`）、[art-bible.md](art-bible.md)、[hero-visual-pipeline.md](hero-visual-pipeline.md)、[runtime-bundle.v1.schema.json](runtime-bundle.v1.schema.json) |
-> | 历史归档 | [../archive/art/STATUS_REPORT.md](../archive/art/STATUS_REPORT.md)、[../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md](../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md) |
+> | 落地进展 | 2026-12-30：阶段 7 D-01 已完成首批 12 名核心武将三阶差异化立绘与 `webgl-rig-v2` 运行时（4 套 Live2D 运行包），早期历史归档稿已清理 |
 > | 上游依据 | [ART_DIRECTION.md](../ART_DIRECTION.md)（旧 §4.1 全员性转条款已由本文件 D-06 正式废止）、[DESIGN.md](../DESIGN.md) |
 
 > **阅读提示（给审计）**：第 1 节是结论页；第 2 节说明为什么必须改；第 3～7 节是规范主体；第 8～9 节是分期、审计清单、待拍板项和风险；附录是可直接落地的数据结构样例。所有数值标注“初始提案值 / 待校准”的，都不能被当作已经过验证的结论；凡涉及最终美术取舍的，自动程序只有**拦截权和建议权**，没有最终签收权。

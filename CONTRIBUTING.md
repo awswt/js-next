@@ -6,7 +6,7 @@
 
 参与贡献前，请先阅读 [行为准则](./CODE_OF_CONDUCT.md) 与 [工程规范](./docs/RULES.md)，并务必遵守以下红线：
 
-1. **严禁提交受版权保护的原版资产**：不得向本仓库提交任何原版游戏的 APK、`*.unity3d` 解包资产、原版立绘/模型/音频、或直接从原包提取的未脱敏配置数据（`raw_assets/` 与 `data/tables/extracted/` 已在 `.gitignore` 中排除）。
+1. **严禁提交受版权保护的原版资产**：不得向本仓库提交任何原版游戏的 APK、`*.unity3d` 解包资产、原版立绘/模型/音频、或直接从原包提取的未脱敏配置数据（`js-origin/`、`raw_assets/` 与 `data/tables/extracted/` 隔离在仓库外或已在 `.gitignore` 中排除）。
 2. **严禁提交敏感信息**：不得提交 `.env`、`*.db`、`*.keystore`、`*.jks`、`keystore.properties` 或任何 API Key / 私钥 / 令牌。
 3. **非商业与无充值红线**：本项目不接受任何接入真实充值、支付 SDK 或商业变现的 PR。
 
@@ -30,9 +30,11 @@ pnpm install
 # 启动前端 (:5173) 与权威服务端 (:3001)
 pnpm dev
 
-# 提交前必跑全仓门禁
+# 提交前必跑全仓门禁（按 docs/RULES.md §4.4 单包串行 + 限流 Worker，禁止多包并行拉满 CPU）
 pnpm typecheck
-pnpm test
+pnpm --filter @js/shared exec vitest run --maxWorkers=10
+pnpm --filter @js/server exec vitest run --maxWorkers=10
+pnpm --filter @js/client exec vitest run --maxWorkers=10
 pnpm build
 ```
 
@@ -55,4 +57,4 @@ pnpm build
 
 1. Fork 本仓库并基于 `main` 创建特性分支（如 `feat/capital-lod`、`fix/pvp-reconnect`）。
 2. 确保改动符合 `docs/RULES.md` 与 `docs/ART_DIRECTION.md`（若涉及 UI 或 3D 渲染，请附桌面端 `1440×900` 与移动横屏 `844×390` 验证截图）。
-3. 确保 `pnpm typecheck`、`pnpm test`、`pnpm build` 全部通过后提交 PR。
+3. 确保 `pnpm typecheck`、三包串行限流单元测试与 `pnpm build` 全部通过后提交 PR。

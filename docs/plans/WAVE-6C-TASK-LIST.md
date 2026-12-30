@@ -155,7 +155,7 @@
    pnpm --filter @js/client exec vitest run --maxWorkers=10
    ```
 2. **端到端**：巡查 4 档槽位购买 → 特训符获得/消耗 → 黑市商人触发；主城驱怪刷新/战斗/清除/好友助战；军团任务读表、Boss 伤害榜、神树浇水/召唤、抽奖；明月/赵云专属任务推进与元宝档；全程 Console 零未捕获异常。
-3. **收尾交接**：合入 `main` 后更新 `ROADMAP.md`、`REMAINING-PARITY-AND-BACKLOG.md`、`MEMORY.md`，并产出 `docs/plans/PHASE-7-TASK-LIST.md`（以 [`PHASE-7-PREP-06-LUOSHU.md`](./PHASE-7-PREP-06-LUOSHU.md) 为 06 输入）。
+3. **收尾交接**：合入 `main` 后更新 `ROADMAP.md`、`REMAINING-PARITY-AND-BACKLOG.md`、`MEMORY.md`，并产出 `docs/plans/PHASE-7-TASK-LIST.md`（以历史调研 `PHASE-7-PREP-06-LUOSHU.md` 为 06 输入，已定案并清理）。
 
 ---
 

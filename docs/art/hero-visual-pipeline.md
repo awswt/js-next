@@ -50,7 +50,7 @@
 | `portrait` | 通用立绘位 | portrait2d → live2d → model3d |
 | `model` | 「形象品鉴」页 | model3d → live2d → portrait2d |
 
-> 当前没有已发布的 Live2D 运行包，也没有安装 Live2D 渲染适配器，因此线上表现保持原 2D 立绘；一旦运行包出现且适配器注册成功，`stage` 自动切换为 Live2D，无需改 UI 代码。
+> 当前已注册开源 `layer-rig-v1` 与 `webgl-rig-v2`（阶段 7 D-01 落地）两套 Live2D 运行时适配器，并在 `hero-visual-index.generated.json` 中发布了 4 套 Live2D 运行包；其余未配置 Live2D 的武将自动按策略回退为 2D 立绘或 3D 模型。
 
 ## 3. 插件发布物：运行包 runtime-bundle
 
@@ -95,7 +95,7 @@
 - **插件侧导出规则**：`src/runtime-bundle.mjs` 只收集已落盘的 `.webp` 2D 运行图、`paths.live2dRuntimeDir` 目录（入口默认 `<id>.model3.json`，可用 `tools.runtimeBundle.live2dEntry` 指定）以及 `paths.model3dRuntime` / `model3dAnimRuntime` 的 GLB；缺失的形态跳过而不是伪造。动画名来自读取 GLB JSON chunk；`model3dActions` 未配置时按 `idle/attack/hit/ultimate/die` 与真实 clip 名自动匹配（`die` 兼容 `die/death/dead`），不存在的显式 clip 会被过滤。导出先写 `.staging-*` 临时目录并逐文件回读校验 `bytes`/`sha256`，成功后原子替换该角色运行包目录，失败清理且不影响旧包。`requireApproved` 仅作配置说明，审图门禁不可关闭。
 - `status` 只接收 `approved`；`draft` / `rejected` 跳过并记录。同一 `templateId` 不允许出现两个 `approved` 包。
 - 所有路径必须为包内安全相对路径；禁止绝对路径、盘符、反斜杠、`.` / `..`。文件字节数与 SHA-256 必须与 manifest 一致；禁止符号链接。
-- Live2D 文件必须放在 `live2d/` 下，入口指向 `role=live2d` 的文件；`runtime` 仅允许 `cubism4` 或 `layer-rig-v1`（契约保留值）。文件投放至 `public/anime-heroes/live2d/<templateId>/…`。
+- Live2D 文件必须放在 `live2d/` 下，入口指向 `role=live2d` 的文件；`runtime` 允许 `cubism4`、`layer-rig-v1` 或 `webgl-rig-v2`（见 `HERO_LIVE2D_RUNTIMES`）。文件投放至 `public/anime-heroes/live2d/<templateId>/…`。
 - 3D 必须是 `.glb`，入口指向 `role=model3d` 的文件；投放至 `public/assets/models/heroes/<basename>.glb`。建议文件名固定为 `<templateId>.glb`。
 - `variants.model3d.actions` 可省略：导入器读取 GLB 内动画名，显式配置的 clip 必须真实存在；未配置的逻辑动作按「大小写不敏感逻辑名 → idle/首 clip」在加载时解析。
 - 2D 角色文件名固定：三阶立绘 `<templateId>_t{1,2,3}.webp`、头像 `<templateId>.webp`（`avatar2d`）、特写 `<templateId>.webp`（`cutin2d`）。
@@ -134,7 +134,7 @@ registerHeroLive2DRuntime('cubism4', async (host, binding) => {
   适配器可以是懒加载；加载失败返回 `{ ok: false, reason }`，`HeroLive2DView` 会切换到策略中的下一种形态。该适配模块与 Cubism Core 运行时资源尚未包含在本次改动中。
 
 - **3D 动作**：战斗 `BattleUnitNode` 通过 `acquireClonedHeroGlb` 获取独立骨骼克隆，按索引映射播放 idle / attack / hit / ultimate / die；若专属 GLB 不存在，使用 `buildHero3DRig` 生成程序化关节兜底模型；若动作 clip 缺失则逐动作回退 `idle`，无任何动画时仍保留模型与战斗节拍。只影响观感，不影响回合推进、数值与结算。
-- **粒子/特效缺席与新版 Unity 特效回放**：`BattleStage` 用 `VfxIsolationBoundary` 单独包裹 `BattleVfxLayer`；`BattleVfxLayer` 的帧更新有异常熔断，`OriginalFxProPlayer`（以及正在接入的新版 `UnityVfxRuntime.ts`，消费 [`UNIFIED_ART_UPGRADE_PLAN.md`](UNIFIED_ART_UPGRADE_PLAN.md) 产出的 `unity_meta.json` 粒子/拖尾/显隐曲线）对粒子 GLB 缺失、404、解析失败、同步加载抛错与 `dispose` 后调用均安全跳过。任一特效异常最多停用特效层，不卸载战斗阶段、不阻塞 HUD 与结算。对应回归见 `apps/client/src/__tests__/vfx-resilience.test.ts`。
+- **粒子/特效缺席与新版 Unity 特效回放**：`BattleStage` 用 `VfxIsolationBoundary` 单独包裹 `BattleVfxLayer`；`BattleVfxLayer` 的帧更新有异常熔断，`OriginalFxProPlayer` 与 `UnityVfxRuntime.ts`（消费 [`UNIFIED_ART_UPGRADE_PLAN.md`](UNIFIED_ART_UPGRADE_PLAN.md) 产出的 `unity_meta.json` 粒子/拖尾/显隐曲线）对粒子 GLB 缺失、404、解析失败、同步加载抛错与 `dispose` 后调用均安全跳过。任一特效异常最多停用特效层，不卸载战斗阶段、不阻塞 HUD 与结算。对应回归见 `apps/client/src/__tests__/vfx-resilience.test.ts`。
 - **子路径部署**：索引存站内绝对 URL；渲染前统一经 `resolvePublicAssetUrl` 拼 `import.meta.env.BASE_URL`。Live2D 适配器拿到的 `binding.entry` 也已完成解析。
 
 ## 6. 新增一名 Live2D / 3D 武将的操作清单
@@ -148,7 +148,7 @@ registerHeroLive2DRuntime('cubism4', async (host, binding) => {
 
 ## 7. 当前未包含 / 后续扩展点
 
-- Live2D 渲染适配器实现与 Cubism Core 授权资源（当前仅有可缺席注册表与占位宿主，自动回退 2D/3D）。
+- `cubism4` 商业 SDK 适配与 Cubism Core 授权资源尚未引入（当前开源内置 `layer-rig-v1` 与 `webgl-rig-v2` 适配器，已接入 4 套运行包，其余自动回退 2D/3D）。
 - 插件侧的 3D 生成/绑骨/动作编排本身（属于插件/Blender/外部服务，游戏只消费导出的 GLB 与动作映射）。
 - 服务端头像/特写/战斗立绘槽尚未全部切到统一展示槽；后续可按同一套 `resolveHeroVisual` + 策略扩展，无需改索引结构。
 - 3D `fit`（缩放/偏移）目前仅写入索引，`HeroPreview3D` / `BattleUnitNode` 尚未消费；需要时按 binding.fit 调整相机或根节点即可。

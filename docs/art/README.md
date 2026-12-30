@@ -14,9 +14,9 @@
 | [art-bible.md](art-bible.md) | 美术圣经：视觉总锚、品阶权重阶梯与战场三渲二可读性标准 | 上游美学参考（早期 15 骨 / Hunyuan3D / 全员丝袜高跟条款已由原模翻新与 D-06 替代） |
 | [sound-bible.md](sound-bible.md) | 声音圣经：甲方案「玉磬开声 · 金铁落拍 · 丝弦收尾」、混音组与预算 | 上游音频设计基线 |
 | [../audio/sfx_v2_README.md](../audio/sfx_v2_README.md) | `sfx_v2` 音效包（126 条，含原版 88 战斗音效）声学设计与复验说明 | 现行音效工程说明 |
+| [../audio/voice/VOICE-RECORDING-SPEC.md](../audio/voice/VOICE-RECORDING-SPEC.md) | 核心武将中文战斗 VO 录制、命名、导入与 `voice-cues.json` 校验规范（首批已落地 12 将 48 条 MP3） | 现行语音工程规范 |
 
 - **上游项目文档**：[`../ART_DIRECTION.md`](../ART_DIRECTION.md)、[`../DESIGN.md`](../DESIGN.md)、[`../REMAINING-PARITY-AND-BACKLOG.md`](../REMAINING-PARITY-AND-BACKLOG.md)。
-- **已归档历史文档**（只读参考）：[`../archive/art/STATUS_REPORT.md`](../archive/art/STATUS_REPORT.md)、[`../archive/art/AUDIT_2026-12-18_美术音频资产独立审计.md`](../archive/art/AUDIT_2026-12-18_美术音频资产独立审计.md)、[`../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md`](../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md)。
 
 ## 2. 管理规则
 

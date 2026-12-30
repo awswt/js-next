@@ -1,12 +1,9 @@
 # 《将神》剩余对齐差异与专属任务/数据解码补齐排期总账（v2）
 
-- **基线日期**：2026-12-29
-- **主仓库与基线提交**：`E:\google\workspace\js\js-next`，`main` HEAD `a1b9e2c12e6ad5ef4f2faff952944a330ba39bcc`（`merge(wave-6b): 合并 feat/wave-6b-pve-dungeons 至 main`）
-- **波次合并现状（相对 v1 有更新）**：
-  - 已合入 `main`：Wave R5 相关修复（含 `04b60e8` 等）、Wave 6A（合并提交 `01c5db9`）、Wave 6B（合并提交 `a1b9e2c`）。
-  - **未合入 `main`**：Wave 6C 分支 `feat/wave-6c-guild-city`（worktree `E:\google\workspace\js\worktrees\wave-6c`，HEAD `adccaf6f220403c7b636fc6a8ddfb1d7abd9c544`）。
-- **Wave 6C 审查状态**：2026-12-29 独立只读审查结论为 **BLOCKED（P0 = 2、P1 = 6、P2 = 10，共 18 项）**，否定了分支自带审计的 `PASS`。完整证据见 `E:\google\workspace\js\js-next\audit\bugs\2026-12-29-phase10-wave6c-bugfix-review-audit.md`（注：该报告目前在主仓为未跟踪文件，提交归档后方可通过仓库相对链接稳定访问）。
-- **与 v1 的关系**：本文件是 [`REMAINING-PARITY-AND-BACKLOG.md`](./REMAINING-PARITY-AND-BACKLOG.md)（下称 v1）的专项增补与勘误，**不删除 v1、不替代 v1 的完整排期总账**。v1 中未被本文件提及的 33 项里其余阶段 7 远期项继续沿用 v1；凡 v1 与本文件冲突之处（特别是专属任务范围与 Ch.17 奖励映射），**以本文件经 ZigZag 解码和 C# 源码交叉验证的结论为准**。
+> **状态更新（2026-12-30）**：本文件核心任务 `Q-01`～`Q-04`、`P-01`～`P-05`、`D-01`～`D-04`、`D-06` 及第一批 `D-05` 解码迁移均已在提交 `3541d61`（`merge(parity): 合并 feat/backlog-v2-parity-closure 至 main`）合入并完成三轮审计闭环。当前现行总账请看 [`REMAINING-PARITY-AND-BACKLOG.md`](./REMAINING-PARITY-AND-BACKLOG.md) 与 [`plans/PARITY-GAP-AUDIT-PLANS-INDEX.md`](./plans/PARITY-GAP-AUDIT-PLANS-INDEX.md)；本文件因仍被源码/测试 `// ref:` 引用且包含 `D-05` 剩余 12 个 `pkl` 提取脚本治理细则与 `Q-04`/`B-P1-2` 技术依据而保留。
+
+- **原基线日期**：2026-12-29（撰稿时基于 `a1b9e2c`；截至 2026-12-30，Wave 6C 与阶段 7 已随 `d53a13d` 合入，本文件主体已随 `3541d61` 合入 `main`）
+- **与 v1 的关系**：最新排期总账已收敛回 [`REMAINING-PARITY-AND-BACKLOG.md`](./REMAINING-PARITY-AND-BACKLOG.md)；本文件下方章节作为解码规则、专属任务原版真值与 `D-05` 剩余脚本迁移的技术参考保留。
 
 ---
 

@@ -11,20 +11,20 @@
 
 ---
 
-## 当前版本
+## 当前状态（2026-12-30 `main`）
 
-- **`v1.0.0-ts`（2026-12-28）**：阶段 1–5（Wave R1–R5）全部合入 `main`。覆盖发奖与存档安全、4×4 战斗底座与灵兽回放、双轨清理与战力统一、主城/军团/社交与玩家商城、RMB 直购礼包配置框架（`PAYMENT_CHANNELS_ENABLED` 默认关闭、fail-closed）、主角星灵科技修为扣费与 `army_stars` 760 行完整天赋表、主城/战场 DrawCall 治理（主城 78/79/80、战场 64/77/80）以及 Chrome 110 WebView CSS 门禁。
-- **Release APK**（`app-release.apk`，本地签名构建，签名密钥不入库）：495,651,174 字节，SHA-256 `e7f1c5fc99bd7ed508b3f0e7606cdb29b714d9565dd702ef1162f40e75f8232e`，已在 MuMu 12（Android WebView 110.0.5481.154.1）完成登录 → 主城 → 征战 → 剧情 → 3D 战斗 → 结算 → 再战全链路验收。
-- **发布说明与遗留项**：[`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./docs/FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) · [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](./docs/memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（武将同名去重、地宫/洞天协议深度、07–12 养成长尾等留待 v1.1 M0-B 批次）。
+- **已合入里程碑**：阶段 1–5（Wave R1–R5，`v1.0.0-ts` 基准）、阶段 6（Wave 6A 高频养成与自动征战托管 / Wave 6B 高阶 PVE 副本与三大新副本 / Wave 6C 主城驱怪、巡查与军团玩法群）、阶段 7（v1.2 战斗冷却、洛书阵核、木人机关、打坐冥想、组队战积分/旧商店/跨服竞猜、校场夺帅、好友侦察、全服战报、俱乐部福利会、点将台、小秘书、防沉迷开关、12 将 48 条核心 VO 与 D-01 首批 12 将三阶差异立绘 + `webgl-rig-v2` Live2D 运行时）、`backlog-v2` 专属任务与解码收口（神将专属链、9 部橙将幻境、统一明月/赵云线）以及战斗性能/着色器预热专项优化。
+- **核心实盘规模**：60 个服务端路由、90 个业务服务、125 张 Drizzle 静态双栈表定义（SQLite 30 条迁移至 `0029` / PG 28 条迁移至 `0027`，叠加 Wave 6/7/WP13/橙将幻境幂等建表共 155+ 张表）、69 份配置种子（421 武将、3,320 技能、75 章 450 关）；客户端全量内置 137 套 36–47 骨共享骨架、63 套章节战场 + 23 套通用战场（`cdnCampaigns=0`）、780/780 套翻新 VFX、`sfx_v2` 126 条音效、48 条核心武将 `voice_v2` 语音与 4 套 Live2D 运行包。
+- **剩余待办与排期**：见 [`docs/REMAINING-PARITY-AND-BACKLOG.md`](./docs/REMAINING-PARITY-AND-BACKLOG.md) 与 [`docs/plans/PARITY-GAP-AUDIT-PLANS-INDEX.md`](./docs/plans/PARITY-GAP-AUDIT-PLANS-INDEX.md)（`PARITY-F01`～`F12`、D-05 剩余 12 个旧提取脚本迁移、阶段 7 MuMu 16 项真机证据补录与 Android APK 重新打包）。
 
 ---
 
 ## 核心特性
 
-- **清透东方幻想 3D 视听**：昼景悬空仙宫主城（含 14 初始地块、10 座外环景观建筑、WP12 建筑 3D 投影与四灵兽奇遇）、136 套 36–47 骨原模翻新共享骨架、全量 448 武将 2D 立绘/头像（含主角四形态 8 张独立立绘）与「象牙宣纸 × 琉璃星穹」亮底卷轴 16:9 横屏手游 UI。
-- **确定性 4×4 阵法怒气回合制战斗**：前后端共享 `@js/shared` 确定性引擎（Seeded PRNG），支持 4×4 拖拽布阵与阵型科技解锁、多套阵容预设原子换装、灵兽开场施法与 3D 回放、45 种高频原版特技、63 套章节战场 + 23 套通用战场与 780/780 套全内置翻新 VFX、`sfx_v2` 126 条音效及现代/怀旧双配乐切换。
-- **全系统养成、75 章征战与联网玩法**：70 主线 + 5 秘境试炼（450 关卡）、统一 WP10 炼器阁（装备/附魔采石/护符/法宝/宝石/符石/1,200 节点科技树）、皇陵地宫、洞天福地、封魔协作、神将录/将星、龙仙界、封神榜、47 城国战、突袭/乱斗/营救/天梯/组队战/跨服争霸、万宝天阁商城、盛典活动中心、异步神将榜与 WebSocket 实时盲选 PK。
-- **双栈数据库与独立后台**：Drizzle ORM 同步维护 SQLite 与 PostgreSQL 16 共 125 张表定义，配独立 `apps/admin` 运营后台（`:5174`，线上 `/admin` 托管），并支持 Docker Compose 与 Capacitor 7 横屏沉浸式 Android APK 打包。
+- **清透东方幻想 3D 视听**：昼景悬空仙宫主城（含 14 初始地块、10 座外环景观建筑、WP12 建筑 3D 投影与四灵兽奇遇）、137 套 36–47 骨原模翻新共享骨架、421 武将 2D 立绘/头像（含主角四形态 8 张独立立绘、D-01 首批 12 将三阶差异立绘与 `webgl-rig-v2` Live2D 运行时）与「象牙宣纸 × 琉璃星穹」亮底卷轴 16:9 横屏手游 UI。
+- **确定性 4×4 阵法怒气回合制战斗**：前后端共享 `@js/shared` 确定性引擎（Seeded PRNG），支持 4×4 拖拽布阵与阵型科技解锁、洛书阵核拼图、多套阵容预设原子换装、灵兽开场施法与 3D 回放、45 种高频原版特技、63 套章节战场 + 23 套通用战场与 780/780 套全内置翻新 VFX、`sfx_v2` 126 条音效、48 条核心武将中文 VO 及现代/怀旧双配乐切换。
+- **全系统养成、75 章征战与联网玩法**：70 主线 + 5 秘境试炼（450 关卡，支持自动征战托管）、统一 WP10 炼器阁（装备/附魔采石/护符/法宝/宝石/符石/1,200 节点科技树）、皇陵地宫、洞天福地、封魔协作、外传/精英战役、大富翁试炼迷宫、天界征战、9 部橙将幻境、木人机关、打坐冥想、神将录/将星/武将互换/修为兑换/神格采矿、龙仙界、封神榜、47 城国战、突袭/乱斗/营救/天梯/组队战积分/跨服争霸与竞猜/校场夺帅、俱乐部福利会、点将台、小秘书、万宝天阁商城、盛典活动中心、异步神将榜与 WebSocket 实时盲选 PK。
+- **双栈数据库与独立后台**：Drizzle ORM 同步维护 SQLite 与 PostgreSQL 16 双栈表结构（125 张静态 Schema 表 + Wave 6/7/WP13 幂等运行表），配独立 `apps/admin` 运营后台（`:5174`，线上 `/admin` 托管），并支持 Docker Compose 与 Capacitor 7 横屏沉浸式 Android APK 打包。
 - **服务端权威与安全防线**：全路由 Zod 校验、等级解锁守卫、事务串行保护与动态全表 HMAC-SHA256 存档签名验签；法币支付默认 `PAYMENT_CHANNELS_ENABLED=false`（fail-closed）。
 
 ---
@@ -54,9 +54,9 @@ js-next/
 ├── packages/
 │   └── shared/               # 前后端共享：Zod 契约、确定性 4×4 战斗引擎、数值公式
 ├── data/
-│   └── tables/seed/          # 脱敏数据驱动配置表（448 武将、3,360 技能、75 章 450 关等）
+│   └── tables/seed/          # 脱敏数据驱动配置表（69 份种子：421 武将、3,320 技能、75 章 450 关等）
 ├── deploy/                   # Nginx 反向代理与生产部署配置
-├── docs/                     # 项目唯一权威文档中心（SSOT：路线图、剩余差异账本、架构、策划、美术/声音与归档）
+├── docs/                     # 项目唯一权威文档中心（SSOT：路线图、剩余差异账本、架构、策划、美术/声音与任务单）
 ├── scripts/                  # Docker 部署与资产同步脚本
 ├── tools/                    # 资产提取与导入校验脚本
 ├── docker-compose.yml        # SQLite 默认部署编排
@@ -74,17 +74,17 @@ js-next/
 
 | 文档 | 说明 |
 | --- | --- |
-| [开发路线图](./docs/ROADMAP.md) | 已完成里程碑总表、阶段 5 发版收口与阶段 6/7 优化排期 |
-| [当前剩余差异与后续排期总账](./docs/REMAINING-PARITY-AND-BACKLOG.md) | 对齐主分支代码的剩余待办、缺源长尾项与 33 项原版未落地玩法清单 |
+| [开发路线图](./docs/ROADMAP.md) | 已完成里程碑总表（Phase 0–10 / 阶段 1–7 / backlog-v2 收口）与当前后续排期 |
+| [当前剩余差异与后续排期总账](./docs/REMAINING-PARITY-AND-BACKLOG.md) | 对齐 `main` 实盘代码的真实剩余待办、D-05 遗留提取脚本与发版观察项 |
+| [玩法对齐缺口任务单总索引](./docs/plans/PARITY-GAP-AUDIT-PLANS-INDEX.md) | 原版玩法/活动接入复核拆出的 12 份待执行落地任务单（`PARITY-F01`～`F12`） |
 | [长期记忆索引](./docs/MEMORY.md) & [架构决策日志（ADR）](./docs/memory/DECISIONS.md) | 已验证环境事实、原版真源索引与核心技术裁决 |
 | [游戏策划案（GDD）](./docs/DESIGN.md) | 核心循环、经济资源、4×4 战斗与各玩法系统边界 |
-| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分、125 张双栈表、3D 按需释放管线与实时 PK |
+| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分、双栈数据库与幂等建表、3D 按需释放管线与实时 PK |
 | [UI 与画风升级规范](./docs/ART_DIRECTION.md) | 象牙宣纸 × 琉璃星穹双轨 UI 令牌、D-06 画风与原模翻新规范 |
 | [工程规范与合规准则](./docs/RULES.md) | 代码质量、权威性红线、单包串行测试限流与开源边界 |
-| [三方协作与审计契约](./docs/AGENTS.md) & [审计指南](./docs/GEMINI.md) | DSH + Codex + Antigravity 分工、`js-origin` 检索规范与审计门禁 |
+| [三方协作与审计契约](./docs/AGENTS.md) | DSH + Codex + Antigravity 分工、`js-origin` 检索规范、三阶段审计流程与门禁 |
 | [Skills 与双端规范矩阵](./docs/SKILLS.md) | Web 3D、Android 横屏适配、手势与性能基准 |
-| [美术与音频文档中心](./docs/art/README.md) | [统一原模翻新方案](./docs/art/UNIFIED_ART_UPGRADE_PLAN.md)、[3D 压缩与按需释放规范](./docs/art/ASSET-COMPRESSION-AND-LOADING-NORM.md)、[美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md) 与 [SFX 管线说明](./docs/audio/sfx_v2_README.md) |
-| [历史归档目录](./docs/archive/) | 已完结的历史方案与 2026-12-25 原始全量审查快照（只读留存） |
+| [美术与音频文档中心](./docs/art/README.md) | [统一原模翻新方案](./docs/art/UNIFIED_ART_UPGRADE_PLAN.md)、[3D 压缩与按需释放规范](./docs/art/ASSET-COMPRESSION-AND-LOADING-NORM.md)、[美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md)、[SFX 管线说明](./docs/audio/sfx_v2_README.md) 与 [VO 录制规范](./docs/audio/voice/VOICE-RECORDING-SPEC.md) |
 
 ---
 

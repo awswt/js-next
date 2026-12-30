@@ -1,8 +1,8 @@
-# 角色动作语音素材规范（78 将 · 阶段 7 前置准备）
+# 角色动作语音素材规范（78 将规划 · 首批 12 将 48 条已落地）
 
-- **定位**：阶段 7 的 78 个角色动作语音**完全独立于业务代码**，本文件 + [`voice-script.json`](./voice-script.json) 是录制、命名、导入、绑定的唯一依据；**阶段 6 不改任何业务代码，不改 `voice-cues.json`**。
-- **拍板依据**：`WAVE-6-PRODUCT-DECISIONS.md` D6（已拍板）：**78 将（RED 5 + GOD 73）× 4 动作 = 312 条 cue**。
-- **基线**：`main` `f4847a7`；实测 `apps/client/src/audio/voice-cues.json` 当前为 `{ "schemaVersion": 1, "cues": [], "bindings": [] }`。
+- **定位**：角色动作语音规范，本文件 + [`voice-script.json`](./voice-script.json) 是录制、命名、转码（`scripts/audio/convert-voice-wav-to-mp3.py`）、导入与绑定的唯一依据。
+- **拍板依据**：`WAVE-6-PRODUCT-DECISIONS.md` D6（已拍板）：全量规划 **78 将（RED 5 + GOD 73）× 4 动作 = 312 条 cue**。
+- **当前实盘（2026-12-30）**：阶段 7 `T7-E78` 已首批落地 **12 名核心武将 × 4 动作 = 48 条 MP3**（`apps/client/public/assets/audio/voice_v2/heroes/`），`apps/client/src/audio/voice-cues.json` 含 `48 cues / 48 bindings`，`node apps/client/scripts/validate-voice-manifest.mjs` 校验通过（`voice manifest valid: 48 cues, 48 bindings`）；其余 66 将（264 条 cue）待后续按本规范继续补录。
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 项 | 规则 |
 |---|---|
-| 角色范围 | `data/tables/seed/heroes.json`（448 将）中 `quality ∈ {RED, GOD}`：**RED 5 + GOD 73 = 78 将**（含主角 `hero_main` 云策） |
+| 角色范围 | `data/tables/seed/heroes.json`（现 421 将，早期 448 将清洗而来）中核心 `RED / GOD` 武将：全量规划 **78 将**（含主角 `hero_main` 云策），首批已落地 12 将 |
 | 动作类型 | `NORMAL_ATTACK`（普通攻击）、`ULTIMATE_SKILL`（终极技能）、`STUN_SKIP`（眩晕跳过回合）、`DEFEATED_BY_DOT`（持续伤害阵亡） |
 | cue 总数 | 78 × 4 = **312** |
 | `cueId` | `<heroId>.<actionKey>.<seq>`，如 `hero_caocao.normal_attack.1`；`actionKey` 为动作名小写（`normal_attack` / `ultimate_skill` / `stun_skip` / `defeated_by_dot`），`seq` 从 1 起 |
@@ -60,7 +60,7 @@
 - `schemaVersion === 1`；`cues`、`bindings` 均为数组。
 - 每条 cue：`cueId` 非空且不重复；`assetPath` 匹配 `^audio/voice_v2/[a-z0-9][a-z0-9/_-]*\.mp3$`、不重复、不越界，且**文件必须真实存在、是常规文件、大小 > 0**；`format === 'mp3'`；`gainDb` 若给必须为有限数。
 - 每条 binding：`heroId` 非空；`actionType ∈ {NORMAL_ATTACK, ULTIMATE_SKILL, STUN_SKIP, DEFEATED_BY_DOT}`；`cueId` 必须在 `cues` 中已登记；`skillId` 若给必须非空字符串；`delayMs` 若给必须 ≥ 0；`volumeScale` 若给必须在 `[0,1]`。
-- **因此**：不要在 mp3 落地前先把 cue 写进 `voice-cues.json`（校验会因「资源不存在」失败）；阶段 6 保持 `voice-cues.json` 原样（`cues: []`）。
+- **因此**：不要在 mp3 落地前先把未录制的 cue 写进 `voice-cues.json`（校验会因「资源不存在」失败）；新增录制请使用 `scripts/audio/convert-voice-wav-to-mp3.py` 转码并增量写入，再跑 `pnpm --filter @js/client run assets:validate-voice`。
 
 ## 6. 播放通道现状（`apps/client/src/audio/cues.ts` 实测）
 
@@ -71,8 +71,8 @@
 
 ## 7. 阶段 7 素材验收清单
 
-- [ ] 312 个 MP3 全部存在且非空（`heroes 78 × 4`），路径与 `voice-script.json` 的 `assetPath` 逐一一致。
-- [ ] `node apps/client/scripts/validate-voice-manifest.mjs` 输出 `voice manifest valid: 312 cues, 312 bindings`。
+- [x] 首批 12 名核心武将 48 个 MP3 存在且非空，`node apps/client/scripts/validate-voice-manifest.mjs` 输出 `voice manifest valid: 48 cues, 48 bindings`。
+- [ ] 全量 312 个 MP3（78 将 × 4 动作）补齐落地且 `validate-voice-manifest.mjs` 输出 `voice manifest valid: 312 cues, 312 bindings`。
 - [ ] 每条成片时长 ≤ `durationSecMax`，响度约 -16 LUFS、真峰值 ≤ -1 dBFS。
 - [ ] 每类动作抽查 ≥ 3 条试听通过；11 个 override 角色逐条人工确认。
 - [ ] 战斗回放实测：普攻 / 大招 / 眩晕跳过 / 毒发阵亡各触发对应语音，并发不超过 2 条，无控制台报错。
@@ -86,6 +86,6 @@ $py = 'E:\google\workspace\js\.venv\Scripts\python.exe'
 & $py -c "import json;d=json.load(open(r'docs\audio\voice\voice-script.json',encoding='utf-8'));print(d['stats'])"
 # 2) cueId / assetPath 唯一性与正则
 & $py -c "import json,re;d=json.load(open(r'docs\audio\voice\voice-script.json',encoding='utf-8'));cs=[c for v in d['voices'] for c in v['cues']];p=re.compile(r'^audio/voice_v2/[a-z0-9][a-z0-9/_-]*\.mp3$');print(len(cs),len({c['cueId'] for c in cs}),len({c['assetPath'] for c in cs}),all(p.match(c['assetPath']) for c in cs),all(c['line'].strip() for c in cs))"
-# 3) 当前 manifest 仍为空（阶段 6 未动）
-Get-Content apps/client/src/audio/voice-cues.json
+# 3) 校验已落盘的 voice-cues.json 与 MP3 资产
+node apps/client/scripts/validate-voice-manifest.mjs
 ```

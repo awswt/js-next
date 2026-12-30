@@ -60,9 +60,9 @@
 | `spirit_beasts/` | 15 | 3.2 MB | 10 真龙 + 5 UI |
 | `beasts/` | 4 | 2.2 MB | 主城奇遇灵兽 |
 | `creatures/` | 6 | 1.4 MB | — |
-| `heroes_rigs/` | 136 | 81.9 MB | 共享高骨数骨架；索引 `apps/client/src/assets/hero-rig-index.generated.json`：136 套 / 123 可用 / 280 将映射 / 265 将可用 |
+| `heroes_rigs/` | 137 | 97.3 MB | 共享高骨数骨架；索引 `apps/client/src/assets/hero-rig-index.generated.json`：137 套 / 128 可用 / 279 将映射 / 266 将可用 |
 | `heroes_pilot/` | 3 + manifest | 1.1 MB | 三个试点（云霄 / 美猴王 / 孟获） |
-| `heroes/` | 397 | 172.4 MB | 旧 15 骨基线（ROADMAP WP29 评估退场） |
+| `heroes/` | 396 | 172.1 MB | 旧 15 骨基线（待评估退场） |
 | **合计** | **711** | **331.0 MB** | Git LFS（`.gitattributes` 已覆盖 `apps/client/public/assets/**`） |
 
 > 截至 2026-12-27：**16 批次 / 1,494 项**离线翻新已全部完工并全量压缩内置（含 63 套章节战场、23 套通用战场、780/780 套 VFX）。本 SOP 只处理对账后的 `CANDIDATE`，**严禁**用新产物覆盖已验收的翻新资产。
