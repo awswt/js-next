@@ -51,9 +51,8 @@ function wp11QuestEventForMode(mode: Wp11PveMode, won: boolean, now: number) {
     case 'dummy':
       return { activityId: 22, now };
     case 'trials':
-      return won
-        ? { activityId: 14, conditionType: 63, now }
-        : { conditionType: 63, now };
+      // 名将试炼 activityId 14 改由 /trial/battle 记录（ui_buttons#44）；试炼塔仅保留 conditionType 63 进度
+      return { conditionType: 63, now };
     case 'sealMonster':
       return won ? { activityId: 23, now } : null;
     case 'lakeTemple':
