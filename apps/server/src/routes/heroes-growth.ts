@@ -13,8 +13,6 @@ import {
   Wp9GeneralQuestActionRequestSchema,
   Wp9GeneralQuestActionResponseSchema,
   Wp9GeneralQuestsResponseSchema,
-  Wp9PremiumChainActivateRequestSchema,
-  Wp9PremiumNewsClaimRequestSchema,
   Wp9PurpleFreeGenClaimRequestSchema,
   Wp9QuestSupportActionResultSchema,
   Wp9HeroSoulActionRequestSchema,
@@ -54,16 +52,15 @@ import {
   type Wp9TrainingStateResponse,
 } from '@js/shared';
 import { ensureWp9Schema } from '../db/wp9-hero-systems.schema.js';
+import { ensureOrangeFairySchema } from '../db/orange-fairy.schema.js';
 import { createRepositories } from '../db/repositories.js';
 import type { AppContext } from '../context.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
-  activatePremiumChain,
   challengeTalent,
   claimSalary,
-  claimPremiumNews,
   claimPurpleFreeGen,
   exchangeSoul,
   getBondState,
@@ -112,10 +109,12 @@ async function settleAfter(
 export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   await ensureWp9Schema(ctx.db);
+  // Q-01/Q-02：橙将任务条件 type3 会查询 orange_fairy_progress 徽章进度表。
+  await ensureOrangeFairySchema(ctx.db);
   const data = await loadWp9Tables(ctx.tables.dir);
   // Ch.75：WP9 武将深度养成（羁绊/天赋/将魂/修炼/门派/打坐）路由级等级硬锁。
   const auth = requireAuthAndUnlock(ctx, 'wp9-hero-depth');
-  // 四橙将任务链（/general-quests）面向全阶段玩家开放，只做登录鉴权，不叠 WP9 等级锁。
+  // 三神将专属任务链（/general-quests）面向全阶段玩家开放，只做登录鉴权，不叠 WP9 等级锁。
   const questAuth = requireAuth(ctx);
 
   app.get(
@@ -510,54 +509,6 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
         return { ...outcome, playerState };
       });
       return Wp9GeneralQuestActionResponseSchema.parse(result);
-    },
-  );
-
-  app.post(
-    '/general-quests/premium-news/claim',
-    { preHandler: questAuth },
-    async (request): Promise<Wp9QuestSupportActionResult> => {
-      const body = parseInput(Wp9PremiumNewsClaimRequestSchema, request.body);
-      const { playerId } = getAuth(request);
-      const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) => {
-        const repos = createRepositories(tx);
-        const outcome = await claimPremiumNews(
-          repos,
-          ctx.tables,
-          data,
-          playerId,
-          body.newsId,
-          now,
-        );
-        const playerState = await settleAfter(repos, ctx, playerId, now);
-        return { ...outcome, playerState };
-      });
-      return Wp9QuestSupportActionResultSchema.parse(result);
-    },
-  );
-
-  app.post(
-    '/general-quests/premium-chain/activate',
-    { preHandler: questAuth },
-    async (request): Promise<Wp9QuestSupportActionResult> => {
-      const body = parseInput(Wp9PremiumChainActivateRequestSchema, request.body);
-      const { playerId } = getAuth(request);
-      const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) => {
-        const repos = createRepositories(tx);
-        const outcome = await activatePremiumChain(
-          repos,
-          ctx.tables,
-          data,
-          playerId,
-          body.generalTemplateId,
-          now,
-        );
-        const playerState = await settleAfter(repos, ctx, playerId, now);
-        return { ...outcome, playerState };
-      });
-      return Wp9QuestSupportActionResultSchema.parse(result);
     },
   );
 

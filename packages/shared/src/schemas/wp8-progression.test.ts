@@ -7,12 +7,14 @@ import {
   applyGeneralStarExp,
   attemptGeneralStarBreakthrough,
   bookCopyCooldownRemainingMs,
+  bookParamBonus,
   calculateBookCopyOutcome,
   calcGeneralStarChallengeCost,
   computeDivineStarBonuses,
   computeGeneralUpgradeBonuses,
   computeShengjieCardBonuses,
   computeWp8ModifierSummary,
+  currencyForTreasureType,
   findShengjieTemplateById,
   generalStarBreakthroughChancePct,
   getGeneralUpgradeNext,
@@ -28,17 +30,36 @@ const packPath = resolve(here, '../../../../data/tables/seed/wp8-progression.jso
 const pack = Wp8ProgressionPackSchema.parse(JSON.parse(readFileSync(packPath, 'utf8')));
 
 describe('WP8 配置包与纯函数', () => {
-  it('整包 Zod 校验并精确覆盖 29 张原表行数与缺失表', () => {
+  it('整包 Zod 校验并精确覆盖 29 张可用原表行数与 3 张缺失表', () => {
     expect(pack.schemaVersion).toBe(1);
+    // ref: data/tables/seed/wp8-progression.json meta（js-origin/extracted/tables/device 解码真值；
+    // scripts/extract/build-wp8-progression.py 产出 EXPECTED_TABLES 25 张 device 表 + 4 张 LEGACY_SEED_CARRYOVER_TABLES，共 29 张）
     expect(pack.meta.tableCount).toBe(29);
     expect(pack.meta.totalRows).toBe(15798);
+    expect(Object.keys(pack.tables)).toHaveLength(29);
+    expect(
+      Object.values(pack.meta.tableCounts).filter((count) => count > 0),
+    ).toHaveLength(29);
+    expect(pack.meta.tableCounts.general_shengjie_skill).toBe(0);
+    expect(pack.meta.tableCounts.card_rank_up).toBe(0);
+    expect(pack.meta.tableCounts.general_recruit).toBe(0);
+    // ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-20；
+    // js-origin/extracted/tables/device 缺这 4 张表，seed meta.carried_from_previous_seed 如实标注沿用自旧 seed（真源待确认）
+    expect(pack.meta.carried_from_previous_seed).toEqual([
+      'general_book_guards',
+      'divine_trial_stages',
+      'divine_general_settings',
+      'divine_general_training',
+    ]);
+    // ref: data/tables/seed/wp8-progression.json tables（orange_soul_exchanges 取自 device 解码源=2 行；其余 4 张为旧 seed 迁移保留表）
     expect(pack.tables.orange_soul_exchanges).toHaveLength(2);
-    expect(pack.tables.general_book_guards?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_trial_stages?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_general_settings?.length ?? 0).toBeGreaterThan(0);
-    expect(pack.tables.divine_general_training?.length ?? 0).toBeGreaterThan(0);
+    expect(pack.tables.general_book_guards).toHaveLength(83);
+    expect(pack.tables.divine_trial_stages).toHaveLength(9);
+    expect(pack.tables.divine_general_settings).toHaveLength(1);
+    expect(pack.tables.divine_general_training).toHaveLength(49);
     expect(pack.tables.general_book_templates).toHaveLength(83);
     expect(pack.tables.general_book_user_armys).toHaveLength(614);
+    // ref: data/tables/seed/wp8-progression.json meta.tableCounts（js-origin/extracted/tables/device 解码真值）
     expect(pack.tables.general_star_categorys).toHaveLength(9);
     expect(pack.tables.general_star_classs).toHaveLength(109);
     expect(pack.tables.general_shengjie_templates).toHaveLength(165);
@@ -58,12 +79,21 @@ describe('WP8 配置包与纯函数', () => {
 
   it('将星挑战花费与突破概率严格读取配置表且随阶位递减', () => {
     const tables = pack.tables;
+    // ref: js-origin/extracted/tables/device/general_star_params.json id=1 challenge_free_times=1
     expect(calcGeneralStarChallengeCost(tables, 0)).toMatchObject({ free: true, amount: 0 });
-    expect(calcGeneralStarChallengeCost(tables, 1)).toMatchObject({ free: true, amount: 0 });
+    // ref: js-origin/extracted/tables/device/general_star_challenge_costs.json id=1
+    // {idchallenge_time:1, treasure_type:4, param1:20000}（已解码真值，不再 /2 补偿）
+    expect(calcGeneralStarChallengeCost(tables, 1)).toMatchObject({
+      free: false,
+      currency: 'copper',
+      amount: 20000,
+    });
+    // ref: js-origin/extracted/tables/device/general_star_challenge_costs.json id=2
+    // {idchallenge_time:2, treasure_type:4, param1:50000}
     expect(calcGeneralStarChallengeCost(tables, 2)).toMatchObject({
       free: false,
       currency: 'copper',
-      amount: 40000,
+      amount: 50000,
     });
     expect(generalStarBreakthroughChancePct(tables, 0)).toBe(30);
     expect(generalStarBreakthroughChancePct(tables, 50)).toBeLessThan(30);
@@ -109,6 +139,18 @@ describe('WP8 配置包与纯函数', () => {
 
     const book = tables.general_book_templates[0]!;
     expect(resolveGeneralBookBonusLabel(book)).not.toContain('无属性');
+    // ref: Equipment.cs:407-460 setParamType & device/general_book_templates.json 解码真值 4/5/6/7/14/15
+    const bookDef = tables.general_book_templates.find((row) => row.id === 5)!; // param_type1=5, param1=180
+    const bookAtk = tables.general_book_templates.find((row) => row.id === 14)!; // param_type1=4, param1=210
+    const bookDmg = tables.general_book_templates.find((row) => row.id === 57)!; // param_type1=14, param1=90
+    const bookRed = tables.general_book_templates.find((row) => row.id === 34)!; // param_type1=15, param1=90
+    expect(bookParamBonus(bookDef)).toEqual({ stat: 'DEF', value: 180, unit: 'flat' });
+    expect(bookParamBonus(bookAtk)).toEqual({ stat: 'ATK', value: 210, unit: 'flat' });
+    expect(bookParamBonus(bookDmg)).toEqual({ stat: 'DAMAGE_BONUS', value: 0.09, unit: 'pct' });
+    expect(bookParamBonus(bookRed)).toEqual({ stat: 'DAMAGE_REDUCTION', value: 0.09, unit: 'pct' });
+    // ref: device/general_star_refresh_costs.json 解码后全表 treasure_type=39（旧 raw 78）→ 灵气 spirit
+    expect(currencyForTreasureType(39)).toBe('spirit');
+    expect(currencyForTreasureType(4)).toBe('copper');
     const summary = computeWp8ModifierSummary(tables, {
       ownedBookIds: [wp8BookId(book.id)],
       divineNodeIds: [nodeId],

@@ -264,28 +264,28 @@
       "idtroop": 0,
       "stone": 50,
       "stoneRank": 10,
-      "levelDown": 16
+      "levelDown": 8
+    },
+    {
+      "idtroop": 1,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 6
     },
     {
       "idtroop": 2,
       "stone": 50,
       "stoneRank": 10,
-      "levelDown": 12
-    },
-    {
-      "idtroop": 4,
-      "stone": 50,
-      "stoneRank": 10,
-      "levelDown": 8
-    },
-    {
-      "idtroop": 6,
-      "stone": 50,
-      "stoneRank": 10,
       "levelDown": 4
     },
     {
-      "idtroop": 8,
+      "idtroop": 3,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 2
+    },
+    {
+      "idtroop": 4,
       "stone": 150,
       "stoneRank": 30,
       "levelDown": 0

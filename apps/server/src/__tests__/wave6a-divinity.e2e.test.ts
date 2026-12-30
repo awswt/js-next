@@ -122,9 +122,10 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(initial.cooldownMs).toBe(pack.cooldownMs);
     expect(initial.stoneBalance).toBe(0);
     expect(initial.dateKey).toBe('2026-12-28');
-    expect(initial.guards.map((g) => g.idtroop)).toEqual([0, 2, 4, 6, 8]);
+    // god_bonuss.idtroop / level_down 为 ZigZag 字段：解码后 5 个守军槽位为 0..4，level_down 为 8/6/4/2/0。
+    expect(initial.guards.map((g) => g.idtroop)).toEqual([0, 1, 2, 3, 4]);
     expect(initial.guards.map((g) => g.slotIndex)).toEqual([0, 1, 2, 3, 4]);
-    expect(initial.guards[0]!.level).toBe(60 - 16);
+    expect(initial.guards[0]!.level).toBe(60 - 8);
     expect(initial.guards[4]!.level).toBe(60);
     for (const guard of initial.guards) {
       expect(guard.heroIds.length).toBeGreaterThanOrEqual(3);
@@ -134,7 +135,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     }
 
     // 非法 idtroop 与矛盾的 slotIndex/idtroop 组合均返回 400 VALIDATION_ERROR
-    for (const badPayload of [{ idtroop: 999 }, { idtroop: 1 }, { slotIndex: 0, idtroop: 2 }]) {
+    for (const badPayload of [{ idtroop: 999 }, { idtroop: 5 }, { slotIndex: 0, idtroop: 2 }]) {
       const badBattle = await app.inject({
         method: 'POST',
         url: '/api/v1/divinity/battle',
@@ -150,7 +151,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
       method: 'POST',
       url: '/api/v1/divinity/battle',
       headers: headers(token),
-      payload: { idtroop: 8 },
+      payload: { idtroop: 4 },
     });
     expect(skipBoss.statusCode).toBe(400);
     expect(skipBoss.json().code).toBe('PREREQUISITE_NOT_MET');
@@ -214,7 +215,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
       const parsed = DivinityBattleResponseSchema.parse(res.json());
       expect(parsed.won).toBe(true);
       expect(parsed.slotIndex).toBe(slot);
-      expect(parsed.idtroop).toBe(slot * 2);
+      expect(parsed.idtroop).toBe(slot);
       expect(parsed.stoneGained).toBe(pack.godBonuss[slot]!.stone);
       if (slot < 4) expect(parsed.killall).toBe(false);
     }
@@ -231,7 +232,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
       method: 'POST',
       url: '/api/v1/divinity/battle',
       headers: headers(token),
-      payload: { idtroop: 2 },
+      payload: { idtroop: 1 },
     });
     expect(afterKillallBattle.statusCode).toBe(409);
 

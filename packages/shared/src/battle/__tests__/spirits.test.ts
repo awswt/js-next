@@ -120,13 +120,16 @@ describe('Phase 9.5 WP3 — 灵兽配置与战斗开场技能', () => {
     expect(damageEvents).toHaveLength(2);
     for (const event of damageEvents) {
       if (event.kind !== 'DAMAGE') throw new Error('unreachable');
-      // 固定伤害：基础 800 + 12 × 60 = 1520，浮动 0.95~1.05
-      expect(event.amount).toBeGreaterThanOrEqual(1444);
-      expect(event.amount).toBeLessThanOrEqual(1596);
+      // ref: js-origin/extracted/tables/device/skills.json id=3002 {damage_type:3(FIXED),
+      // damage_addition:400, damage_level_addition:6} + spirit_skills.json id=2 cost=2/idskill=3002；
+      // 等级 60 固定伤害基础 400 + 6 × 60 = 760，浮动 0.95~1.05 → 722~798
+      expect(event.amount).toBeGreaterThanOrEqual(722);
+      expect(event.amount).toBeLessThanOrEqual(798);
     }
     // 武将行动仍按速度顺序在灵兽之后进行
     expect(firstRound.actions.length).toBeGreaterThan(0);
-    expect(report.summary.playerTotalDamage).toBeGreaterThanOrEqual(2888);
+    // ref: 同上 760 基础 × 0.95 × 2 名敌人 = 1444
+    expect(report.summary.playerTotalDamage).toBeGreaterThanOrEqual(1444);
   });
 
   it('先手方为 ENEMY 时敌方灵兽先施法；敌我双灵兽同回合依次行动', () => {

@@ -4,8 +4,8 @@
  *
  * 槽位映射约定：
  * - `slotIndex` 为当日矿区守军槽位下标 `0..4`，对应 `defeatedMask` 的第 `slotIndex` 位（`1 << slotIndex`）；
- * - `idtroop` 为原版 `god_bonuss.idtroop`（`0, 2, 4, 6, 8`，`god_bonuss` 数组下标 `slotIndex` 与之一一对应）；
- * - 挑战请求同时兼容 `slotIndex`（0..4）与 `idtroop`（优先精确匹配 `0/2/4/6/8`，未命中时按 1..5 槽位号容错映射为 `idtroop - 1`）。
+ * - `idtroop` 为原版解码后 `god_bonuss.idtroop`（`0, 1, 2, 3, 4`，`god_bonuss` 数组下标 `slotIndex` 与之一一对应）；
+ * - 挑战请求同时兼容 `slotIndex`（0..4）与 `idtroop`，二者均按精确值匹配；旧版未解码 `6/8` 请求安全落空，不保留跨版本进度（按 `date_key` 日切）。
  */
 import { z } from 'zod';
 import { BattleReportSchema } from '../battle/types.js';

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "sourceFile": "_decoded_tables.pkl",
-    "sourceSha256": "81d3f0b4082ff75d25d4cb48ff9f883ac14e804e7d326330c22d2aad96938951",
+    "sourceFile": "js-origin/extracted/tables/device",
+    "sourceSha256": "d3c95fba815e65141cfe8351d62898d79182ff335a655c502891e540920ccc82",
     "tableCounts": {
       "hero_statue_bonuss": 4,
       "icon_templates": 2,
@@ -14,25 +14,25 @@
   },
   "heroStatueBonuses": [
     {
-      "id": 2,
+      "id": 1,
       "buildingId": 137,
       "treasureType": 61,
       "param1": 15
     },
     {
-      "id": 4,
+      "id": 2,
       "buildingId": 138,
       "treasureType": 61,
       "param1": 15
     },
     {
-      "id": 6,
+      "id": 3,
       "buildingId": 139,
       "treasureType": 61,
       "param1": 15
     },
     {
-      "id": 8,
+      "id": 4,
       "buildingId": 140,
       "treasureType": 61,
       "param1": 15
@@ -40,15 +40,15 @@
   ],
   "iconTemplates": [
     {
-      "id": "2000",
-      "icon": 2000,
+      "id": "1000",
+      "icon": 1000,
       "name": "英雄",
       "desc": "默认女性英雄头像",
       "defaultOwned": true
     },
     {
-      "id": "2002",
-      "icon": 2002,
+      "id": "1001",
+      "icon": 1001,
       "name": "英雄",
       "desc": "默认男性英雄头像",
       "defaultOwned": true
@@ -1759,7 +1759,7 @@
   ],
   "valueCategories": [
     {
-      "id": 2,
+      "id": 1,
       "key": "startech",
       "label": "星灵科技",
       "unlock": "【星灵系统】通关主线序章后开放",
@@ -1772,7 +1772,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 2,
       "key": "equipment",
       "label": "装备",
       "unlock": "【强化系统】通关第一章后开放",
@@ -1785,7 +1785,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 3,
       "key": "spirit",
       "label": "灵兽",
       "unlock": "【灵兽系统】通关第一章后开放",
@@ -1798,7 +1798,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 4,
       "key": "recruit",
       "label": "招募",
       "unlock": "【招募系统】通关第三章后开放",
@@ -1811,7 +1811,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 5,
       "key": "artifact",
       "label": "法宝",
       "unlock": "【法宝系统】通关第四章后开放",
@@ -1824,7 +1824,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 6,
       "key": "amulet",
       "label": "护符",
       "unlock": "【护符系统】通关第十章后开放",
@@ -1837,7 +1837,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 7,
       "key": "divinestar",
       "label": "神将",
       "unlock": "【神将系统】通关二十四章后开放",
@@ -1850,7 +1850,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 8,
       "key": "armystar",
       "label": "主角星阶",
       "unlock": "【天赋系统】点亮全部星灵后开放",
@@ -1865,7 +1865,7 @@
   ],
   "battleValues": [
     {
-      "id": 2,
+      "id": 1,
       "equipValue": 10,
       "artifactValue": 43,
       "amuletValue": 50400,
@@ -1877,7 +1877,7 @@
       "battleValue": 6000
     },
     {
-      "id": 4,
+      "id": 2,
       "equipValue": 30,
       "artifactValue": 43,
       "amuletValue": 50400,
@@ -1889,7 +1889,7 @@
       "battleValue": 6300
     },
     {
-      "id": 6,
+      "id": 3,
       "equipValue": 120,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1901,7 +1901,7 @@
       "battleValue": 11000
     },
     {
-      "id": 8,
+      "id": 4,
       "equipValue": 200,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1913,7 +1913,7 @@
       "battleValue": 15000
     },
     {
-      "id": 10,
+      "id": 5,
       "equipValue": 300,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1925,7 +1925,7 @@
       "battleValue": 20000
     },
     {
-      "id": 12,
+      "id": 6,
       "equipValue": 420,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1937,7 +1937,7 @@
       "battleValue": 25000
     },
     {
-      "id": 14,
+      "id": 7,
       "equipValue": 560,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1949,7 +1949,7 @@
       "battleValue": 30000
     },
     {
-      "id": 16,
+      "id": 8,
       "equipValue": 720,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1961,7 +1961,7 @@
       "battleValue": 35000
     },
     {
-      "id": 18,
+      "id": 9,
       "equipValue": 900,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1973,7 +1973,7 @@
       "battleValue": 40000
     },
     {
-      "id": 20,
+      "id": 10,
       "equipValue": 1100,
       "artifactValue": 86,
       "amuletValue": 50400,
@@ -1985,7 +1985,7 @@
       "battleValue": 45000
     },
     {
-      "id": 22,
+      "id": 11,
       "equipValue": 2100,
       "artifactValue": 129,
       "amuletValue": 50400,
@@ -1997,7 +1997,7 @@
       "battleValue": 50000
     },
     {
-      "id": 24,
+      "id": 12,
       "equipValue": 2760,
       "artifactValue": 129,
       "amuletValue": 50400,
@@ -2009,7 +2009,7 @@
       "battleValue": 55000
     },
     {
-      "id": 26,
+      "id": 13,
       "equipValue": 3690,
       "artifactValue": 129,
       "amuletValue": 50400,
@@ -2021,7 +2021,7 @@
       "battleValue": 60000
     },
     {
-      "id": 28,
+      "id": 14,
       "equipValue": 4830,
       "artifactValue": 129,
       "amuletValue": 50400,
@@ -2033,7 +2033,7 @@
       "battleValue": 65000
     },
     {
-      "id": 30,
+      "id": 15,
       "equipValue": 6120,
       "artifactValue": 129,
       "amuletValue": 50400,
@@ -2045,7 +2045,7 @@
       "battleValue": 70000
     },
     {
-      "id": 32,
+      "id": 16,
       "equipValue": 10080,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2057,7 +2057,7 @@
       "battleValue": 75000
     },
     {
-      "id": 34,
+      "id": 17,
       "equipValue": 12120,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2069,7 +2069,7 @@
       "battleValue": 80000
     },
     {
-      "id": 36,
+      "id": 18,
       "equipValue": 14280,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2081,7 +2081,7 @@
       "battleValue": 85000
     },
     {
-      "id": 38,
+      "id": 19,
       "equipValue": 16560,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2093,7 +2093,7 @@
       "battleValue": 90000
     },
     {
-      "id": 40,
+      "id": 20,
       "equipValue": 20160,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2105,7 +2105,7 @@
       "battleValue": 95000
     },
     {
-      "id": 42,
+      "id": 21,
       "equipValue": 23940,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2117,7 +2117,7 @@
       "battleValue": 100000
     },
     {
-      "id": 44,
+      "id": 22,
       "equipValue": 27900,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2129,7 +2129,7 @@
       "battleValue": 105000
     },
     {
-      "id": 46,
+      "id": 23,
       "equipValue": 32040,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2141,7 +2141,7 @@
       "battleValue": 110000
     },
     {
-      "id": 48,
+      "id": 24,
       "equipValue": 36360,
       "artifactValue": 172,
       "amuletValue": 50400,
@@ -2153,7 +2153,7 @@
       "battleValue": 115000
     },
     {
-      "id": 50,
+      "id": 25,
       "equipValue": 51075,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2165,7 +2165,7 @@
       "battleValue": 120000
     },
     {
-      "id": 52,
+      "id": 26,
       "equipValue": 56925,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2177,7 +2177,7 @@
       "battleValue": 125000
     },
     {
-      "id": 54,
+      "id": 27,
       "equipValue": 63000,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2189,7 +2189,7 @@
       "battleValue": 140000
     },
     {
-      "id": 56,
+      "id": 28,
       "equipValue": 69300,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2201,7 +2201,7 @@
       "battleValue": 155000
     },
     {
-      "id": 58,
+      "id": 29,
       "equipValue": 75825,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2213,7 +2213,7 @@
       "battleValue": 170000
     },
     {
-      "id": 60,
+      "id": 30,
       "equipValue": 84825,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2225,7 +2225,7 @@
       "battleValue": 185000
     },
     {
-      "id": 62,
+      "id": 31,
       "equipValue": 94125,
       "artifactValue": 215,
       "amuletValue": 50400,
@@ -2237,7 +2237,7 @@
       "battleValue": 210000
     },
     {
-      "id": 64,
+      "id": 32,
       "equipValue": 103725,
       "artifactValue": 286,
       "amuletValue": 50400,
@@ -2249,7 +2249,7 @@
       "battleValue": 235000
     },
     {
-      "id": 66,
+      "id": 33,
       "equipValue": 113625,
       "artifactValue": 365,
       "amuletValue": 50400,
@@ -2261,7 +2261,7 @@
       "battleValue": 260000
     },
     {
-      "id": 68,
+      "id": 34,
       "equipValue": 123825,
       "artifactValue": 444,
       "amuletValue": 50400,
@@ -2273,7 +2273,7 @@
       "battleValue": 285000
     },
     {
-      "id": 70,
+      "id": 35,
       "equipValue": 134325,
       "artifactValue": 523,
       "amuletValue": 50400,
@@ -2285,7 +2285,7 @@
       "battleValue": 310000
     },
     {
-      "id": 72,
+      "id": 36,
       "equipValue": 174150,
       "artifactValue": 602,
       "amuletValue": 50400,
@@ -2297,7 +2297,7 @@
       "battleValue": 335000
     },
     {
-      "id": 74,
+      "id": 37,
       "equipValue": 187470,
       "artifactValue": 681,
       "amuletValue": 50400,
@@ -2309,7 +2309,7 @@
       "battleValue": 360000
     },
     {
-      "id": 76,
+      "id": 38,
       "equipValue": 201150,
       "artifactValue": 760,
       "amuletValue": 50400,
@@ -2321,7 +2321,7 @@
       "battleValue": 385000
     },
     {
-      "id": 78,
+      "id": 39,
       "equipValue": 215190,
       "artifactValue": 839,
       "amuletValue": 50400,
@@ -2333,7 +2333,7 @@
       "battleValue": 410000
     },
     {
-      "id": 80,
+      "id": 40,
       "equipValue": 233190,
       "artifactValue": 918,
       "amuletValue": 50400,
@@ -2345,7 +2345,7 @@
       "battleValue": 450000
     },
     {
-      "id": 82,
+      "id": 41,
       "equipValue": 251640,
       "artifactValue": 997,
       "amuletValue": 50400,
@@ -2357,7 +2357,7 @@
       "battleValue": 480000
     },
     {
-      "id": 84,
+      "id": 42,
       "equipValue": 270540,
       "artifactValue": 1076,
       "amuletValue": 50400,
@@ -2369,7 +2369,7 @@
       "battleValue": 510000
     },
     {
-      "id": 86,
+      "id": 43,
       "equipValue": 289890,
       "artifactValue": 1155,
       "amuletValue": 50400,
@@ -2381,7 +2381,7 @@
       "battleValue": 540000
     },
     {
-      "id": 88,
+      "id": 44,
       "equipValue": 309690,
       "artifactValue": 1234,
       "amuletValue": 50400,
@@ -2393,7 +2393,7 @@
       "battleValue": 570000
     },
     {
-      "id": 90,
+      "id": 45,
       "equipValue": 384930,
       "artifactValue": 1313,
       "amuletValue": 50400,
@@ -2405,7 +2405,7 @@
       "battleValue": 600000
     },
     {
-      "id": 92,
+      "id": 46,
       "equipValue": 409080,
       "artifactValue": 1414,
       "amuletValue": 50400,
@@ -2417,7 +2417,7 @@
       "battleValue": 630000
     },
     {
-      "id": 94,
+      "id": 47,
       "equipValue": 433755,
       "artifactValue": 1515,
       "amuletValue": 50400,
@@ -2429,7 +2429,7 @@
       "battleValue": 660000
     },
     {
-      "id": 96,
+      "id": 48,
       "equipValue": 458955,
       "artifactValue": 1616,
       "amuletValue": 50400,
@@ -2441,7 +2441,7 @@
       "battleValue": 690000
     },
     {
-      "id": 98,
+      "id": 49,
       "equipValue": 484680,
       "artifactValue": 1717,
       "amuletValue": 50400,
@@ -2453,7 +2453,7 @@
       "battleValue": 720000
     },
     {
-      "id": 100,
+      "id": 50,
       "equipValue": 516180,
       "artifactValue": 1818,
       "amuletValue": 50400,
@@ -2465,7 +2465,7 @@
       "battleValue": 750000
     },
     {
-      "id": 102,
+      "id": 51,
       "equipValue": 548310,
       "artifactValue": 1919,
       "amuletValue": 86800,
@@ -2477,7 +2477,7 @@
       "battleValue": 780000
     },
     {
-      "id": 104,
+      "id": 52,
       "equipValue": 581070,
       "artifactValue": 2020,
       "amuletValue": 86800,
@@ -2489,7 +2489,7 @@
       "battleValue": 810000
     },
     {
-      "id": 106,
+      "id": 53,
       "equipValue": 614460,
       "artifactValue": 2121,
       "amuletValue": 86800,
@@ -2501,7 +2501,7 @@
       "battleValue": 840000
     },
     {
-      "id": 108,
+      "id": 54,
       "equipValue": 741120,
       "artifactValue": 2335,
       "amuletValue": 86800,
@@ -2513,7 +2513,7 @@
       "battleValue": 870000
     },
     {
-      "id": 110,
+      "id": 55,
       "equipValue": 780720,
       "artifactValue": 2614,
       "amuletValue": 86800,
@@ -2525,7 +2525,7 @@
       "battleValue": 900000
     },
     {
-      "id": 112,
+      "id": 56,
       "equipValue": 821040,
       "artifactValue": 3252,
       "amuletValue": 131200,
@@ -2537,7 +2537,7 @@
       "battleValue": 930000
     },
     {
-      "id": 114,
+      "id": 57,
       "equipValue": 862080,
       "artifactValue": 3890,
       "amuletValue": 131200,
@@ -2549,7 +2549,7 @@
       "battleValue": 960000
     },
     {
-      "id": 116,
+      "id": 58,
       "equipValue": 903840,
       "artifactValue": 4528,
       "amuletValue": 131200,
@@ -2561,7 +2561,7 @@
       "battleValue": 990000
     },
     {
-      "id": 118,
+      "id": 59,
       "equipValue": 946320,
       "artifactValue": 5166,
       "amuletValue": 131200,
@@ -2573,7 +2573,7 @@
       "battleValue": 1020000
     },
     {
-      "id": 120,
+      "id": 60,
       "equipValue": 996720,
       "artifactValue": 5804,
       "amuletValue": 131200,
@@ -2585,7 +2585,7 @@
       "battleValue": 1050000
     },
     {
-      "id": 122,
+      "id": 61,
       "equipValue": 1047960,
       "artifactValue": 6442,
       "amuletValue": 163200,
@@ -2597,7 +2597,7 @@
       "battleValue": 1080000
     },
     {
-      "id": 124,
+      "id": 62,
       "equipValue": 1100040,
       "artifactValue": 7080,
       "amuletValue": 163200,
@@ -2609,7 +2609,7 @@
       "battleValue": 1110000
     },
     {
-      "id": 126,
+      "id": 63,
       "equipValue": 1152960,
       "artifactValue": 7718,
       "amuletValue": 163200,
@@ -2621,7 +2621,7 @@
       "battleValue": 1140000
     },
     {
-      "id": 128,
+      "id": 64,
       "equipValue": 1206720,
       "artifactValue": 8356,
       "amuletValue": 163200,
@@ -2633,7 +2633,7 @@
       "battleValue": 1170000
     },
     {
-      "id": 130,
+      "id": 65,
       "equipValue": 1261320,
       "artifactValue": 8994,
       "amuletValue": 163200,
@@ -2645,7 +2645,7 @@
       "battleValue": 1200000
     },
     {
-      "id": 132,
+      "id": 66,
       "equipValue": 1316760,
       "artifactValue": 9632,
       "amuletValue": 195200,
@@ -2657,7 +2657,7 @@
       "battleValue": 1230000
     },
     {
-      "id": 134,
+      "id": 67,
       "equipValue": 1373040,
       "artifactValue": 10270,
       "amuletValue": 195200,
@@ -2669,7 +2669,7 @@
       "battleValue": 1260000
     },
     {
-      "id": 136,
+      "id": 68,
       "equipValue": 1430160,
       "artifactValue": 10908,
       "amuletValue": 195200,
@@ -2681,7 +2681,7 @@
       "battleValue": 1290000
     },
     {
-      "id": 138,
+      "id": 69,
       "equipValue": 1488120,
       "artifactValue": 11546,
       "amuletValue": 195200,
@@ -2693,7 +2693,7 @@
       "battleValue": 1320000
     },
     {
-      "id": 140,
+      "id": 70,
       "equipValue": 1555320,
       "artifactValue": 12184,
       "amuletValue": 195200,
@@ -2705,7 +2705,7 @@
       "battleValue": 1350000
     },
     {
-      "id": 142,
+      "id": 71,
       "equipValue": 1623480,
       "artifactValue": 13092,
       "amuletValue": 227200,
@@ -2717,7 +2717,7 @@
       "battleValue": 1380000
     },
     {
-      "id": 144,
+      "id": 72,
       "equipValue": 1692600,
       "artifactValue": 14000,
       "amuletValue": 227200,
@@ -2729,7 +2729,7 @@
       "battleValue": 1410000
     },
     {
-      "id": 146,
+      "id": 73,
       "equipValue": 1762680,
       "artifactValue": 14908,
       "amuletValue": 227200,
@@ -2741,7 +2741,7 @@
       "battleValue": 1440000
     },
     {
-      "id": 148,
+      "id": 74,
       "equipValue": 1833720,
       "artifactValue": 15816,
       "amuletValue": 227200,
@@ -2753,7 +2753,7 @@
       "battleValue": 1470000
     },
     {
-      "id": 150,
+      "id": 75,
       "equipValue": 1905720,
       "artifactValue": 16724,
       "amuletValue": 227200,
@@ -2765,7 +2765,7 @@
       "battleValue": 1500000
     },
     {
-      "id": 152,
+      "id": 76,
       "equipValue": 1978680,
       "artifactValue": 17632,
       "amuletValue": 259200,
@@ -2777,7 +2777,7 @@
       "battleValue": 1530000
     },
     {
-      "id": 154,
+      "id": 77,
       "equipValue": 2052600,
       "artifactValue": 18540,
       "amuletValue": 259200,
@@ -2789,7 +2789,7 @@
       "battleValue": 1560000
     },
     {
-      "id": 156,
+      "id": 78,
       "equipValue": 2127480,
       "artifactValue": 19448,
       "amuletValue": 259200,
@@ -2801,7 +2801,7 @@
       "battleValue": 1590000
     },
     {
-      "id": 158,
+      "id": 79,
       "equipValue": 2203320,
       "artifactValue": 20356,
       "amuletValue": 259200,
@@ -2813,7 +2813,7 @@
       "battleValue": 1620000
     },
     {
-      "id": 160,
+      "id": 80,
       "equipValue": 2289720,
       "artifactValue": 21264,
       "amuletValue": 259200,
@@ -2825,7 +2825,7 @@
       "battleValue": 1650000
     },
     {
-      "id": 162,
+      "id": 81,
       "equipValue": 2377200,
       "artifactValue": 22172,
       "amuletValue": 259200,
@@ -2837,7 +2837,7 @@
       "battleValue": 1680000
     },
     {
-      "id": 164,
+      "id": 82,
       "equipValue": 2465760,
       "artifactValue": 23080,
       "amuletValue": 259200,
@@ -2849,7 +2849,7 @@
       "battleValue": 1710000
     },
     {
-      "id": 166,
+      "id": 83,
       "equipValue": 2555385,
       "artifactValue": 23988,
       "amuletValue": 259200,
@@ -2861,7 +2861,7 @@
       "battleValue": 1740000
     },
     {
-      "id": 168,
+      "id": 84,
       "equipValue": 2646105,
       "artifactValue": 24896,
       "amuletValue": 259200,
@@ -2873,7 +2873,7 @@
       "battleValue": 1770000
     },
     {
-      "id": 170,
+      "id": 85,
       "equipValue": 2737905,
       "artifactValue": 25804,
       "amuletValue": 259200,
@@ -2885,7 +2885,7 @@
       "battleValue": 1800000
     },
     {
-      "id": 172,
+      "id": 86,
       "equipValue": 2830785,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2897,7 +2897,7 @@
       "battleValue": 1830000
     },
     {
-      "id": 174,
+      "id": 87,
       "equipValue": 2924745,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2909,7 +2909,7 @@
       "battleValue": 1860000
     },
     {
-      "id": 176,
+      "id": 88,
       "equipValue": 3019785,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2921,7 +2921,7 @@
       "battleValue": 1890000
     },
     {
-      "id": 178,
+      "id": 89,
       "equipValue": 3115905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2933,7 +2933,7 @@
       "battleValue": 1920000
     },
     {
-      "id": 180,
+      "id": 90,
       "equipValue": 3223905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2945,7 +2945,7 @@
       "battleValue": 1950000
     },
     {
-      "id": 182,
+      "id": 91,
       "equipValue": 3333105,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2957,7 +2957,7 @@
       "battleValue": 1980000
     },
     {
-      "id": 184,
+      "id": 92,
       "equipValue": 3443505,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2969,7 +2969,7 @@
       "battleValue": 2010000
     },
     {
-      "id": 186,
+      "id": 93,
       "equipValue": 3555105,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2981,7 +2981,7 @@
       "battleValue": 2040000
     },
     {
-      "id": 188,
+      "id": 94,
       "equipValue": 3667905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -2993,7 +2993,7 @@
       "battleValue": 2070000
     },
     {
-      "id": 190,
+      "id": 95,
       "equipValue": 3781905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3005,7 +3005,7 @@
       "battleValue": 2100000
     },
     {
-      "id": 192,
+      "id": 96,
       "equipValue": 3897105,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3017,7 +3017,7 @@
       "battleValue": 2130000
     },
     {
-      "id": 194,
+      "id": 97,
       "equipValue": 4013505,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3029,7 +3029,7 @@
       "battleValue": 2160000
     },
     {
-      "id": 196,
+      "id": 98,
       "equipValue": 4131105,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3041,7 +3041,7 @@
       "battleValue": 2190000
     },
     {
-      "id": 198,
+      "id": 99,
       "equipValue": 4249905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3053,7 +3053,7 @@
       "battleValue": 2220000
     },
     {
-      "id": 200,
+      "id": 100,
       "equipValue": 4381905,
       "artifactValue": 26712,
       "amuletValue": 259200,
@@ -3065,7 +3065,7 @@
       "battleValue": 2250000
     },
     {
-      "id": 202,
+      "id": 101,
       "equipValue": 4515225,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3077,7 +3077,7 @@
       "battleValue": 2280000
     },
     {
-      "id": 204,
+      "id": 102,
       "equipValue": 4649865,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3089,7 +3089,7 @@
       "battleValue": 2310000
     },
     {
-      "id": 206,
+      "id": 103,
       "equipValue": 4785825,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3101,7 +3101,7 @@
       "battleValue": 2340000
     },
     {
-      "id": 208,
+      "id": 104,
       "equipValue": 4923105,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3113,7 +3113,7 @@
       "battleValue": 2370000
     },
     {
-      "id": 210,
+      "id": 105,
       "equipValue": 5061705,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3125,7 +3125,7 @@
       "battleValue": 2400000
     },
     {
-      "id": 212,
+      "id": 106,
       "equipValue": 5201625,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3137,7 +3137,7 @@
       "battleValue": 2430000
     },
     {
-      "id": 214,
+      "id": 107,
       "equipValue": 5342865,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3149,7 +3149,7 @@
       "battleValue": 2460000
     },
     {
-      "id": 216,
+      "id": 108,
       "equipValue": 5485425,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3161,7 +3161,7 @@
       "battleValue": 2490000
     },
     {
-      "id": 218,
+      "id": 109,
       "equipValue": 5629305,
       "artifactValue": 28162,
       "amuletValue": 259200,
@@ -3173,7 +3173,7 @@
       "battleValue": 2520000
     },
     {
-      "id": 220,
+      "id": 110,
       "equipValue": 5787705,
       "artifactValue": 28162,
       "amuletValue": 259200,

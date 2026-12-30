@@ -244,15 +244,16 @@ function rawView(input: RawRewardInput): P97RawRewardView {
 }
 
 function toRawViews(inputs: readonly RawRewardInput[]): P97RawRewardView[] {
+  // ref: 已解码种子中 treasure_type<=0（如 -1）为「空奖励槽」哨兵，视图层不输出（P97RawRewardViewSchema.treasureType 为正整数）。
   return inputs
-    .filter((input) => input.amount > 0)
+    .filter((input) => input.amount > 0 && input.treasureType > 0)
     .map((entry) => rawView(entry));
 }
 
 function toPreviewRewards(inputs: readonly RawRewardInput[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const input of inputs) {
-    if (input.amount <= 0) continue;
+    if (input.amount <= 0 || input.treasureType <= 0) continue;
     const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) continue;
     const { kind, key } = resolved.grant;
@@ -308,7 +309,8 @@ async function applyRawRewards(
   let divineSoul = 0;
   const currencies = new Map<string, number>();
   for (const input of inputs) {
-    if (input.amount <= 0) continue;
+    // ref: 已解码种子中 treasure_type<=0（如 -1）为空奖励槽哨兵，领奖通道与视图层统一跳过。
+    if (input.amount <= 0 || input.treasureType <= 0) continue;
     const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) {
       throw appError(
@@ -559,7 +561,12 @@ function firstRechargeRaw(
       ...(row.treasure1_param0 !== undefined ? { param0: row.treasure1_param0 } : {}),
     },
   ];
-  if (row.treasure2_type && row.treasure2_param1) {
+  if (
+    row.treasure2_type !== undefined &&
+    row.treasure2_type > 0 &&
+    row.treasure2_param1 !== undefined &&
+    row.treasure2_param1 > 0
+  ) {
     rewards.push({ treasureType: row.treasure2_type, amount: row.treasure2_param1 });
   }
   return rewards;
@@ -1620,7 +1627,8 @@ export async function getLiveOpsState(
               eventType: row.event_type,
               desc: row.desc,
               chance,
-              ...(row.cost_treasure_type !== undefined
+              // ref: 已解码种子中 cost_treasure_type=-1 表示「不消耗宝物」，视图按 P97ChanceViewSchema.costTreasureType 正整数契约省略该字段。
+              ...(row.cost_treasure_type !== undefined && row.cost_treasure_type > 0
                 ? { costTreasureType: row.cost_treasure_type }
                 : {}),
               ...(row.cost_treasure_param1 !== undefined

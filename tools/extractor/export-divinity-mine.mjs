@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
-const DEFAULT_ORIGIN = 'E:/google/workspace/js/js-origin/extracted/tables/device';
+const DEFAULT_ORIGIN = path.resolve(REPO_ROOT, '../js-origin/extracted/tables/device');
 const DEFAULT_OUT = path.join(REPO_ROOT, 'data/tables/seed/divinity-mine.json');
 
 function argValue(flag) {
@@ -29,16 +29,31 @@ const outFile = path.resolve(argValue('--out') ?? DEFAULT_OUT);
 
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(originDir, `${name}.json`), 'utf8'));
 
+// js-origin/extracted/tables/device 为已解码逻辑值（manifest.json 标记 zigzagDecoded: true）。
+// 旧版未解码源按 protobuf ZigZag 线格式还原，仅作向后兼容。
+const zigzagDecoded = (() => {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(originDir, '..', 'manifest.json'), 'utf8'));
+    return manifest?.zigzagDecoded === true || manifest?.dataFormatDecoded === true;
+  } catch {
+    return false;
+  }
+})();
+const decodeInt = (value) => {
+  const n = Number(value);
+  return zigzagDecoded ? n : (n >> 1) ^ -(n & 1);
+};
+
 const godYields = readJson('god_yields')
   .map((row) => ({ level: Number(row.level), stone: Number(row.stone) }))
   .sort((a, b) => a.level - b.level);
 
-// proto3 默认值省略：首行 idtroop=0 与末行 level_down=0 在 JSON 中缺省；god_bonuss 下标 i 对应 idtroop=2*i。
-const godBonuss = readJson('god_bonuss').map((row, index) => ({
-  idtroop: Number(row.idtroop ?? index * 2),
+// 解码后 god_bonuss 的 idtroop 本身就是 0/1/2/3/4；proto3 默认值 0 缺省按 0 处理。
+const godBonuss = readJson('god_bonuss').map((row) => ({
+  idtroop: decodeInt(row.idtroop ?? 0),
   stone: Number(row.stone),
   stoneRank: Number(row.stone_rank ?? 0),
-  levelDown: Number(row.level_down ?? 0),
+  levelDown: decodeInt(row.level_down ?? 0),
 }));
 
 const vipTemplates = readJson('vip_templates')

@@ -2,7 +2,7 @@
 """
 WP11 高阶 PVE 副本群提取脚本（幂等 / 确定性）。
 
-读取（只读）: E:\\google\\workspace\\js\\raw_assets\\_decoded_tables.pkl
+读取（只读）: js-origin/extracted/tables/device（已解码真源）
 输出:        data/tables/seed/wp11-pve.json
 
 覆盖内容包括：
@@ -18,7 +18,7 @@ WP11 高阶 PVE 副本群提取脚本（幂等 / 确定性）。
   * campaignTypes / graves / dongtians / sealDevilCampaigns / anecdotes / heavens 参考目录
 
 约束：
-- 绝不修改 raw_assets/ 与 data/tables/extracted/；
+- 绝不修改 js-origin/ 与 data/tables/extracted/；
 - 敌方 heroId 全部对齐 data/tables/seed/heroes.json，ITEM 奖励 itemId 全部对齐 items.json；
 - 二次运行输出字节完全一致（无时间戳 / 无随机 / 稳定排序）。
 """
@@ -27,22 +27,25 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
-import pickle
 import re
+import sys
 from pathlib import Path
 from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    list_tables,
+    load_table,
+    resolve_origin_dir,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SEED_DIR = REPO_ROOT / "data" / "tables" / "seed"
 DEFAULT_OUT = SEED_DIR / "wp11-pve.json"
-
-PKL_CANDIDATES = [
-    Path(os.environ.get("WP11_PKL_PATH", "")) if os.environ.get("WP11_PKL_PATH") else None,
-    REPO_ROOT.parent / "raw_assets" / "_decoded_tables.pkl",
-    REPO_ROOT.parents[1] / "raw_assets" / "_decoded_tables.pkl" if len(REPO_ROOT.parents) > 1 else None,
-    Path(r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl"),
-]
 
 # WP11 归属 59 表（P9.5 计划附录 A）+ battle_types（23 种战役类型判定对照）
 WP11_TABLES: list[str] = [
@@ -224,15 +227,6 @@ def stable_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if cleaned and all(isinstance(r.get("id"), int) for r in cleaned):
         return sorted(cleaned, key=lambda r: r["id"])
     return cleaned
-
-
-def resolve_pkl_path(explicit: str | None) -> Path:
-    if explicit:
-        return Path(explicit)
-    for candidate in PKL_CANDIDATES:
-        if candidate is not None and candidate.exists():
-            return candidate
-    raise FileNotFoundError("未找到 raw_assets/_decoded_tables.pkl；请通过 --pkl 或 WP11_PKL_PATH 指定")
 
 
 def load_seed_refs() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], set[str], list[str]]:
@@ -965,13 +959,20 @@ def build_reference(pkl: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="WP11 PVE 配置表确定性提取")
-    parser.add_argument("--pkl", default=None, help="raw_assets/_decoded_tables.pkl 路径（只读）")
+    parser.add_argument(
+        "--pkl",
+        default=None,
+        help=f"已解码 device JSON 目录（只读，默认 {SOURCE_LABEL}）",
+    )
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="输出 JSON 路径")
     args = parser.parse_args()
 
-    pkl_path = resolve_pkl_path(args.pkl)
-    with pkl_path.open("rb") as handle:
-        raw = pickle.load(handle)
+    origin = resolve_origin_dir(args.pkl)
+    available = set(list_tables(origin))
+    needed_tables = [*WP11_TABLES, "campaign_troops", "campaign_troop_armys"]
+    raw = {
+        name: load_table(name, origin) for name in needed_tables if name in available
+    }
 
     hero_by_id, hero_by_name, item_ids, pool_ids = load_seed_refs()
     ctx = build_hero_context(hero_by_id, hero_by_name, pool_ids)
@@ -987,23 +988,6 @@ def main() -> int:
             table_counts[name] = 0
             continue
         cleaned = stable_rows(list(rows))
-        if name == "earthpavilion_rewards":
-            def zigzag(value: Any) -> int:
-                raw_value = int(value or 0)
-                return (raw_value >> 1) ^ -(raw_value & 1)
-
-            decoded = []
-            for row in cleaned:
-                next_row = dict(row)
-                for field in (
-                    "reward1", "param1", "reward2", "param2", "reward3", "param3",
-                    "reward4", "param4", "reward5", "param5",
-                    "level_reward", "level_reward_param0",
-                ):
-                    if field in next_row:
-                        next_row[field] = zigzag(next_row[field])
-                decoded.append(next_row)
-            cleaned = decoded
         tables[name] = cleaned
         table_counts[name] = len(cleaned)
 
@@ -1020,7 +1004,7 @@ def main() -> int:
 
     payload = {
         "version": 1,
-        "source": "raw_assets/_decoded_tables.pkl",
+        "source": SOURCE_LABEL,
         "meta": {
             "wp": "WP11",
             "generator": "scripts/extract/build-wp11-pve.py",

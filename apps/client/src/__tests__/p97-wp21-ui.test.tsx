@@ -25,12 +25,14 @@ describe('P9.7 WP21 客户端创角与四橙将入口', () => {
     const chat = source('../ui/panels/ChatDrawer.tsx');
     const http = source('../net/http.ts');
 
-    for (const name of ['关羽', '杨戬', '赵子龙', '斗姆元君']) {
+    // ref: data/tables/seed/orange-fairy.json chains[].name（general_templates id=212/247/1220 真名，审计 P2-5）
+    for (const name of ['关圣帝君', '二郎真君', '斗姆元君']) {
       expect(heroStage).toContain(name);
       expect(hub).toContain(name);
     }
     expect(growth).toContain('wp9-chain-${chain.key}');
-    expect(growth).toContain('premium_quest_points');
+    // ref: docs/REMAINING-PARITY-AND-BACKLOG-v2.md P-01/P-02：高级招募入口统一走 /api/v1/premium-quests 弹窗，不再读 legacy premium_quest_points 钱包
+    expect(growth).toContain('wp9-open-premium-quests');
     expect(growth).toContain('unappliedRewardText');
     expect(auth).toContain('随机起名');
     expect(auth).toContain('道号改名');

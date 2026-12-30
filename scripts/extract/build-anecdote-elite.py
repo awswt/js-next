@@ -12,6 +12,14 @@ Wave 6B · T6B-6 外传 / 精英战役（Ch.30）配置确定性提取脚本。
 - anecdote_rewards 10 条首通声望奖励（days 领取窗口 + 3 段奖励）；
 - heroBuy / auto 常量（原版 MainUI.cs 元宝购买英雄挑战次数、CampaignAuto 托管节奏）。
 
+ZigZag 说明:
+- 新版 js-origin 07_decode_tables.py 导出已在 extracted/tables/manifest.json 标记 `zigzagDecoded: true`，
+  JSON 中 db_anecdote_reward 的 award{n}_type/award{n}_param/days、db_campaign_troop.level、
+  db_campaign_troop_army.id、db_campaign_drop.param1 等 ZigZag 字段已是解码后的逻辑值；
+- 旧版未解码导出（无 manifest 或标记为 false）仍按 protobuf 线格式 ZigZag 解码后再套用同一套映射；
+- 奖励编号一律使用 treasure_types 的逻辑编号（如 18=声望、45=宝石碎片），与
+  packages/shared/src/formulas/wp12-content.ts 的 ORIGINAL_TREASURE_REWARD_SPECS 对齐。
+
 约束:
 - 绝不修改原始表；
 - 敌方 heroId 全部命中 data/tables/seed/heroes.json，ITEM 奖励 itemId 全部命中 items.json；
@@ -37,7 +45,7 @@ MAX_ENEMIES = 6
 
 COLOR_TAG_RE = re.compile(r"#c=[0-9a-fA-F]{6}|#[nr]|\r|\n")
 
-# 原版 terasure_type(原文拼写) → 本工程 Reward 映射（与 packages/shared/src/formulas/wp12-content.ts 保持一致）。
+# 原版 treasure_types 逻辑编号 → 本工程 Reward 映射（与 packages/shared/src/formulas/wp12-content.ts 保持一致）。
 # 仅登记外传/精英表实际出现的类型；出现未登记类型时脚本直接失败，禁止静默发空奖。
 WALLET_TYPES: dict[int, str] = {
     4: "COPPER",
@@ -50,15 +58,15 @@ WALLET_TYPES: dict[int, str] = {
 CURRENCY_TYPES: dict[int, tuple[str, str]] = {
     1: ("skill", "技能"),
     6: ("practice", "战魂"),
-    9: None,  # ITEM
-    10: None,  # ITEM
     12: ("energy", "活力"),
     14: ("jewel", "珠宝"),
+    18: ("reputation", "声望"),
     20: ("army_type", "兵种"),
     24: ("weapon_material", "武器矿石"),
     27: ("armor_material", "盔甲矿石"),
     30: ("stone", "铭石"),
     36: ("instance:artifact", "法宝"),
+    45: ("gem_shard", "宝石碎片"),
     46: ("gem_essence", "宝石精华"),
     51: ("fruit4", "黑龙珠"),
     60: ("instance:rune", "符石"),
@@ -70,19 +78,24 @@ ITEM_TYPES: dict[int, tuple[str, str]] = {
     10: ("item_mat_enhance_stone", "强化石"),
     57: ("item_mat_xuantie", "玄铁"),
 }
-# 原表缺失 param1 时的确定性保底数量（按原表同类型已有数值量级取整，见提取报告）。
+# 原表缺失 param1 时的确定性保底数量。
+# 口径：js-origin/extracted/tables/device/campaign_drops.json（device 全表 2060 行）
+# 按 idtreasure_type 分组后，取所有非零 param1 的全表中位数（已解码真值，缺省/0 不参与中位数）；
+# 4=40000 / 6=192 / 8=50000 / 9=10 / 10=300 / 30=4000 / 46=1000 / 57=2000。
+# 24/27/51 在全表没有 param1 正值，保留人工保守兜底而非凭空推算。
+# ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-19
 MISSING_AMOUNT_DEFAULT: dict[int, int] = {
-    4: 30000,
-    6: 500,
-    8: 40000,
-    9: 16,
-    10: 100,
+    4: 40000,
+    6: 192,
+    8: 50000,
+    9: 10,
+    10: 300,
     24: 10,
     27: 10,
-    30: 100,
-    46: 10,
+    30: 4000,
+    46: 1000,
     51: 1,
-    57: 20,
+    57: 2000,
 }
 
 # 原版小兵名称 → 真实武将（与 scripts/extract/build-wp11-pve.py ARMY_ROLE_HERO_NAMES 对齐并补充策士/骑兵系）。
@@ -182,6 +195,28 @@ def _int(value: Any, default: int = 0) -> int:
         return default
 
 
+def _zz(value: Any, default: int = 0) -> int:
+    """旧版未解码导出的 protobuf ZigZag 线格式 varint → 逻辑值：x = (n >> 1) ^ -(n & 1)。"""
+    if value is None:
+        return default
+    n = _int(value, default)
+    return (n >> 1) ^ -(n & 1)
+
+
+def _source_zigzag_decoded(source_dir: Path) -> bool:
+    """读取 `extracted/tables/manifest.json` 判断源 JSON 是否已完成 ZigZag 解码。"""
+    manifest_path = source_dir.parent / "manifest.json"
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest, dict) and (
+        manifest.get("zigzagDecoded") is True or manifest.get("dataFormatDecoded") is True
+    )
+
+
 def clean_text(raw: Any, fallback: str, max_len: int = 120) -> str:
     if raw is None:
         return fallback
@@ -275,7 +310,9 @@ def derive_boss_enemies(
     armys: list[dict[str, Any]],
     hero_by_name: dict[str, str],
     pool_ids: list[str],
+    dec_id: Any = None,
 ) -> list[dict[str, Any]]:
+    dec_id = dec_id or _int
     rows = [
         row
         for row in armys
@@ -290,7 +327,7 @@ def derive_boss_enemies(
             if _int(row.get("idcampaign")) == campaign_id and row.get("idarmy") is not None
         ]
     rows = [row for row in rows if row.get("army_name") or row.get("idname")]
-    rows.sort(key=lambda r: (0 if r.get("captain") else 1, _int(r.get("location"), 99), _int(r.get("id"))))
+    rows.sort(key=lambda r: (0 if r.get("captain") else 1, _int(r.get("location"), 99), dec_id(r.get("id"))))
     chosen = rows[:MAX_ENEMIES]
 
     enemies: list[dict[str, Any]] = []
@@ -318,6 +355,12 @@ def derive_boss_enemies(
 
 
 def build(source_dir: Path) -> dict[str, Any]:
+    input_decoded = _source_zigzag_decoded(source_dir)
+
+    def dec(value: Any, default: int = 0) -> int:
+        """ZigZag 字段统一解码：新版已解码直接取整，旧版线格式按 ZigZag 还原。"""
+        return _int(value, default) if input_decoded else _zz(value, default)
+
     heroes = load_json(SEED_DIR / "heroes.json")
     items = load_json(SEED_DIR / "items.json")
     hero_ids = {str(h["id"]) for h in heroes if h.get("id")}
@@ -364,9 +407,9 @@ def build(source_dir: Path) -> dict[str, Any]:
             raise ValueError(f"战役 {campaign_id} 缺少 campaign_troops 配置")
         boss_troop = max(troops, key=lambda t: _int(t.get("idtroop")))
         boss_troop_id = _int(boss_troop.get("idtroop"), 1)
-        level = max(1, _int(boss_troop.get("level"), 1))
+        level = max(1, dec(boss_troop.get("level"), 1))
         enemies = derive_boss_enemies(
-            campaign_id, level, boss_troop_id, campaign_armys, hero_by_name, pool_ids
+            campaign_id, level, boss_troop_id, campaign_armys, hero_by_name, pool_ids, dec
         )
         for enemy in enemies:
             if enemy["heroId"] not in hero_ids:
@@ -379,7 +422,7 @@ def build(source_dir: Path) -> dict[str, Any]:
             treasure_type = _int(drop.get("idtreasure_type"))
             param1 = drop.get("param1")
             if param1 is not None:
-                amount = _int(param1, 0)
+                amount = dec(param1, 0)
             else:
                 if treasure_type not in MISSING_AMOUNT_DEFAULT:
                     raise ValueError(
@@ -407,14 +450,14 @@ def build(source_dir: Path) -> dict[str, Any]:
     reward_configs: list[dict[str, Any]] = []
     for row in sorted(anecdote_rewards, key=lambda r: _int(r.get("id"))):
         reward_id = _int(row.get("id"))
-        days = max(1, _int(row.get("days"), 1))
+        days = max(1, dec(row.get("days"), 1))
         parts: list[dict[str, Any]] = []
         for index in (1, 2, 3):
-            award_type = _int(row.get(f"award{index}_type"))
+            award_type = dec(row.get(f"award{index}_type"))
             if award_type <= 0:
                 continue
             raw_param = row.get(f"award{index}_param")
-            amount = _int(raw_param, 1) if raw_param is not None else 1
+            amount = dec(raw_param, 1) if raw_param is not None else 1
             if amount <= 0:
                 amount = 1
             parts.append(

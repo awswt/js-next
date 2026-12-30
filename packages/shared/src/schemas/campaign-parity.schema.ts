@@ -2,7 +2,7 @@
  * Phase 9.5 WP1 + WP2：征战原版配置与领取契约。
  *
  * 单一数据源：`data/tables/seed/campaign-parity.json`，由 `scripts/extract/build-campaign-parity.py`
- * 从只读原表 `_decoded_tables.pkl` 幂等生成。文件内明确记录原版装备 ID → items.json 的映射，
+ * 从只读原表 `raw_assets/_decoded_tables.pkl` 幂等生成（待 D-05 专项迁移至 device）。文件内明确记录原版装备 ID → items.json 的映射，
  * 任何未知装备或 treasure_type 都会在提取阶段直接失败。
  */
 import { z } from 'zod';

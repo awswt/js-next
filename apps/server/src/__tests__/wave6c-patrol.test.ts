@@ -624,7 +624,7 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     expect((await progressRows())[0]?.progress).toBe(1000);
 
     // 再次成功兑换 quantity=1（战魂余额 1000 → 0）：再次上报 39 事件 1000，进度封顶于目标值
-    // ref: packages/shared/src/formulas/quests.ts questTargetFromCondition = ceil(condition_param1/2) = ceil(2000/2) = 1000
+    // ref: packages/shared/src/formulas/quests.ts questTargetFromCondition = condition_param1 = 1000
     const secondRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/training/talisman/exchange',
@@ -800,14 +800,14 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     expect(deniedClaim.statusCode).toBe(400);
     expect(deniedClaim.json().code).toBe('PREREQUISITE_NOT_MET');
 
-    // ref: data/tables/seed/p97-monetization-events.json groupon_new_templates groupon_type=10 self_need_num 上限 10；
+    // ref: data/tables/seed/p97-monetization-events.json groupon_new_templates（已解码）groupon_type=3 档位 self_need_num 2/3（上限 3，可助力 2 次）；
     // p97-monetization-events.ts P97_GROUPON_JOIN_GOLD_COST=100：2 次真实元宝消费累计 200 达 consume_activity_templates 第 1 档
     for (let i = 0; i < 2; i += 1) {
       const joinRes = await app.inject({
         method: 'POST',
         url: '/api/v1/events/liveops/groupon/join',
         headers,
-        payload: { grouponType: 10 },
+        payload: { grouponType: 3 },
       });
       expect(joinRes.statusCode, joinRes.body).toBe(200);
     }
@@ -835,6 +835,127 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     });
     expect(dupClaim.statusCode).toBe(409);
     expect(dupClaim.json().code).toBe('EVENT_ALREADY_CLAIMED');
+  });
+
+  it('P1-1 账本口径过滤：历史非元宝行不计入钱包/返利档位，唯 spend_kind=gold 元宝行计入', async () => {
+    const { app } = await createTestApp(6);
+    if (!app.hasRoute({ method: 'GET', url: '/api/v1/events/liveops/state' })) {
+      await app.register(p97MonetizationEventsRoutes, { prefix: '/api/v1' });
+    }
+    const { playerId, headers } = await register(app, 'wave6c_p11_ledger_filter');
+    const now = app.context.now();
+    // ref: docs/REMAINING-PARITY-AND-BACKLOG-v2.md P-05（消费返利只统计真实元宝消耗）；
+    // audit/bugs/2026-12-29-phase10-wave6c-bugfix-review-audit.md P1-1（consumeStatsInTx / claimConsumeRank 必须过滤 spendKind）
+    // 防御性夹具：模拟历史遗留的非元宝消耗行（战魂特训/铜钱购槽），金额远高于返利第 1 档门槛 200 元宝。
+    await app.context.db.db.insert(p97PlayerConsumeLedger).values([
+      {
+        id: 'legacy-non-gold-practice',
+        playerId,
+        amount: 10000,
+        spendKind: 'practice',
+        productKind: 'practice',
+        productRefId: 'training-talisman',
+        idempotencyKey: 'legacy:practice:10000',
+        createdAt: now,
+      },
+      {
+        id: 'legacy-non-gold-copper',
+        playerId,
+        amount: 50,
+        spendKind: 'copper',
+        productKind: 'slot',
+        productRefId: 'patrol-slot-1',
+        idempotencyKey: 'legacy:copper:50',
+        createdAt: now,
+      },
+    ]);
+
+    // 非元宝行全部被过滤：钱包消费口径与返利档位判定均为 0
+    const nonGoldStateRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/liveops/state',
+      headers,
+    });
+    expect(nonGoldStateRes.statusCode, nonGoldStateRes.body).toBe(200);
+    const nonGoldState = P97LiveOpsStateResponseSchema.parse(nonGoldStateRes.json());
+    expect(nonGoldState.wallet.consumeUnits).toBe(0);
+    expect(nonGoldState.wallet.periodConsumeUnits).toBe(0);
+    expect(nonGoldState.wallet.periodConsumeCount).toBe(0);
+    expect(nonGoldState.wallet.dayConsumeUnits).toBe(0);
+    expect(nonGoldState.wallet.dayConsumeCount).toBe(0);
+    const nonGoldClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/consume-activity/claim',
+      headers,
+      payload: { tierId: 1 },
+    });
+    expect(nonGoldClaim.statusCode).toBe(400);
+    expect(nonGoldClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    // ref: data/tables/seed/p97-monetization-events.json consume_activity_templates[0].require_consume=200
+    // 元宝消费 100：精确计入 1 笔 100 单位，但未达第 1 档 200 仍拒绝领取
+    await app.context.db.db.insert(p97PlayerConsumeLedger).values({
+      id: 'gold-row-1',
+      playerId,
+      amount: 100,
+      spendKind: 'gold',
+      productKind: 'groupon',
+      productRefId: 'groupon-10-1',
+      idempotencyKey: 'gold:100:1',
+      createdAt: now,
+    });
+    const halfStateRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/liveops/state',
+      headers,
+    });
+    expect(halfStateRes.statusCode, halfStateRes.body).toBe(200);
+    const halfState = P97LiveOpsStateResponseSchema.parse(halfStateRes.json());
+    expect(halfState.wallet.consumeUnits).toBe(100);
+    expect(halfState.wallet.periodConsumeUnits).toBe(100);
+    expect(halfState.wallet.periodConsumeCount).toBe(1);
+    expect(halfState.wallet.dayConsumeUnits).toBe(100);
+    expect(halfState.wallet.dayConsumeCount).toBe(1);
+    const halfClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/consume-activity/claim',
+      headers,
+      payload: { tierId: 1 },
+    });
+    expect(halfClaim.statusCode).toBe(400);
+    expect(halfClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    // 再记 1 笔元宝消费 100：合计 2 笔 200 单位，达到第 1 档门槛可领取（非元宝的 10000 仍未混入）
+    await app.context.db.db.insert(p97PlayerConsumeLedger).values({
+      id: 'gold-row-2',
+      playerId,
+      amount: 100,
+      spendKind: 'gold',
+      productKind: 'groupon',
+      productRefId: 'groupon-10-2',
+      idempotencyKey: 'gold:100:2',
+      createdAt: now,
+    });
+    const fullStateRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/liveops/state',
+      headers,
+    });
+    expect(fullStateRes.statusCode, fullStateRes.body).toBe(200);
+    const fullState = P97LiveOpsStateResponseSchema.parse(fullStateRes.json());
+    expect(fullState.wallet.consumeUnits).toBe(200);
+    expect(fullState.wallet.periodConsumeUnits).toBe(200);
+    expect(fullState.wallet.periodConsumeCount).toBe(2);
+    expect(fullState.wallet.dayConsumeUnits).toBe(200);
+    expect(fullState.wallet.dayConsumeCount).toBe(2);
+    const fullClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/consume-activity/claim',
+      headers,
+      payload: { tierId: 1 },
+    });
+    expect(fullClaim.statusCode, fullClaim.body).toBe(200);
+    P97ActionResponseSchema.parse(fullClaim.json());
   });
 });
 

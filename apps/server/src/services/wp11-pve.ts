@@ -97,7 +97,6 @@ import {
   loadSpiritsParity,
 } from './spirits-config.js';
 import { loadPlayerBattleContext } from './battle-context.js';
-import { recordPlayerConsumeInTx } from './p97-consume-ledger.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
 import { filterTowerLotteryCandidates, weightedPickChestItem } from './p7-pve-towers.js';
@@ -1869,16 +1868,8 @@ export async function applyWp11ModeAction(
         } else {
           await repos.p5.growth.updateInventoryQuantity(playerId, row.id, remaining, now);
         }
-        await recordPlayerConsumeInTx(
-          exec,
-          playerId,
-          requiredItems,
-          'item',
-          'wp11_zhenyaota_tili',
-          `tili:${bought + 1}:item:${WP11_ZHENYAOTA_TILI_ITEM_ID}`,
-          `p97-consume:wp11:${randomUUID()}`,
-          now,
-        );
+        // ref: 审计 P2-17 — 元宝消费返利账本只记账 spendKind='gold'（p97-monetization-events.ts:461-462/783-784）；
+        // 道具支付属于背包扣减，不写入 player_consume_ledger，避免非元宝行污染统计口径。
         costGold = 0;
       } else {
         if (bought >= WP11_ZHENYAOTA_TILI_BUY_LIMIT) {

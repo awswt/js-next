@@ -128,10 +128,10 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
         expect(Math.abs(unit.maxHp - beforeHp! - expectedHpDelta)).toBeLessThanOrEqual(1);
       }
 
-      // 未达解锁灵兽等级（Lv.79）：专精经验仍在但 unlocked=false → 面板与战斗单位零加成
+      // 未达解锁灵兽等级（ref: spirit_spec_types.json spec_hp unlockSpiritLevel=40 → Lv.39 未解锁）
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
-        await repos.spiritStates.update(guest.playerId, { level: 79 });
+        await repos.spiritStates.update(guest.playerId, { level: 39 });
       });
       const lockedState = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers })).json(),
@@ -166,18 +166,20 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
       );
       const baselineCtx = await loadContext(app, guest.playerId);
 
-      // 灵兽 Lv.100（当前阶位上限）：敏捷 Lv.40（前置力量 Lv.40）解锁 → 暴击率 +12%；
-      // 幸运 Lv.10（前置敏捷 Lv.40）解锁 → 免爆 +3%；力量/灵巧虽已培养，但灵兽等级未达 120/110 → 不生效
+      // ref: spirit_spec_types.json 解码后链路：
+      //   2 精神(unlockSpiritLevel 40) → 3 幸运(45, 前置 2 Lv.20) → 4 敏捷(50, 前置 3 Lv.20)
+      //   → 5 灵巧(55, 前置 4 Lv.20) → 6 力量(60, 前置 5 Lv.20) → 7 智慧(65, 前置 6 Lv.20)
+      // 灵兽 Lv.100：精神 Lv.20 / 幸运 Lv.20 / 敏捷 Lv.40 解锁 → 免爆 6.0%→0.06、暴击 12.0→0.12；
+      // 灵巧未培养(Lv.0, param=0)不加成；力量虽培养到 Lv.40 但前置灵巧 Lv.0<20 → locked 不加成。
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await repos.spiritStates.update(guest.playerId, {
           level: 100,
           specsJson: JSON.stringify({
-            '3': { exp: expFor(10) },
+            '2': { exp: expFor(20) },
+            '3': { exp: expFor(20) },
             '4': { exp: expFor(40) },
-            '5': { exp: expFor(40) },
             '6': { exp: expFor(40) },
-            '10': { exp: expFor(40) },
           }),
         });
       });
@@ -189,8 +191,9 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
       expect(unlockedBySpec.get('spec_crit')).toBe(true);
       expect(unlockedBySpec.get('spec_crit_reduce')).toBe(true);
       expect(unlockedBySpec.get('spec_attack')).toBe(false);
-      expect(unlockedBySpec.get('spec_defence')).toBe(false);
-      // 体质 Lv.80 即解锁但未培养（等级 0、param=0）→ 不加成
+      // 灵巧前置满足(unlocked=true)但未培养 → param=0 不加成
+      expect(unlockedBySpec.get('spec_defence')).toBe(true);
+      // 体质 unlockSpiritLevel=40 已满足但未培养（等级 0、param=0）→ 不加成
       expect(unlockedBySpec.get('spec_hp')).toBe(true);
       expect(spiritState.specs.find((spec) => spec.spec === 'spec_hp')?.level).toBe(0);
       expect(spiritState.specs.find((spec) => spec.spec === 'spec_attack')?.level).toBe(40);
@@ -202,8 +205,9 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
 
       const specBonuses = afterCtx.roster.mods.teamAttributeBonuses!;
       expect(specBonuses.flatBonuses).toEqual([]);
+      // ref: spirit_specs.json id=4040 param=12.0 → 0.12；id=3020 param=6.0 → 0.06
       expect(specBonuses.percentageBonuses.critRateBonus).toBeCloseTo(0.12, 6);
-      expect(specBonuses.percentageBonuses.dmgReduction).toBeCloseTo(0.03, 6);
+      expect(specBonuses.percentageBonuses.dmgReduction).toBeCloseTo(0.06, 6);
       expect(specBonuses.percentageBonuses.atkPct ?? 0).toBe(0);
       expect(specBonuses.percentageBonuses.defPct ?? 0).toBe(0);
 
@@ -212,7 +216,7 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
         const baseCrit = baselineCtx.roster.statsByHeroId.get(before.id)!.critRate;
         const baseReduction = baselineCtx.roster.statsByHeroId.get(before.id)!.dmgReduction;
         expect(after.stats.critRate).toBeCloseTo(Math.min(1, baseCrit + 0.12), 6);
-        expect(after.stats.dmgReduction).toBeCloseTo(Math.min(0.95, baseReduction + 0.03), 6);
+        expect(after.stats.dmgReduction).toBeCloseTo(Math.min(0.95, baseReduction + 0.06), 6);
         // 力量/灵巧未解锁：攻击与防御不因专精变化
         expect(after.stats.atk).toBeCloseTo(before.stats.atk, 6);
         expect(after.stats.def).toBeCloseTo(before.stats.def, 6);

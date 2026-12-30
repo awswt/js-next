@@ -274,7 +274,8 @@ export const Wp11PveGameConfigSchema = z
       z.object({
         id: NonNegativeInt,
         days: NonNegativeInt,
-        awardTypes: z.array(NonNegativeInt),
+        // ref: extracted/tables/device/campaign_types.json / quests 关联表：无奖励槽位用 -1 哨兵（ZigZag 已解码）
+        awardTypes: z.array(z.number().int().min(-1)),
         awardParams: z.array(NonNegativeInt),
       }),
     ),
@@ -358,7 +359,7 @@ export type Wp11PveMeta = z.infer<typeof Wp11PveMetaSchema>;
 
 export const Wp11PveSeedSchema = z.object({
   version: z.literal(1),
-  source: z.literal('raw_assets/_decoded_tables.pkl'),
+  source: z.literal('js-origin/extracted/tables/device'),
   meta: Wp11PveMetaSchema,
   tables: z.record(z.string(), z.array(z.unknown())),
   config: Wp11PveGameConfigSchema,

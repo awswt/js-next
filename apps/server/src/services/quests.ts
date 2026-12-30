@@ -108,9 +108,9 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     refreshTypesById,
     rewardsByQuest: new Map(),
     newbieById: new Map(parity.newbieQuests.map((row) => [String(row.idnewbie_quest), row])),
-    // Original newbie rows use ordinal 1..14 while the type table stores even IDs 2..24.
+    // device 表已 ZigZag 解码：newbie_quest_type 直接使用 1..14，不再做 /2 或 *2 映射。
     newbieTypesByTypeId: new Map(
-      parity.newbieQuestTypes.map((row) => [row.idnewbie_quest_type / 2, row]),
+      parity.newbieQuestTypes.map((row) => [row.idnewbie_quest_type, row]),
     ),
     activityById: new Map(parity.activitys.map((row) => [row.id, row])),
     activityRewardsById: new Map(parity.activityRewards.map((row) => [row.id, row])),
@@ -393,10 +393,15 @@ function deriveQuestProgress(
       return snapshot.buildings.reduce((max, building) => Math.max(max, building.level), 0);
     case 52:
       return maxSpiritNodeLevel(snapshot);
-    case 53:
-      return snapshot.arenaRank
-        ? Math.max(0, Math.floor((row.condition_param1 ?? 2) / 2) - snapshot.arenaRank.rank + 1)
-        : 0;
+    case 53: {
+      // ref: quests.id=46 condition_type=53 condition_param1=10（已解码真值，禁止再 /2；
+      // quest_condition_types.id=53 name=reach_rank, param1_name=rank）。
+      // 产品口径（2026-12-30）：竞技场进入前 condition_param1 名（rank 1..10）即达成。
+      if (!snapshot.arenaRank) return 0;
+      const targetRank = Math.max(1, Math.floor(row.condition_param1 ?? 1));
+      const rank = Math.floor(snapshot.arenaRank.rank);
+      return rank >= 1 && rank <= targetRank ? targetRank : 0;
+    }
     case 62:
       return Math.floor(activityScore / 10);
     default:
@@ -613,7 +618,7 @@ function toNewbieView(
   const type = index.newbieTypesByTypeId.get(row.newbie_quest_type);
   return {
     id: String(row.idnewbie_quest),
-    typeId: type?.idnewbie_quest_type ?? row.newbie_quest_type * 2,
+    typeId: type?.idnewbie_quest_type ?? row.newbie_quest_type,
     typeName: type?.name ?? `新手任务${row.newbie_quest_type}`,
     name: row.name,
     description: row.desc,

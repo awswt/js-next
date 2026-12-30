@@ -217,7 +217,8 @@ describe('R3-C Ch.23 灵兽升阶：满阶自动升阶 · 奖励全部落库', (
     const auth = await register(env.app, 'r3c_spirit_a');
     await patchPlayer(env, auth.playerId, { copper: 500_000, gold: 50_000, spirit: 0 });
     const parity = await readSeed<SpiritParitySeed>(env, 'spirits-parity.json');
-    const goldTraining = parity.spiritTrainings.find((row) => row.type === 4);
+    // ref: spirit_trainings.json type=2 为金币培养（exp 5000）；旧种子二次编码时误作 type=4
+    const goldTraining = parity.spiritTrainings.find((row) => row.type === 2);
     expect(goldTraining).toBeDefined();
     // 基线规则：金币培养每次 10 金币（原版 buy_template(type=6) 仅覆盖 count 2/4/6 档，见交付报告）
     const goldCost = 10;

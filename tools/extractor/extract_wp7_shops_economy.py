@@ -1,7 +1,7 @@
 """Phase 9.5 WP7 配置表提取脚本：多商店体系 + 招财/战魂兑换 + 天神赐宝 + VIP 权益。
 
 数据来源（只读）：
-  raw_assets/_decoded_tables.pkl
+  js-origin/extracted/tables/device（已解码 device JSON）
     - shops (105)、simple_shop_items (6)、special_item_shops (1)
     - mystery_shop_item_templates (112)、mystery_shop_special_days (42)
       + mystery_shop_special_item_templates (168)
@@ -23,29 +23,28 @@ from __future__ import annotations
 
 import argparse
 import json
-import pickle
 import sys
 from pathlib import Path
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from config import RAW_ASSETS_DIR, REPO_ROOT
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from config import REPO_ROOT  # noqa: E402
+
+_EXTRACT_DIR = REPO_ROOT / "scripts" / "extract"
+if str(_EXTRACT_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXTRACT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    load_table,
+    resolve_origin_dir,
+)
 
 DEFAULT_OUT_PATH = REPO_ROOT / "data" / "tables" / "seed" / "wp7-shops-economy.json"
-
-
-def _resolve_default_pkl() -> Path:
-    """兼容主仓库与 `worktrees/*` 隔离工作区：向上查找 raw_assets 只读数据源。"""
-    candidates = [RAW_ASSETS_DIR / "_decoded_tables.pkl"]
-    cursor = REPO_ROOT
-    for _ in range(5):
-        cursor = cursor.parent
-        candidates.append(cursor / "raw_assets" / "_decoded_tables.pkl")
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return candidates[0]
 
 WP7_TABLES = (
     "shops",
@@ -797,9 +796,11 @@ def build_wp7_model(src: dict[str, list[dict[str, Any]]]) -> Wp7TablesModel:
     )
 
 
-def extract_wp7_tables(pkl_path: Path, out_path: Path) -> tuple[Wp7TablesModel, bool]:
-    with pkl_path.open("rb") as fh:
-        src: dict[str, list[dict[str, Any]]] = pickle.load(fh)
+def extract_wp7_tables(source_dir: Path | None, out_path: Path) -> tuple[Wp7TablesModel, bool]:
+    origin = resolve_origin_dir(source_dir)
+    src: dict[str, list[dict[str, Any]]] = {
+        table: load_table(table, origin) for table in WP7_TABLES
+    }
     model = build_wp7_model(src)
     text = json.dumps(model.model_dump(exclude_none=True), ensure_ascii=False, indent=2) + "\n"
     changed = True
@@ -813,7 +814,12 @@ def extract_wp7_tables(pkl_path: Path, out_path: Path) -> tuple[Wp7TablesModel, 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="提取 WP7 多商店/经济配置表到 data/tables/seed/wp7-shops-economy.json")
-    parser.add_argument("--pkl", type=Path, default=_resolve_default_pkl())
+    parser.add_argument(
+        "--pkl",
+        type=Path,
+        default=None,
+        help="已解码 device JSON 目录（默认 js-origin/extracted/tables/device）",
+    )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     args = parser.parse_args()
 

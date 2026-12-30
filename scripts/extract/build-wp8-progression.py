@@ -2,19 +2,31 @@
 """
 WP8 progression extractor.
 
-Reads the read-only decoded table pickle and emits a deterministic
+Reads the read-only decoded device JSON tables and emits a deterministic
 data/tables/seed/wp8-progression.json pack. Missing source schemas are
 reported in meta.missing; no synthetic rows or fields are invented.
+Tables carried from the previous seed (device JSON 缺失) are listed in
+meta.carried_from_previous_seed so their provenance stays explicit.
 """
 from __future__ import annotations
 
 import json
-import os
-import pickle
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    list_tables,
+    load_table,
+    resolve_origin_dir,
+    table_exists,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -45,28 +57,28 @@ EXPECTED_TABLES: tuple[str, ...] = (
     "tech_book_copy_settings",
     "general_upgrades",
     "general_upgrade_exp_consumes",
+    "orange_soul_exchanges",
 )
 
-# Present in dbdata.dll schema deltas but absent from _decoded_tables.pkl.
+# Present in dbdata.dll schema deltas but absent from the decoded device JSON tables.
 OPTIONAL_WP8_TABLES: tuple[str, ...] = (
     "general_shengjie_skill",
     "card_rank_up",
     "general_recruit",
 )
 
+# 已解码 device JSON 缺失、但线上服务（WP8 神将培养/兑换/将星/将星录）读取的表：
+# 沿用上一版已合入 main 的 seed 包内容（来源为早先解码产物，非合成行），避免重新生成时丢表。
+LEGACY_SEED_CARRYOVER_TABLES: tuple[str, ...] = (
+    "general_book_guards",
+    "divine_trial_stages",
+    "divine_general_settings",
+    "divine_general_training",
+)
+
 
 def find_source() -> Path:
-    env_path = os.environ.get("WP8_TABLES_PKL")
-    candidates = [
-        Path(env_path) if env_path else None,
-        REPO_ROOT.parent.parent / "raw_assets" / "_decoded_tables.pkl",
-        REPO_ROOT / "raw_assets" / "_decoded_tables.pkl",
-        Path(r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl"),
-    ]
-    for candidate in candidates:
-        if candidate is not None and candidate.is_file():
-            return candidate
-    raise FileNotFoundError("未找到只读源 raw_assets/_decoded_tables.pkl")
+    return resolve_origin_dir()
 
 
 def json_clone(value: Any) -> Any:
@@ -75,18 +87,14 @@ def json_clone(value: Any) -> Any:
 
 
 def main() -> int:
-    source = find_source()
-    with source.open("rb") as handle:
-        decoded = pickle.load(handle)
-
-    if not isinstance(decoded, dict):
-        raise TypeError("_decoded_tables.pkl 顶层必须是 dict")
+    origin = find_source()
+    available = set(list_tables(origin))
 
     expected_set = set(EXPECTED_TABLES)
     optional_set = set(OPTIONAL_WP8_TABLES)
     discovered = sorted(
         key
-        for key in decoded
+        for key in available
         if key not in expected_set
         and key not in optional_set
         and (key.startswith("general_shengjie_") or key in optional_set)
@@ -99,16 +107,16 @@ def main() -> int:
     missing_fields: dict[str, list[str]] = {}
 
     for name in ordered_names:
-        raw_rows = decoded.get(name)
-        if raw_rows is None:
+        if not table_exists(name, origin):
             table_counts[name] = 0
             missing.append(
                 {
                     "table": name,
-                    "reason": "源 _decoded_tables.pkl 未包含该表（dbdata.dll 差集/未下发）",
+                    "reason": "已解码 device JSON 未包含该表（dbdata.dll 差集/未下发）",
                 }
             )
             continue
+        raw_rows = load_table(name, origin)
         if not isinstance(raw_rows, list):
             raise TypeError(f"源表 {name} 必须是 list，实际为 {type(raw_rows).__name__}")
         rows = json_clone(raw_rows)
@@ -120,15 +128,38 @@ def main() -> int:
             if sparse:
                 missing_fields[name] = sparse
 
+    carried: list[str] = []
+    if OUTPUT_PATH.exists():
+        try:
+            previous = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+        previous_tables = previous.get("tables") if isinstance(previous, dict) else None
+        previous_meta = previous.get("meta") if isinstance(previous, dict) else None
+        if isinstance(previous_tables, dict):
+            for name in LEGACY_SEED_CARRYOVER_TABLES:
+                if name in tables or not isinstance(previous_tables.get(name), list):
+                    continue
+                tables[name] = previous_tables[name]
+                table_counts[name] = len(previous_tables[name])
+                carried.append(name)
+                if isinstance(previous_meta, dict):
+                    pf = previous_meta.get("missingFields")
+                    if isinstance(pf, dict) and name in pf:
+                        missing_fields[name] = pf[name]
+
     pack = {
         "schemaVersion": 1,
         "meta": {
-            "source": "raw_assets/_decoded_tables.pkl",
+            "source": SOURCE_LABEL,
             "tableCount": len(tables),
             "totalRows": sum(len(rows) for rows in tables.values()),
             "tableCounts": table_counts,
             "missing": missing,
             "missingFields": missing_fields,
+            # 从旧 seed 沿用的 4 张 device 缺失表（真源待确认，不伪造来源）
+            # ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-20
+            "carried_from_previous_seed": carried,
         },
         "tables": tables,
     }

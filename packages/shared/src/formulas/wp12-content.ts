@@ -231,8 +231,14 @@ export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTre
   196: CURRENCY('treasure_196', '九天仙帛'),
   198: CURRENCY('treasure_198', '太乙神砂'),
   254: PROGRESS('premium_quest_progress', '精彩活动任务进度'),
-  255: CURRENCY('premium_quest_points', '精彩活动积分'),
 });
+
+/**
+ * 原版 `_Treasure.make` 的空奖励哨兵：`award_treasure=255` / `need_treasure=255` 只表示“无道具/无需扣除”，
+ * 不发放任何奖励，也不是可入账钱包（`PremiumUI.cs _Treasure.make` 对 255 直接 return）。
+ * ref: docs/REMAINING-PARITY-AND-BACKLOG-v2.md §4.2 / P-02
+ */
+export const EMPTY_TREASURE_REWARD_SENTINEL = 255;
 
 const AWARD_KIND_TO_TREASURE: Readonly<Record<string, number>> = Object.freeze({
   灵气: 5,
@@ -302,6 +308,8 @@ export function grantOriginalTreasure(
   treasureType: number,
   amount: number,
 ): Wp12RewardBundle {
+  // ref: PremiumUI.cs `_Treasure.make` prize==255 直接 return：空奖励哨兵不发放任何道具也不报错。
+  if (treasureType === EMPTY_TREASURE_REWARD_SENTINEL) return { rewards: [], unmapped: [] };
   if (!Number.isFinite(amount) || amount <= 0) return { rewards: [], unmapped: [] };
   const reward = resolveOriginalTreasureReward(treasureType, amount);
   if (!reward) {

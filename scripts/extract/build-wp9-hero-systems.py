@@ -2,8 +2,9 @@
 """
 WP9 武将成长与门派系统确定性提取脚本。
 
-只读输入：
-  <workspace>/raw_assets/_decoded_tables.pkl
+只读输入（D-01 已解码真源）：
+  <workspace>/js-origin/extracted/tables/device/*.json（可经 WP9_ORIGIN_DIR 覆盖）
+  经 scripts/extract/lib/origin_tables.py 校验 ../manifest.json 解码声明
 输出：
   <repo>/data/tables/seed/wp9-hero-systems.json
 
@@ -18,17 +19,24 @@ from __future__ import annotations
 import json
 import math
 import os
-import pickle
 import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import origin_tables  # noqa: E402
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WORKSPACE_ROOT = REPO_ROOT.parents[1] if REPO_ROOT.parent.name == "worktrees" else REPO_ROOT.parent
-DEFAULT_PKL = WORKSPACE_ROOT / "raw_assets" / "_decoded_tables.pkl"
-PKL_PATH = Path(os.environ.get("WP9_PKL_PATH", str(DEFAULT_PKL)))
+ORIGIN_DIR_ENV = os.environ.get("WP9_ORIGIN_DIR") or None
 OUTPUT_PATH = REPO_ROOT / "data" / "tables" / "seed" / "wp9-hero-systems.json"
+DERIVED_SOURCE_TABLES = (
+    "campaigns",
+    "campaign_troops",
+    "campaign_troop_armys",
+    "armys",
+    "exp_requires",
+)
 
 
 # 34 张 WP9 原版表。requiredFields 仅用于报告“表内关键字段缺失”，不用于补值。
@@ -105,7 +113,7 @@ def _normalize_value(value: Any, path: str) -> Any:
             str(key): _normalize_value(value[key], f"{path}.{key}")
             for key in sorted(value.keys(), key=str)
         }
-    raise TypeError(f"不支持的 pickle 值类型 {path}: {type(value).__name__}")
+        raise TypeError(f"不支持的配置表值类型 {path}: {type(value).__name__}")
 
 
 def _row_sort_key(row: dict[str, Any]) -> tuple[int, float, str]:
@@ -121,12 +129,12 @@ def _row_sort_key(row: dict[str, Any]) -> tuple[int, float, str]:
 
 
 def build_payload() -> dict[str, Any]:
-    if not PKL_PATH.exists():
-        raise FileNotFoundError(f"找不到只读配置表 pickle：{PKL_PATH}")
-    with PKL_PATH.open("rb") as handle:
-        decoded = pickle.load(handle)
-    if not isinstance(decoded, dict):
-        raise TypeError("_decoded_tables.pkl 顶层必须是 dict")
+    origin_dir = origin_tables.resolve_origin_dir(ORIGIN_DIR_ENV)
+    available = set(origin_tables.list_tables(origin_dir))
+    decoded: dict[str, list[dict[str, Any]]] = {}
+    for table_name in (*EXPECTED_TABLES.keys(), *DERIVED_SOURCE_TABLES):
+        if table_name in available:
+            decoded[table_name] = origin_tables.load_table(table_name, origin_dir)
 
     tables: dict[str, list[dict[str, Any]]] = {}
     table_counts: dict[str, int] = {}
@@ -195,11 +203,11 @@ def build_payload() -> dict[str, Any]:
 
     return {
         "schemaVersion": 1,
-        "source": "raw_assets/_decoded_tables.pkl",
+        "source": origin_tables.SOURCE_LABEL,
         "meta": {
             "expectedTableCount": len(EXPECTED_TABLES),
             "presentTableCount": len(EXPECTED_TABLES) - len(missing_tables),
-            "sourceTotalTableCount": len(decoded),
+            "sourceTotalTableCount": len(available),
             "totalRows": sum(table_counts.values()),
             "tableCounts": table_counts,
             "tableColumns": table_columns,
@@ -217,7 +225,7 @@ def build_payload() -> dict[str, Any]:
 # --------------------------------------------------------------------------
 # R3-C 派生表：天赋突破 / 橙将任务 / 至尊任务 的真实战斗关卡阵容
 #
-# 来源与规则（全部可从 pkl 复算，不编造数值）：
+# 来源与规则（全部可从已解码 device 表复算，不编造数值）：
 # - 关卡阵容 = campaign_troop_armys 中 (idcampaign, idtroop) 的原始行；位置 location
 #   落在 0..8 时优先沿用，否则按 [0,1,2,3,5,6,7,8] 顺序补位；队长固定 9 宫格 4 号位。
 # - heroId = 行名称（队长取部队名，其余取兵种名 / armys.name）与 heroes.json 名称精确/
@@ -229,7 +237,7 @@ def build_payload() -> dict[str, Any]:
 # - 橙将任务 type3（通关进度）：取条件战役对应 troop（param1>0 且存在则取之，否则取最后
 #   一支 troop）；若该战役在原版数据中已无 troop（1446/1450/1452），回退到同链上一次已
 #   解析的战役，并在 hero_battle_stages.fallbackFrom 中显式记录。
-# - 至尊任务（精彩活动·赵子龙）第 N 阶：使用神将录（campaign 318）第 N 支 troop。
+# - 高级招募任务线（赵云）第 N 阶：使用神将录（campaign 318）第 N 支 troop。
 # - 敌方等级上限由 hero_battle_stages.level_cap_offset 给出：effectiveLevel =
 #   min(troop.level, playerLevel + level_cap_offset)，starCap = max_star。
 # --------------------------------------------------------------------------
@@ -470,102 +478,12 @@ def build_derived_tables(
             }
         )
 
-    # 2) 橙将任务条件 type 3（通关进度）关卡
-    conditions = {int(row["id"]): row for row in tables.get("general_quest_conditions", []) if "id" in row}
-    last_resolved_by_chain: dict[int, tuple[int, int]] = {}
-    for quest in sorted(tables.get("general_quests", []), key=lambda r: int(r.get("id", 0))):
-        qid = int(quest["id"])
-        cond = conditions.get(qid * 2)
-        if cond is None or int(cond.get("condition_type", 0)) != 3:
-            continue
-        chain = int(quest.get("idgeneral", 0))
-        cid = int(cond.get("param0", 0))
-        troop_param = int(cond.get("param1", 0) or 0)
-        tids = troop_keys_by_campaign.get(cid, [])
-        fallback_from: int | None = None
-        if tids:
-            tid = troop_param if troop_param in tids else tids[-1]
-        else:
-            prev = last_resolved_by_chain.get(chain)
-            if prev is None:
-                unresolved.append({"kind": "general_quest", "refId": str(qid), "reason": f"campaign {cid} 无 troop"})
-                continue
-            fb_cid, tid = prev
-            fallback_from = fb_cid
-            cid_used = fb_cid
-            stage_key = ensure_lineup(cid_used, tid)
-            if stage_key is None:
-                unresolved.append({"kind": "general_quest", "refId": str(qid), "reason": f"campaign {cid_used} 无阵容"})
-                continue
-            row = {
-                "kind": "general_quest",
-                "refId": str(qid),
-                "stageKey": stage_key,
-                "originCampaignId": int(cond.get("param0", 0)),
-                "resolvedCampaignId": cid_used,
-                "fallbackFrom": fallback_from,
-                "lineupMode": "full",
-                "maxUnits": 6,
-                "levelCapOffset": 2,
-                "maxStar": 4,
-                "victoryReputation": 50 + qid * 10,
-                "victoryReputationPerRank": 0,
-            }
-            stages.append(row)
-            continue
-        stage_key = ensure_lineup(cid, tid)
-        if stage_key is None:
-            unresolved.append({"kind": "general_quest", "refId": str(qid), "reason": f"campaign {cid}:{tid} 无阵容"})
-            continue
-        last_resolved_by_chain[chain] = (cid, tid)
-        stages.append(
-            {
-                "kind": "general_quest",
-                "refId": str(qid),
-                "stageKey": stage_key,
-                "originCampaignId": cid,
-                "resolvedCampaignId": cid,
-                "lineupMode": "full",
-                "maxUnits": 6,
-                "levelCapOffset": 2,
-                "maxStar": 4,
-                "victoryReputation": 50 + qid * 10,
-                "victoryReputationPerRank": 0,
-            }
-        )
-
-    # 3) 至尊任务（精彩活动·赵子龙）：第 N 阶 → 神将录第 N 支 troop
-    premium_ids = sorted(
-        {int(row["id"]) for row in tables.get("premium_quests", []) if "id" in row}
-        | {int(row["id"]) for row in tables.get("premium_quest_news", []) if "id" in row}
-    )
-    premium_troops = troop_keys_by_campaign.get(PREMIUM_CAMPAIGN_ID, [])
-    for index, qid in enumerate(premium_ids, start=1):
-        if index > len(premium_troops):
-            unresolved.append({"kind": "premium_quest", "refId": str(100000 + qid), "reason": "神将录 troop 不足"})
-            continue
-        tid = premium_troops[index - 1]
-        stage_key = ensure_lineup(PREMIUM_CAMPAIGN_ID, tid)
-        if stage_key is None:
-            unresolved.append({"kind": "premium_quest", "refId": str(100000 + qid), "reason": f"campaign {PREMIUM_CAMPAIGN_ID}:{tid} 无阵容"})
-            continue
-        stages.append(
-            {
-                "kind": "premium_quest",
-                "refId": str(100000 + qid),
-                "stageKey": stage_key,
-                "originCampaignId": PREMIUM_CAMPAIGN_ID,
-                "resolvedCampaignId": PREMIUM_CAMPAIGN_ID,
-                "lineupMode": "full",
-                "maxUnits": 5,
-                "levelCapOffset": 2,
-                "maxStar": 4,
-                "victoryReputation": 0,
-                "victoryReputationPerRank": 0,
-            }
-        )
-
-    stage_order = {"talent": 0, "general_quest": 1, "premium_quest": 2}
+    # 2) 橙将任务（general_quest）与高级招募（premium_quest）不再生成编造关卡：
+    #    旧种子里的 general_quest 关卡用的是未解码假战役 ID（516/686/732 等），
+    #    premium_quest 把 premium_quests 行按序号硬塞进神将录 campaign 318 的 troop。
+    #    橙将任务 type3 改由橙将幻境真实 troop 星级徽章计算（Q-01/Q-02），
+    #    高级招募任务线改由原表条件真实校验驱动（P-01/P-02）。
+    stage_order = {"talent": 0}
     stages.sort(key=lambda s: (stage_order.get(s["kind"], 9), int(s["refId"])))
     lineup_rows: list[dict[str, Any]] = []
     for stage_key in sorted(lineups.keys(), key=lambda k: tuple(int(p) for p in k.split(":" )[1:])):
@@ -576,8 +494,6 @@ def build_derived_tables(
         "lineupRows": len(lineup_rows),
         "battleStages": len(stages),
         "talentStages": sum(1 for s in stages if s["kind"] == "talent"),
-        "generalQuestStages": sum(1 for s in stages if s["kind"] == "general_quest"),
-        "premiumQuestStages": sum(1 for s in stages if s["kind"] == "premium_quest"),
         "fallbackHeroCount": fallback_hero_count,
         "scrimmageHeroCount": scrim_hero_count,
         "scrimmageRule": "非队长部队按被挑战阵营队长对应的神将录（campaign 318）同位置 troop 武将匹配；匹配不到才走 blue_pool 回退并计入 fallbackHeroCount",
@@ -585,8 +501,8 @@ def build_derived_tables(
         "rules": {
             "slotOrder": [4, *FALLBACK_SLOTS],
             "talent": "最后一支 troop 的队长单独出战，等级上限=玩家等级+0，星级上限 6",
-            "generalQuest": "最后一支 troop 全员（最多 6 人），等级上限=玩家等级+2，星级上限 4；缺失战役回退同链上一场并记录 fallbackFrom",
-            "premiumQuest": "神将录（campaign 318）第 N 支 troop 全员（最多 5 人），等级上限=玩家等级+2，星级上限 4",
+            "generalQuest": "已移除：橙将任务 type3 进度改读橙将幻境真实 troop 星级徽章，不再用假战役伪关卡",
+            "premiumQuest": "已移除：高级招募任务线不再用神将录伪关卡推进，改由原表条件真实校验驱动",
         },
     }
     return {"hero_stage_lineups": lineup_rows, "hero_battle_stages": stages}, meta

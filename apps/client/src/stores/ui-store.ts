@@ -111,6 +111,7 @@ export type ModalEntry =
   | { id: string; type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { id: string; type: 'wp13'; initialTab?: Wp13PanelTab }
   | { id: string; type: 'premium-quests'; initialLine?: 'mingyue' | 'zhaoyun' }
+  | { id: string; type: 'orange-fairy'; initialCampaignId?: number }
   | { id: string; type: 'god-list'; initialTab?: 'god' | 'divinity' }
   | { id: string; type: 'world-map' }
   | { id: string; type: 'convoy' };
@@ -152,6 +153,7 @@ export type ModalInput =
   | { type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { type: 'wp13'; initialTab?: Wp13PanelTab }
   | { type: 'premium-quests'; initialLine?: 'mingyue' | 'zhaoyun' }
+  | { type: 'orange-fairy'; initialCampaignId?: number }
   | { type: 'god-list'; initialTab?: 'god' | 'divinity' }
   | { type: 'world-map' }
   | { type: 'convoy' }

@@ -25,6 +25,7 @@ import * as pgSchema from './schema.pg.js';
 import * as schema from './schema.js';
 import { getActiveSchemaDialect, setActiveSchemaDialect } from './schema.js';
 import { ensureOnboardingSchema } from './p96-onboarding.schema.js';
+import { ensureOrangeFairySchema } from './orange-fairy.schema.js';
 import { ensureP7Schema } from './p7-artifact-gem.schema.js';
 import { ensureP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { canonicalizePersistedHeroSaves } from './hero-id-migration.js';
@@ -298,6 +299,7 @@ export async function migrateDatabase(handle: DatabaseHandle): Promise<void> {
     if (!pgDb) throw new Error('PostgreSQL 句柄缺少原生 Drizzle 实例，无法执行迁移');
     await migratePg(pgDb, { migrationsFolder: PG_MIGRATIONS_FOLDER });
     await ensureOnboardingSchema(handle);
+    await ensureOrangeFairySchema(handle);
     // Wave R3 S1-5：旧 P7 神器/宝石/符文路由已下线，但表仍由备份导出/恢复枚举（祖父兼容），新库保持幂等建表。
     await ensureP7Schema(handle);
     await ensureP7DongtianGraveTables(handle);
@@ -306,6 +308,7 @@ export async function migrateDatabase(handle: DatabaseHandle): Promise<void> {
   }
   await migrate(handle.db, { migrationsFolder: MIGRATIONS_FOLDER });
   await ensureOnboardingSchema(handle);
+  await ensureOrangeFairySchema(handle);
   await ensureP7Schema(handle);
   await ensureP7DongtianGraveTables(handle);
   await canonicalizePersistedHeroSaves(handle, { skipIfCompleted: true });

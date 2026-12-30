@@ -3,7 +3,7 @@
  * 宝石符石、1,200 节点科技树。
  *
  * 数据契约来源于 `data/tables/seed/wp10-equipment-tech.json`（由
- * `scripts/extract/build-wp10-equipment-tech.py` 从 `_decoded_tables.pkl` 确定性提取）。
+ * `scripts/extract/build-wp10-equipment-tech.py` 从 `raw_assets/_decoded_tables.pkl` 确定性提取，待 D-05 专项迁移至 device）。
  * 缺失表/缺失字段一律保留在 `meta.missingTables` / `meta.missingFields`，不伪造原始行。
  */
 import { z } from 'zod';

@@ -52,7 +52,7 @@ import { wave6cCapitalMonstersRoutes } from './wave6c-capital-monsters.js';
 import { wave6cGuildBossRoutes } from './wave6c-guild-boss.js';
 import { wave6cGuildLotteryRoutes } from './wave6c-guild-lottery.js';
 import { wave6cGuildTreeRoutes } from './wave6c-guild-tree.js';
-import { wave6cPremiumQuestsRoutes } from './wave6c-premium-quests.js';
+import { premiumQuestsRoutes } from './premium-quests.js';
 import { wave7CooldownsRoutes } from './wave7-cooldowns.js';
 import { idleMeditationRoutes } from './idle-meditation.js';
 import { woodWarRoutes } from './wood-war.js';
@@ -61,6 +61,7 @@ import { inspectPlayerRoutes } from './inspect-player.js';
 import { wave7DianjiangtaiRoutes } from './dianjiangtai.js';
 import { wave7ClubGrouponRoutes } from './wave7-club-groupon.js';
 import { wave7AntiAddictionRoutes } from './wave7-anti-addiction.js';
+import { orangeFairyRoutes } from './orange-fairy.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -113,7 +114,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave6cGuildBossRoutes);
   await app.register(wave6cGuildTreeRoutes);
   await app.register(wave6cGuildLotteryRoutes);
-  await app.register(wave6cPremiumQuestsRoutes);
+  await app.register(premiumQuestsRoutes);
   await app.register(wave7CooldownsRoutes);
   await app.register(idleMeditationRoutes);
   await app.register(woodWarRoutes);
@@ -125,4 +126,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave7DianjiangtaiRoutes);
   await app.register(wave7ClubGrouponRoutes);
   await app.register(wave7AntiAddictionRoutes);
+  await app.register(orangeFairyRoutes);
 };

@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Extract WP5 quest/activity/title tables from the decoded original client tables.
+"""Extract WP5 quest/activity/title tables from the decoded original device JSON tables.
 
-The source pickle is opened read-only. Output is deterministic JSON so repeated
+The source directory is opened read-only. Output is deterministic JSON so repeated
 runs produce byte-identical files (idempotent extraction).
 """
 
 from __future__ import annotations
 
 import json
-import os
-import pickle
+import sys
 from pathlib import Path
 from typing import Any
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import SOURCE_LABEL, load_table  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SEED_PATH = REPO_ROOT / "data" / "tables" / "seed" / "quests-parity.json"
-DEFAULT_PKL = Path(r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl")
-PKL_PATH = Path(os.environ.get("DECODED_TABLES_PKL", DEFAULT_PKL))
 
 TABLE_SPECS: tuple[tuple[str, str, str], ...] = (
     ("quests", "quests", "quests"),
@@ -69,7 +72,7 @@ def _sort_rows(table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def build_payload(tables: dict[str, Any]) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "schemaVersion": 1,
-        "source": "_decoded_tables.pkl (read-only)",
+        "source": SOURCE_LABEL,
         "counts": {},
     }
     for source_key, _raw_key, output_key in TABLE_SPECS:
@@ -94,10 +97,7 @@ def save_if_changed(path: Path, payload: dict[str, Any]) -> bool:
 
 
 def main() -> int:
-    with PKL_PATH.open("rb") as handle:
-        decoded = pickle.load(handle)
-    if not isinstance(decoded, dict):
-        raise TypeError("decoded tables pickle must contain a mapping")
+    decoded = {source_key: load_table(source_key) for source_key, _raw_key, _output_key in TABLE_SPECS}
     payload = build_payload(decoded)
     changed = save_if_changed(SEED_PATH, payload)
     status = "wrote" if changed else "unchanged"

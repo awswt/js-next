@@ -215,7 +215,7 @@ export const Wp15SocialSeedSchema = z
     schemaVersion: z.literal(1),
     meta: z
       .object({
-        sourceFile: z.literal('_decoded_tables.pkl'),
+  sourceFile: z.literal('js-origin/extracted/tables/device'),
         sourceSha256: z.string().regex(/^[0-9a-f]{64}$/),
         tableCounts: z.object({
           hero_statue_bonuss: NonNegInt,

@@ -134,7 +134,8 @@ export function resolveDivinityGuardLevel(playerLevel: number, levelDown: number
 /**
  * 挑战请求的槽位规范化：
  * 1. 显式 `slotIndex`（0..4）必须有效；若同时提供 `idtroop`，必须与该槽位的 `godBonuss.idtroop` 精确一致；
- * 2. 仅提供 `idtroop` 时精确匹配 `godBonuss` 的 `idtroop`（0/2/4/6/8），不做易碰撞的模糊回退。
+ * 2. 仅提供 `idtroop` 时精确匹配 `godBonuss` 的 `idtroop`（解码后 seed 为 0/1/2/3/4），不做易碰撞的模糊回退。
+ * 3. 旧版未解码 `idtroop` 6/8 不再匹配任何槽位（请求安全落空）；矿区当日进度随版本升级重置，按 `date_key` 日切，不保留跨版本进度。
  */
 export function normalizeDivinitySlotIndex(
   config: DivinityMineConfig,

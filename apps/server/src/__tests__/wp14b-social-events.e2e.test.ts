@@ -1048,11 +1048,12 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
       periodKey: expect.stringMatching(/^account:/),
       slotKey: 'draw:1',
     });
+    // ref: device/gold_consume_lotterys.json id=2 {idtreasure_type:6, param1:100, chance:125}（rng 首抽命中）
     expect(firstClaim.rawRewards).toEqual([
-      expect.objectContaining({ treasureType: 6, amount: 200 }),
+      expect.objectContaining({ treasureType: 6, amount: 100 }),
     ]);
     expect(firstClaim.rewards).toEqual([
-      expect.objectContaining({ type: 'CURRENCY', currencyId: 'practice', amount: 200 }),
+      expect.objectContaining({ type: 'CURRENCY', currencyId: 'practice', amount: 100 }),
     ]);
     expect(firstClaim.message).toContain('金币抽奖第 1 次');
     const practiceRow = (
@@ -1061,7 +1062,9 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
         args: [guest.playerId],
       })
     ).rows[0] as unknown as { practice: number } | undefined;
-    expect(practiceRow?.practice).toBe(400);
+    // ref: device/gold_consume_lotterys.json id=2 param1=100（首抽修为 +100，相对抽前初始值）
+    // ref: INITIAL_MAIN_HERO_PRACTICE=200（apps/server/src/services/main-hero-talents.ts:30）+ device/gold_consume_lotterys.json id=2 param1=100（首抽修为 100）
+    expect(Number(practiceRow?.practice ?? 0)).toBe(300);
 
     const exhaustedOffer = await readGoldOffer();
     expect(exhaustedOffer).toMatchObject({ claimable: false, claimed: true });
@@ -1087,8 +1090,9 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
     expect(secondDraw.statusCode, secondDraw.body).toBe(200);
     const secondClaim = EventClaimResponseSchema.parse(secondDraw.json());
     expect(secondClaim).toMatchObject({ slotKey: 'draw:2' });
+    // ref: device/gold_consume_lotterys.json id=6 {idtreasure_type:7, param1:10, chance:125}（rng 第 2 抽命中）
     expect(secondClaim.rawRewards).toEqual([
-      expect.objectContaining({ treasureType: 7, amount: 20 }),
+      expect.objectContaining({ treasureType: 7, amount: 10 }),
     ]);
     expect(secondClaim.message).toContain('金币抽奖第 2 次');
 
@@ -1116,8 +1120,9 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
         args: [guest.playerId],
       })
     ).rows[0] as unknown as { gold: number; copper: number };
-    expect(after.gold).toBe(before.gold + 20);
-    expect(after.copper).toBe(before.copper);
+    // ref: device/gold_consume_lotterys.json id=6 {idtreasure_type:7, param1:10}（5 抽序列中 treasureType 7 命中 1 次 → 元宝 +10；铜币 0 变动）
+    expect(Number(after.gold)).toBe(Number(before.gold) + 10);
+    expect(Number(after.copper)).toBe(Number(before.copper));
     const claims = await app.context.db.client.execute({
       sql: 'SELECT slot_key, source_table, period_key FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = ? ORDER BY slot_key',
       args: [guest.playerId, 'gold-lottery'],

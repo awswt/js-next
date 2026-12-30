@@ -371,6 +371,9 @@ export const Wp8ProgressionPackSchema = z
         tableCounts: z.record(z.string(), z.number().int().nonnegative()),
         missing: z.array(Wp8MissingTableSchema),
         missingFields: z.record(z.string(), z.array(z.string())),
+        // 旧 seed 沿用的 4 张 device 缺失表（真源待确认）
+        // ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-20
+        carried_from_previous_seed: z.array(z.string().min(1)),
       })
       .strict(),
     tables: Wp8ProgressionTablesSchema,

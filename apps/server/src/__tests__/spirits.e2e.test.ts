@@ -98,7 +98,8 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       });
       expectStatus(trainRes, 200);
       const trained = SpiritTrainResponseSchema.parse(trainRes.json());
-      expect(trained.gainedExp).toBeGreaterThanOrEqual(1800);
+      // ref: spirit_trainings.json type=1(仙果培养) exp_min=900
+      expect(trained.gainedExp).toBeGreaterThanOrEqual(900);
       expect(trained.levelsGained).toBeGreaterThanOrEqual(1);
       expect(trained.state.level).toBeGreaterThan(1);
       expect(trained.state.spiritFruit).toBe(29);
@@ -122,11 +123,12 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       expect(tierUp.tierUp).toBe(true);
       expect(tierUp.state.tier).toBe(2);
       expect(tierUp.state.level).toBe(1);
-      expect(tierUp.awards.some((award) => award.type === 'COPPER' && award.amount === 80000)).toBe(true);
+      // ref: spirit_beast_awards.json rank=2 money=40000
+      expect(tierUp.awards.some((award) => award.type === 'COPPER' && award.amount === 40000)).toBe(true);
       const stateAfterAward = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers })).json(),
       );
-      expect(stateAfterAward.player.copper - stateBeforeAward.player.copper).toBe(80000);
+      expect(stateAfterAward.player.copper - stateBeforeAward.player.copper).toBe(40000);
       expect(tierUp.state.beasts.find((beast) => beast.id === 2)?.unlocked).toBe(true);
 
       // 4. 切换出战灵兽（保留自身养成进度，不复制属性）
@@ -253,7 +255,7 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       expect(transformed.state.fruitInventory[2]).toBe(init.fruitInventory[2]! - 1);
       expect(transformed.state.fruitInventory[3]).toBe(init.fruitInventory[3]! + 1);
 
-      // 购买可学技能：价值 20 × 汇率 60 = 1200 铜钱
+      // 购买可学技能：ref: spirit_exchanges.json price=30（解码后汇率）→ 20 × 30 = 600 铜钱
       const buyCandidate = init.skillCatalog
         .filter((skill) => skill.buyable && !skill.owned && skill.comprehendLevel <= 1 && skill.price != null)
         .sort((a, b) => a.id - b.id)[0]!;
@@ -272,20 +274,34 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       const copperAfter = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers })).json(),
       ).player.copper;
-      expect(copperBefore - copperAfter).toBe((buyCandidate.price ?? 0) * 60);
+      expect(copperBefore - copperAfter).toBe((buyCandidate.price ?? 0) * 30);
 
-      // 精魄升级：确定性成功种子应使升级等级 +1，且蓝精魄 5 → 4
-      const upgradeRes = await app.inject({
+      // 不可升级技能：下一阶模板无 need_treasure_level（ref: spirit_skills.json id=163 该字段为空）应拒绝
+      const blockedUpgrade = await app.inject({
         method: 'POST',
         url: '/api/v1/spirits/skills/upgrade',
         headers: guest.headers,
         payload: { skillId: buyCandidate.id },
       });
+      expect(blockedUpgrade.statusCode).toBe(400);
+      expect(blockedUpgrade.json().code).toBe('PREREQUISITE_NOT_MET');
+
+      // 可升级链起点技能（ref: spirit_skills.json id=183 → next_id=184，need_treasure_level=1 → 蓝精魄 75）
+      await app.context.db.client.execute({
+        sql: "UPDATE player_spirit_state SET owned_skills_json = '[1,2,3,183]' WHERE player_id = ?",
+        args: [guest.playerId],
+      });
+      const upgradeRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/spirits/skills/upgrade',
+        headers: guest.headers,
+        payload: { skillId: 183 },
+      });
       expectStatus(upgradeRes, 200);
       const upgraded = SpiritMutationResponseSchema.parse(upgradeRes.json());
-      const upgradedSkill = upgraded.state.skillCatalog.find((skill) => skill.id === buyCandidate.id)!;
+      const upgradedSkill = upgraded.state.skillCatalog.find((skill) => skill.id === 183)!;
       expect(upgradedSkill.upgradeLevel).toBe(1);
-      expect(upgraded.state.treasures.find((item) => item.treasureType === 150)?.count).toBe(4);
+      expect(upgraded.state.treasures.find((item) => item.treasureType === 75)?.count).toBe(4);
 
       // 未解锁的高阶灵兽不可切换
       const lockedDeploy = await app.inject({

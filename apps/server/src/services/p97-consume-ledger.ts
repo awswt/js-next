@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import type { DbExecutor } from '../db/client.js';
 import { getP97MonetizationTables } from '../db/p97-monetization-events.schema.js';
@@ -83,7 +83,12 @@ export async function recordPlayerConsume(
     const rows = await tx
       .select({ amount: playerConsumeLedger.amount })
       .from(playerConsumeLedger)
-      .where(eq(playerConsumeLedger.playerId, playerId));
+      .where(
+        and(
+          eq(playerConsumeLedger.playerId, playerId),
+          eq(playerConsumeLedger.spendKind, 'gold'),
+        ),
+      );
     return {
       ...result,
       total: rows.reduce((sum, row) => sum + row.amount, 0),
@@ -100,6 +105,11 @@ export async function getPlayerConsumeTotalInTx(
   const rows = await tx
     .select({ amount: playerConsumeLedger.amount })
     .from(playerConsumeLedger)
-    .where(eq(playerConsumeLedger.playerId, playerId));
+    .where(
+      and(
+        eq(playerConsumeLedger.playerId, playerId),
+        eq(playerConsumeLedger.spendKind, 'gold'),
+      ),
+    );
   return rows.reduce((sum, row) => sum + row.amount, 0);
 }

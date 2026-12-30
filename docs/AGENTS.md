@@ -87,16 +87,23 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 
 ### 5.4 原版资产与逻辑检索路径（严格区分首选真源与只读对照）
 
+> **强制约束（2026-12-30 起生效，适用本仓全部 Agent 与子代理）**：凡需对比、核对、检索原版手游（`js-origin`）的玩法逻辑、配置表行值、文案、协议或界面条件，**一律先加载 `js-origin` skill 并按其工作流执行**：
+> - 先 `sem` 问关系（`sem table/ui/type/method/callers/callees/field/opcode/msg/enum/search`）→ 再 `Read` 目标函数 40～150 行原文核对；查行值/文案/协议用 `origin_query.py table/text/proto/code`。
+> - 脚本路径：`C:\Users\Administrator\.dsh\skills\js-origin\scripts\origin_query.py`，Python：`E:\google\workspace\js\.venv\Scripts\python.exe`。详见 skill 正文（含七条铁律：device JSON 已 ZigZag 解码禁止再 `*2`/`/2`、`premium_quest_news.json` 运行时键为 `premium_quest_new`、`post_load` 合并、`getTemplates` 易漏等）。
+> - **禁止**在 `js-origin` 或仓库根目录自写临时 Python/全仓 grep 脚本扫描原版数据来“自证”（`08_find.py --modules` 仅可作中文模块初筛）；禁止整读 `PremiumUI.cs` 这类近万行文件；禁止修改 `js-origin` 任何文件。派发子代理时，任务单必须明确写入本条约束。
+> - 早期按 `08_find.py` 示例执行仅作历史参考，与上条冲突时以上条为准。
+
 1. **首选原版逻辑与配置检索仓：`E:\google\workspace\js\js-origin`（优先使用）**
    - 包含完整反编译 C# 源码 `source/`（8,242 个 `.cs`）、Java 源码 `source-java/`（2,598 个 `.java`）、551 张设备热更与 APK 配置表 `extracted/tables/{device,apk}/*.json` 与 `tables.sqlite`、以及覆盖全部 551 张表的 38 玩法模块总索引 `MODULES.md`。
-   - 快速检索某个玩法的逻辑、产出、奖励、门槛与协议，直接运行统一检索工具：
+   - 快速检索某个玩法的逻辑、产出、奖励、门槛与协议，按上方强制约束优先用 `js-origin` skill 的 `origin_query.py`；`08_find.py` 仅可作中文模块初筛：
      ```powershell
      $py = 'E:\google\workspace\js\.venv\Scripts\python.exe'
-     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --modules 关键词
-     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --module <模块key>
-     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --table <表名>
-     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --code <英文类名或方法名>
-     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --proto <协议关键词>
+     $tool = 'C:\Users\Administrator\.dsh\skills\js-origin\scripts\origin_query.py'
+     & $py $tool sem table premium_quests
+     & $py $tool table premium_quests --id 1
+     & $py $tool text 强化石 --limit 5
+     & $py $tool proto ZhaoyunQuest
+     & $py E:\google\workspace\js\js-origin\scripts\08_find.py --modules 关键词   # 仅中文模块初筛
      ```
 2. **已烘焙美术与概念图对照仓：`E:\google\workspace\js\raw_assets`（全程只读，严禁改动）**
    - 保留已烘焙的 3D/动效资产（`original_motion_fx_baked/`）、概念图（`concept_art/`）与初次解包目录，仅用于美术管线对照参考；查找玩法逻辑、表结构与协议一律优先查 `js-origin`。

@@ -843,6 +843,39 @@ function makeStockEntries(templates: readonly { id: number }[], prefix: string, 
   }));
 }
 
+/** 解码版特殊日库存的 stockId 前缀标记；旧 seed 打出的库存为 `ms-…`。 */
+const SPECIAL_STOCK_PREFIX_V2 = 'ms2';
+
+/**
+ * ref: 审计 P1-2（WP7 解码种子存量兼容）— mysteryShopSpecialItemTemplates 解码后
+ * 行 id 为旧未解码值的 1/2（旧 2/4/… → 新 1/2/…），旧翻倍 id 2..168 与新 id 1..168
+ * 重叠无法逐条按合法性判定，因此以 stockId 前缀 `ms2-` 区分：新版本打出的库存已带标记
+ * 原样保留；未带标记的旧库存整批按 id/2 映射并回写为 `ms2-…`。
+ */
+function normalizeLegacySpecialStock(
+  entries: MysteryStockEntry[],
+  templates: Wp7TablesData['mysteryShopSpecialItemTemplates'],
+): { entries: MysteryStockEntry[]; changed: boolean } {
+  const validIds = new Set(templates.map((template) => template.id));
+  let changed = false;
+  const normalized = entries.map((entry) => {
+    if (entry.stockId.startsWith(`${SPECIAL_STOCK_PREFIX_V2}-`)) return entry;
+    // 仅迁移旧版 `ms-…` 形态；其他未知形态原样保留，避免反复除以 2
+    if (!entry.stockId.startsWith('ms-')) return entry;
+    const halved = entry.templateId % 2 === 0 ? entry.templateId / 2 : NaN;
+    if (Number.isInteger(halved) && validIds.has(halved)) {
+      changed = true;
+      return {
+        ...entry,
+        templateId: halved,
+        stockId: entry.stockId.replace(/^ms-/, `${SPECIAL_STOCK_PREFIX_V2}-`),
+      };
+    }
+    return entry;
+  });
+  return { entries: normalized, changed };
+}
+
 async function ensureMysteryState(
   ctx: AppContext,
   repos: Repositories,
@@ -854,6 +887,23 @@ async function ensureMysteryState(
   const existing = await repos.wp7.mystery.find(player.id);
   const vipLevel = ctx.vipConfig.calcLevelFromGrowth(player.vipGrowth);
   if (existing && existing.dateKey === dateKey) {
+    const normalized = normalizeLegacySpecialStock(
+      parseStockEntries(existing.specialStockJson),
+      seed.mysteryShopSpecialItemTemplates,
+    );
+    if (normalized.changed) {
+      await repos.wp7.mystery.upsert({
+        playerId: player.id,
+        dateKey: existing.dateKey,
+        refreshCount: existing.refreshCount,
+        rollSeed: existing.rollSeed,
+        specialDayOffset: existing.specialDayOffset,
+        stockJson: existing.stockJson,
+        specialStockJson: JSON.stringify(normalized.entries),
+        specialRollSeed: existing.specialRollSeed,
+        updatedAt: now,
+      });
+    }
     return {
       row: {
         dateKey: existing.dateKey,
@@ -863,7 +913,7 @@ async function ensureMysteryState(
         specialRollSeed: existing.specialRollSeed,
       },
       stock: parseStockEntries(existing.stockJson),
-      specialStock: parseStockEntries(existing.specialStockJson),
+      specialStock: normalized.entries,
     };
   }
 
@@ -883,7 +933,7 @@ async function ensureMysteryState(
       MYSTERY_SPECIAL_STOCK_SIZE,
       specialRollSeed,
     );
-    specialStock = makeStockEntries(specialPicked, 'ms', 0);
+    specialStock = makeStockEntries(specialPicked, SPECIAL_STOCK_PREFIX_V2, 0);
   }
   await repos.wp7.mystery.upsert({
     playerId: player.id,
@@ -1505,7 +1555,14 @@ async function buyMystery(
     if (quantity !== 1) throw appError('VALIDATION_ERROR', '神秘商店商品每次限购 1 件');
 
     const regular = state.stock.find((entry) => entry.stockId === stockId);
-    const special = regular ? undefined : state.specialStock.find((entry) => entry.stockId === stockId);
+    const migratedStockId = stockId.startsWith('ms-')
+      ? stockId.replace(/^ms-/, `${SPECIAL_STOCK_PREFIX_V2}-`)
+      : null;
+    const special = regular
+      ? undefined
+      : state.specialStock.find(
+          (entry) => entry.stockId === stockId || (migratedStockId !== null && entry.stockId === migratedStockId),
+        );
     const entry = regular ?? special;
     if (!entry) throw appError('NOT_FOUND', '神秘商店货架中不存在该商品（可能已刷新）', { offerId: body.offerId });
     if (entry.purchased) {
@@ -1843,7 +1900,7 @@ export async function activateMysterySpecialDay(
           specialRollSeed,
         },
         stock: state.stock,
-        specialStock: makeStockEntries(picked, 'ms', 0),
+        specialStock: makeStockEntries(picked, SPECIAL_STOCK_PREFIX_V2, 0),
       };
       await repos.wp7.mystery.upsert({
         playerId,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract WP15 protocol-only social tables from `_decoded_tables.pkl`.
+"""Extract WP15 protocol-only social tables from decoded device JSON.
 
 The script is intentionally read-only outside its output file and fully
 deterministic: running it twice produces byte-identical JSON (diff = 0).
@@ -8,13 +8,23 @@ deterministic: running it twice produces byte-identical JSON (diff = 0).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import pickle
 import sys
 from pathlib import Path
 from typing import Any
 
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    list_tables,
+    load_table,
+    resolve_origin_dir,
+    source_sha256,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_RELATIVE = Path("data/tables/seed/wp15-pvp-social.json")
@@ -50,17 +60,6 @@ BATTLE_VALUE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("devinestar_value", "divinestarValue"),
     ("battle_value", "battleValue"),
 )
-
-
-def default_input_path() -> Path:
-    candidates = (
-        REPO_ROOT / "raw_assets" / "_decoded_tables.pkl",
-        REPO_ROOT.parents[1] / "raw_assets" / "_decoded_tables.pkl",
-    )
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return candidates[0]
 
 
 def as_int(value: Any, fallback: int = 0) -> int:
@@ -201,17 +200,17 @@ def normalize_battle_values(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return normalized
 
 
-def build_payload(decoded: dict[str, Any], source_bytes: bytes) -> dict[str, Any]:
+def build_payload(decoded: dict[str, Any], source_sha256_hex: str) -> dict[str, Any]:
     missing = [name for name in TABLE_NAMES if name not in decoded]
     if missing:
-        raise KeyError(f"_decoded_tables.pkl 缺少目标表: {', '.join(missing)}")
+        raise KeyError(f"已解码 device JSON 缺少目标表: {', '.join(missing)}")
 
     table_counts = {name: len(decoded[name]) for name in TABLE_NAMES}
     return {
         "schemaVersion": 1,
         "meta": {
-            "sourceFile": "_decoded_tables.pkl",
-            "sourceSha256": hashlib.sha256(source_bytes).hexdigest(),
+            "sourceFile": SOURCE_LABEL,
+            "sourceSha256": source_sha256_hex,
             "tableCounts": table_counts,
         },
         "heroStatueBonuses": normalize_hero_statues(decoded["hero_statue_bonuss"]),
@@ -232,19 +231,25 @@ def build_payload(decoded: dict[str, Any], source_bytes: bytes) -> dict[str, Any
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=default_input_path(), help="path to _decoded_tables.pkl")
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=None,
+        help=f"已解码 device JSON 目录（默认 {SOURCE_LABEL}）",
+    )
     parser.add_argument("--output", type=Path, default=REPO_ROOT / OUTPUT_RELATIVE, help="output seed JSON path")
     parser.add_argument("--check", action="store_true", help="fail if the output file would change")
     args = parser.parse_args()
 
-    source_path = args.input.resolve()
     output_path = args.output.resolve()
-    source_bytes = source_path.read_bytes()
-    decoded = pickle.loads(source_bytes)
-    if not isinstance(decoded, dict):
-        raise TypeError("_decoded_tables.pkl 根对象必须为 dict")
+    origin = resolve_origin_dir(args.input)
+    available = set(list_tables(origin))
+    wanted = (*TABLE_NAMES, "armys", "army_templates", "general_templates")
+    decoded = {
+        name: load_table(name, origin) for name in wanted if name in available
+    }
 
-    payload = build_payload(decoded, source_bytes)
+    payload = build_payload(decoded, source_sha256(origin))
     output_text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     previous = output_path.read_text(encoding="utf-8") if output_path.exists() else None

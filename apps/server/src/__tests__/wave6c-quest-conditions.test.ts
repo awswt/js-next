@@ -98,7 +98,7 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         const raw = expectedFreshProgress[type];
         expect(raw, `type ${type} 缺少初始期望`).toBeDefined();
         for (const row of rows) {
-          // ref: 原版 quests.json 任务 target = ceil(condition_param1 / 2)（questTargetFromCondition 契约）
+          // ref: 已解码种子任务 target = condition_param1（questTargetFromCondition 契约，禁止 /2）
           const target = questTargetFromCondition(row.condition_param1);
           const found = view.quests.find((quest) => quest.id === String(row.id));
           expect(found?.progress, `快照推导 type=${type} quest=${row.id}`).toBe(
@@ -186,9 +186,9 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         );
       });
 
-      // ref: 原版 quests.json 2003/2006/3003 condition_type=39：
-      //      #2006「用1000历练向师门换取特训符。」、#2003「向师门捐献1000历练」、#3003「向国家捐献1000历练」；
-      //      condition_param1=2000 → target=ceil(2000/2)=1000；历练兑换比 1000 战魂 → 1 张特训符（wave6c-patrol.json trainingTalisman.exchange）
+      // ref: 已解码种子 data/tables/seed/quests-parity.json 任务 2003/2006/3003 condition_type=39、condition_param1=1000：
+      //      #2006「历练兑换」、#2003「捐献历练」、#3003「进贡历练」；目标值直接取 condition_param1=1000（禁止再 /2）；
+      //      历练兑换比 1000 战魂 → 1 张特训符（wave6c-patrol.json trainingTalisman.exchange）
       for (const id of [2003, 2006, 3003] as const) {
         const row = seedQuests.find((item) => item.id === id);
         expect(row?.condition_type).toBe(39);

@@ -107,7 +107,8 @@ describe('P9.7 WP16 限时特惠商店', () => {
       available: true,
       purchased: false,
       canAfford: true,
-      reward: { kind: 'CURRENCY', key: 'iron', amount: 10_000_000 },
+      // ref: js-origin/extracted/tables/device/shop_limit_items.json id=2493 (treasure_type=8, param1=5000000)
+      reward: { kind: 'PLAYER_EXP', key: 'exp', amount: 5_000_000 },
     });
 
     const buyRes = await app.inject({
@@ -124,18 +125,13 @@ describe('P9.7 WP16 限时特惠商店', () => {
       idempotentReplay: false,
       wallet: { gold: 9112, copper: 1500 },
       rewards: [
-        {
-          type: 'CURRENCY',
-          currencyId: 'iron',
-          currencyLabel: '铁',
-          amount: 10_000_000,
-        },
+        { type: 'PLAYER_EXP', amount: 5_000_000 },
       ],
     });
     const wallets = await app.context.db.withTransaction(async (tx) =>
       createWp7Repositories(tx).currencies.listByPlayer(auth.playerId),
     );
-    expect(wallets.iron).toBe(10_000_000);
+    expect(wallets.iron ?? 0).toBe(0);
     const consumedRows = await app.context.db.client.execute({
       sql: "SELECT amount, spend_kind, product_kind, product_ref_id, idempotency_key FROM player_consume_ledger WHERE player_id = ?",
       args: [auth.playerId],
@@ -160,9 +156,15 @@ describe('P9.7 WP16 限时特惠商店', () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: 'CURRENCY',
-          // Ch.03：法宝奖励改为实例类，不再以钱包货币 artifact 记账。
-          currencyId: 'instance:artifact',
-          amount: 4000,
+          // ref: consume_activity_bonuss.id=1 (treasure_type=18, param1=2000) → 声望×2000
+          currencyId: 'reputation',
+          amount: 2000,
+        }),
+        expect.objectContaining({
+          type: 'CURRENCY',
+          // ref: consume_activity_bonuss.id=2 (treasure_type=60, param0=2, param1=1) → 符石×1
+          currencyId: 'instance:rune',
+          amount: 1,
         }),
       ]),
     );

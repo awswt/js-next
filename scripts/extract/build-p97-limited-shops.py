@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministically extract Phase 9.7 WP16 limited-shop tables.
 
-The source ``raw_assets/_decoded_tables.pkl`` is strictly read-only.  This
+The source decoded device JSON (``js-origin/extracted/tables/device``) is strictly read-only.  This
 script emits the complete ``shop_limits`` (3,774 waves) and
 ``shop_limit_items`` (15,096 items) tables to
 ``data/tables/seed/p97-limited-shops.json`` in stable key order.
@@ -10,29 +10,28 @@ script emits the complete ``shop_limits`` (3,774 waves) and
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
-import pickle
+import sys
 from pathlib import Path
 from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lib.origin_tables import (  # noqa: E402
+    SOURCE_LABEL,
+    list_tables,
+    load_table,
+    resolve_origin_dir,
+    source_sha256,
+    table_exists,
+)
 
 
 JS_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = JS_ROOT / "data" / "tables" / "seed" / "p97-limited-shops.json"
 EXPECTED_COUNTS = {"shop_limits": 3774, "shop_limit_items": 15096}
-
-_PKL_CANDIDATES = [
-    Path(os.environ["P97_LIMITED_SHOPS_PKL"]) if os.environ.get("P97_LIMITED_SHOPS_PKL") else None,
-    JS_ROOT.parent / "raw_assets" / "_decoded_tables.pkl",
-    JS_ROOT.parents[1] / "raw_assets" / "_decoded_tables.pkl" if len(JS_ROOT.parents) > 1 else None,
-    Path(r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl"),
-]
-DEFAULT_SOURCE = next(
-    (candidate for candidate in _PKL_CANDIDATES if candidate and candidate.is_file()),
-    Path(r"E:\google\workspace\js\raw_assets\_decoded_tables.pkl"),
-)
-
 
 def _int(row: dict[str, Any], key: str, *, table: str, optional: bool = False) -> int | None:
     value = row.get(key)
@@ -118,13 +117,11 @@ def _normalize_items(rows: Any, limit_ids: set[int]) -> list[dict[str, int]]:
 
 
 def build_payload(source: Path) -> dict[str, Any]:
-    source_bytes = source.read_bytes()
-    decoded = pickle.loads(source_bytes)
-    if not isinstance(decoded, dict):
-        raise ValueError("decoded tables root must be a dict")
-    missing = [name for name in EXPECTED_COUNTS if name not in decoded]
+    origin = resolve_origin_dir(source)
+    missing = [name for name in EXPECTED_COUNTS if not table_exists(name, origin)]
     if missing:
-        raise ValueError(f"source pickle is missing required tables: {missing}")
+        raise ValueError(f"decoded device JSON is missing required tables: {missing}")
+    decoded = {name: load_table(name, origin) for name in EXPECTED_COUNTS}
 
     limits = _normalize_limits(decoded["shop_limits"])
     limit_ids = {row["id"] for row in limits}
@@ -157,12 +154,12 @@ def build_payload(source: Path) -> dict[str, Any]:
 
     return {
         "version": 1,
-        "source": "raw_assets/_decoded_tables.pkl",
+        "source": SOURCE_LABEL,
         "meta": {
             "wp": "WP16",
             "generator": "scripts/extract/build-p97-limited-shops.py",
-            "sourceTableCount": len(decoded),
-            "sourceSha256": hashlib.sha256(source_bytes).hexdigest(),
+            "sourceTableCount": len(list_tables(origin)),
+            "sourceSha256": source_sha256(origin),
             "requestedTableCount": 2,
             "extractedTableCount": 2,
             "rowTotal": sum(counts.values()),
@@ -187,7 +184,12 @@ def serialized(payload: dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pkl", type=Path, default=DEFAULT_SOURCE, help="decoded tables pickle")
+    parser.add_argument(
+        "--pkl",
+        type=Path,
+        default=None,
+        help=f"decoded device JSON dir (default {SOURCE_LABEL})",
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="seed JSON output")
     parser.add_argument(
         "--check",
@@ -196,7 +198,8 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    payload = build_payload(args.pkl.expanduser().resolve())
+    source = resolve_origin_dir(args.pkl.expanduser()) if args.pkl else resolve_origin_dir()
+    payload = build_payload(source)
     text = serialized(payload)
     output = args.output.expanduser().resolve()
     if args.check:

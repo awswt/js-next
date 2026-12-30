@@ -137,6 +137,81 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
     }
   });
 
+  it('condition_type 53 (爵位达成) completes for arena rank <= 10 and rejects rank 11', async () => {
+    // ref: device/quests.json id=46 {condition_type:53, condition_param1:10, name:'爵位达成'}（ZigZag 已解码，禁止再 /2）
+    // ref: device/quest_condition_types.json id=53 {name:'reach_rank', param1_name:'rank'}
+    // ref: 产品口径 2026-12-30：前 10 名即可达成（rank <= condition_param1=10）
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const blockedAuth = await registerPlayer(app, 'wp5_quest_rank_blocked');
+      const blockedHeaders = { authorization: `Bearer ${blockedAuth.token}` };
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).arena.upsert({
+          playerId: blockedAuth.playerId,
+          rank: 11,
+          defenseFormationJson: '[]',
+          combatPower: 0,
+          updatedAt: now,
+        });
+      });
+      const blockedRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: blockedHeaders });
+      expect(blockedRes.statusCode).toBe(200);
+      const blockedQuest = QuestsResponseSchema.parse(blockedRes.json()).quests.find((quest) => quest.id === '46');
+      // ref: 前 10 名边界外：rank=11 → progress=0 < target=10
+      expect(blockedQuest).toMatchObject({ progress: 0, target: 10, claimable: false, status: 'ACTIVE' });
+      const blockedClaim = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: blockedHeaders,
+        payload: {},
+      });
+      // ref: 未达门槛拒绝（未达 target=10）
+      expect(blockedClaim.statusCode).toBe(400);
+      expect(blockedClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+      const readyAuth = await registerPlayer(app, 'wp5_quest_rank_ready');
+      const readyHeaders = { authorization: `Bearer ${readyAuth.token}` };
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).arena.upsert({
+          playerId: readyAuth.playerId,
+          rank: 10,
+          defenseFormationJson: '[]',
+          combatPower: 0,
+          updatedAt: now,
+        });
+      });
+      const readyRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers: readyHeaders });
+      expect(readyRes.statusCode).toBe(200);
+      const readyQuest = QuestsResponseSchema.parse(readyRes.json()).quests.find((quest) => quest.id === '46');
+      // ref: 前 10 名边界：rank=10 → progress=10 = target=10，可领取
+      expect(readyQuest).toMatchObject({ progress: 10, target: 10, claimable: true, status: 'COMPLETE' });
+      const readyClaim = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: readyHeaders,
+        payload: {},
+      });
+      expect(readyClaim.statusCode).toBe(200);
+      expect(QuestClaimResponseSchema.parse(readyClaim.json()).quest).toMatchObject({
+        id: '46',
+        progress: 10,
+        target: 10,
+        claimed: true,
+      });
+      const duplicate = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/46/claim',
+        headers: readyHeaders,
+        payload: {},
+      });
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json().code).toBe('EVENT_ALREADY_CLAIMED');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('tracks 24 activity rows, scales six reward tracks and atomically claims four chest tiers', async () => {
     const now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);
@@ -150,7 +225,8 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       expect(empty.rewardTracks).toHaveLength(6);
       expect(empty.chests).toHaveLength(4);
       expect(empty.questTemplates).toHaveLength(21);
-      expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([20, 100, 160, 200]);
+      // ref: js-origin/extracted/tables/device/activity_ranks.json req = 10/50/80/100
+      expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([10, 50, 80, 100]);
 
       // Ch.67: the front-end self-report endpoint is retired; activity must
       // come from server-side gameplay accounting only.
@@ -193,10 +269,11 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       });
       expect(recordRes.statusCode).toBe(200);
       const recorded = ActivityResponseSchema.parse(recordRes.json());
-      expect(recorded.score).toBe(20);
+      // ref: activitys.id=14 cond_param=10（device 解码真值，单次记 10 分）
+      expect(recorded.score).toBe(10);
       expect(recorded.tasks.find((task) => task.id === '14')).toMatchObject({
         dailyCount: 1,
-        dailyPoints: 20,
+        dailyPoints: 10,
       });
       expect(recorded.rewardTracks.find((track) => track.id === '4')?.claimable).toBe(true);
       expect(recorded.chests.find((chest) => chest.id === '1')?.claimable).toBe(true);
@@ -237,13 +314,13 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       });
       expect(duplicateTrack.statusCode).toBe(409);
 
-      // Five 20-point events hit exactly 100 and unlock chest 2.
+      // Five 10-point events hit exactly 50 (ref: activitys.id=14 cond_param=10) and unlock chest 2 (req 50).
       for (let index = 0; index < 4; index += 1) {
         await recordActivity();
       }
       const hundredRes = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
       const hundred = ActivityResponseSchema.parse(hundredRes.json());
-      expect(hundred.score).toBe(100);
+      expect(hundred.score).toBe(50);
       expect(hundred.chests.find((chest) => chest.id === '2')?.claimable).toBe(true);
     } finally {
       await app.close();
@@ -261,15 +338,16 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const newbie = NewbieQuestsResponseSchema.parse(newbieRes.json());
       expect(newbie.quests).toHaveLength(22);
       expect(new Set(newbie.quests.map((quest) => quest.typeId)).size).toBeGreaterThanOrEqual(12);
-      expect(newbie.quests.find((quest) => quest.id === '2')?.typeName).toBe('升级星灵');
+      // ref: quests-parity.json newbieQuests id=2 → newbie_quest_type=2 → 装备武器
+      expect(newbie.quests.find((quest) => quest.id === '2')?.typeName).toBe('装备武器');
 
-      // id 34 is type 10 (build in the capital) and is immediately satisfiable.
-      const firstClaimable = newbie.quests.find((quest) => quest.id === '34');
+      // ref: newbie_quests.json idnewbie_quest=17 → newbie_quest_type=10（主城建设），初始即有主城建筑可领
+      const firstClaimable = newbie.quests.find((quest) => quest.id === '17');
       expect(firstClaimable?.claimable).toBe(true);
 
       const newbieClaimRes = await app.inject({
         method: 'POST',
-        url: '/api/v1/newbie-quests/34/claim',
+        url: '/api/v1/newbie-quests/17/claim',
         headers,
         payload: {},
       });
@@ -282,7 +360,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
         method: 'POST',
         url: '/api/v1/newbie-quests',
         headers,
-        payload: { questId: '34' },
+        payload: { questId: '17' },
       });
       expect(duplicateNewbie.statusCode).toBe(409);
 

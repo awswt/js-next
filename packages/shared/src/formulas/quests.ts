@@ -9,8 +9,10 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 export const EMERGENCY_REFRESH_HOURS = [8, 12, 17, 21] as const;
-export const ACTIVITY_CHEST_SCORE_CAP = 200;
-export const ACTIVITY_BASE_LEVEL_RATE = 200;
+// ref: js-origin/extracted/tables/device/activity_ranks.json（4 档 req=10/50/80/100）
+// & device/activity_rewardrates.json（1..14 级 rate=100）& ActivityUI.cs:323-325（rate / 100）
+export const ACTIVITY_CHEST_SCORE_CAP = 100;
+export const ACTIVITY_BASE_LEVEL_RATE = 100;
 
 export function utcDateKey(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 10);
@@ -95,8 +97,9 @@ export function questPeriodKey(
   return 'ONCE';
 }
 
+/** 任务目标值直接取已解码的 condition_param1（ZigZag 已在数据源解码，禁止再 /2）。 */
 export function questTargetFromCondition(conditionParam1: number | undefined | null): number {
-  return Math.max(1, Math.ceil((conditionParam1 ?? 2) / 2));
+  return Math.max(1, Math.floor(conditionParam1 ?? 1));
 }
 
 export function newbieQuestTarget(row: Pick<NewbieQuestRow, 'newbie_quest_type' | 'param0'>): number {

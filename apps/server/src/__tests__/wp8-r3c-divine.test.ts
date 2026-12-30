@@ -366,10 +366,11 @@ describe('Wave R3-C Ch.20–22 神将线真实战斗与配置驱动', () => {
     });
     const beforeNode = skill.state.player.combatPower;
     const node = await action(app, headers, '/api/v1/p7/divine-general/star', { nodeId: '2' });
-    expect(node.result).toMatchObject({ nodeId: '2', skillPointsSpent: 100, skillPoints: 0 });
+    // ref: device/divine_general_stars.json id=2 {skill_point:50, value:100, spec:"spec_leadership", desc:12002}；兑换得 100 点 → 余 50
+    expect(node.result).toMatchObject({ nodeId: '2', skillPointsSpent: 50, skillPoints: 50 });
     expect(node.result.bonus).toBeDefined();
     expect(node.state.divineGeneral.ownedNodeIds).toContain('2');
-    expect(node.state.divineGeneral.skillPoints).toBe(0);
+    expect(node.state.divineGeneral.skillPoints).toBe(50);
     expect(node.state.player.combatPower).toBeGreaterThan(beforeNode);
 
     const duplicate = await app.inject({
@@ -382,7 +383,9 @@ describe('Wave R3-C Ch.20–22 神将线真实战斗与配置驱动', () => {
 
     // 技能点不足节点：从状态配置（非硬编码 id）中挑一个买不起的节点。
     const expensive = node.state.divineGeneral.nodes.find(
-      (item) => !node.state.divineGeneral.ownedNodeIds.includes(item.id) && item.skillPointCost > 0,
+      (item) =>
+        !node.state.divineGeneral.ownedNodeIds.includes(item.id) &&
+        item.skillPointCost > node.state.divineGeneral.skillPoints,
     );
     expect(expensive).toBeDefined();
     const noPoints = await app.inject({
@@ -403,7 +406,7 @@ describe('Wave R3-C Ch.20–22 神将线真实战斗与配置驱动', () => {
     expect(noSoul.statusCode).toBe(400);
     const final = await readState(app, headers);
     expect(final.divineGeneral.soul).toBe(1);
-    expect(final.divineGeneral.skillPoints).toBe(0);
+    expect(final.divineGeneral.skillPoints).toBe(50);
     expect(final.divineGeneral.ownedNodeIds).toEqual(['2']);
   });
 });
