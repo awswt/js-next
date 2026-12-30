@@ -22,8 +22,11 @@ import {
   Wp13NationBattleRequestSchema,
   Wp13NationCardCraftRequestSchema,
   Wp13NationCardUseRequestSchema,
+  Wp13NationFameDrawRequestSchema,
+  Wp13NationFameStartRequestSchema,
   Wp13NationGarrisonRequestSchema,
   Wp13NationMarchRequestSchema,
+  Wp13NationPhantomSummonRequestSchema,
   Wp13PointRaceChallengeRequestSchema,
   Wp13TeamfightCommandRequestSchema,
   Wp13TeamfightShopBuyRequestSchema,
@@ -90,6 +93,13 @@ import {
   upgradeGuildTech,
   useNationCard,
 } from '../services/wp13-guild-nation.js';
+import {
+  drawNationFameLottery,
+  getNationFameState,
+  getNationPhantomState,
+  startNationFameLottery,
+  summonNationPhantom,
+} from '../services/wp13-nation-subsystems.js';
 
 const GuildIdParamsSchema = z.object({ guildId: z.string().min(1).max(128) });
 const PlayerIdParamsSchema = z.object({ playerId: z.string().min(1).max(128) });
@@ -240,6 +250,29 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
     const params = parseInput(CityParamsSchema, request.params);
     parseInput(EmptyBodySchema, request.body ?? {});
     return settleNationCity(ctx, auth.playerId, params.cityId);
+  });
+  app.get('/wp13/nation/fame/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getNationFameState(ctx, auth.playerId);
+  });
+  app.post('/wp13/nation/fame/start', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13NationFameStartRequestSchema, request.body ?? {});
+    return startNationFameLottery(ctx, auth.playerId, body.chestId);
+  });
+  app.post('/wp13/nation/fame/draw', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13NationFameDrawRequestSchema, request.body ?? {});
+    return drawNationFameLottery(ctx, auth.playerId, body.removecards, body.n);
+  });
+  app.get('/wp13/nation/phantoms', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getNationPhantomState(ctx, auth.playerId);
+  });
+  app.post('/wp13/nation/phantoms/summon', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13NationPhantomSummonRequestSchema, request.body ?? {});
+    return summonNationPhantom(ctx, auth.playerId, body.cityId);
   });
 
   /* ------------------------------ 天梯 ----------------------------------- */

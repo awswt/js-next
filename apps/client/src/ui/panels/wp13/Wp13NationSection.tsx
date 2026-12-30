@@ -12,6 +12,7 @@ import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
 import { openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
+import { Wp13NationFamePanel, Wp13NationPhantomPanel } from './Wp13NationSubsystems';
 
 export function Wp13NationSection({
   initialState,
@@ -28,6 +29,7 @@ export function Wp13NationSection({
   const [busy, setBusy] = useState<string | null>(null);
   const [lastBattle, setLastBattle] = useState<Wp13NationBattleResponse | null>(null);
   const [selectedCards, setSelectedCards] = useState<number[]>([]);
+  const [tab, setTab] = useState<'map' | 'fame' | 'phantom'>('map');
 
   const load = async () => {
     try {
@@ -190,6 +192,37 @@ export function Wp13NationSection({
 
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-nation-section">
+      <div className="mb-3 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="国战子系统">
+        {(
+          [
+            { id: 'map', label: '国战地图' },
+            { id: 'fame', label: '国家荣耀' },
+            { id: 'phantom', label: '幻影部队' },
+          ] as const
+        ).map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.id}
+            onClick={() => setTab(entry.id)}
+            className={`rounded-lg border px-3 py-1.5 text-[12px] ${
+              tab === entry.id
+                ? 'border-gold-200/70 bg-gold-300/20 text-gold-100'
+                : 'border-white/10 bg-white/[0.03] text-mist-300'
+            }`}
+            data-testid={`wp13-nation-tab-${entry.id}`}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'fame' ? (
+        <Wp13NationFamePanel />
+      ) : tab === 'phantom' ? (
+        <Wp13NationPhantomPanel />
+      ) : (
+        <>
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Wp13Stat label="国战赛季" value={state.seasonKey} hint={state.map.name} />
         <Wp13Stat label="我的战功" value={formatNumber(state.myContribution)} />
@@ -474,6 +507,8 @@ export function Wp13NationSection({
           </section>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

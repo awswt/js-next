@@ -33,8 +33,13 @@ import {
   Wp13NationBattleResponseSchema,
   Wp13NationCardCraftResponseSchema,
   Wp13NationCardUseResponseSchema,
+  Wp13NationFameDrawResponseSchema,
+  Wp13NationFameStartResponseSchema,
+  Wp13NationFameStateResponseSchema,
   Wp13NationGarrisonResponseSchema,
   Wp13NationMarchResponseSchema,
+  Wp13NationPhantomStateResponseSchema,
+  Wp13NationPhantomSummonResponseSchema,
   Wp13NationStateResponseSchema,
   Wp13PointRaceChallengeResponseSchema,
   Wp13PointRaceClaimResponseSchema,
@@ -175,6 +180,28 @@ export const wp13Api = {
       method: 'POST',
       body: cityId === undefined ? {} : { cityId },
       schema: Wp13NationCardUseResponseSchema,
+    }),
+  nationFameState: () =>
+    apiRequest('/wp13/nation/fame/state', { schema: Wp13NationFameStateResponseSchema }),
+  nationFameStart: (chestId: number) =>
+    apiRequest('/wp13/nation/fame/start', {
+      method: 'POST',
+      body: { chestId },
+      schema: Wp13NationFameStartResponseSchema,
+    }),
+  nationFameDraw: (removecards: number[], n: number) =>
+    apiRequest('/wp13/nation/fame/draw', {
+      method: 'POST',
+      body: { removecards, n },
+      schema: Wp13NationFameDrawResponseSchema,
+    }),
+  nationPhantomState: () =>
+    apiRequest('/wp13/nation/phantoms', { schema: Wp13NationPhantomStateResponseSchema }),
+  nationPhantomSummon: (cityId: number) =>
+    apiRequest('/wp13/nation/phantoms/summon', {
+      method: 'POST',
+      body: { cityId },
+      schema: Wp13NationPhantomSummonResponseSchema,
     }),
 
   ladderState: () =>
