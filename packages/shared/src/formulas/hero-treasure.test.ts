@@ -10,13 +10,13 @@ import {
 } from './hero-treasure.js';
 
 describe('hero-treasure 共享公式', () => {
-  it('常量与 ZigZag 行解码还原 device/hero_shops 真值', () => {
+  it('常量与行映射对齐 device/hero_shops 已解码真值（数据层 ZigZag 解码，运行时不再二次解码）', () => {
     expect(HERO_TREASURE_EXPECTED_COUNT).toBe(100); // ref: hero_shops 共 100 行
-    // ref: js-origin device/hero_shops.json id=1,2,3
-    expect(decodeHeroTreasureShopRow({ id: 1, treasure_type: 54, param0: 14, param1: 86, open_time: 3, cost: 1, quality: 5 })).toEqual({
+    // ref: js-origin/extracted/tables/device/hero_shops.json id=1,2,3（已 ZigZag 解码：param0=7/263/519, param1=43）
+    expect(decodeHeroTreasureShopRow({ id: 1, treasure_type: 54, param0: 7, param1: 43, open_time: 3, cost: 1, quality: 5 })).toEqual({
       id: 1, treasureType: 54, param0: 7, param1: 43, openTime: 3, cost: 1, quality: 5,
     });
-    expect(decodeHeroTreasureShopRow({ id: 2, treasure_type: 54, param0: 526, param1: 86, open_time: 4, cost: 1, quality: 5, twomonth_time: 1371225600 })).toMatchObject({
+    expect(decodeHeroTreasureShopRow({ id: 2, treasure_type: 54, param0: 263, param1: 43, open_time: 4, cost: 1, quality: 5, twomonth_time: 1371225600 })).toMatchObject({
       param0: 263, param1: 43, twomonthTime: 1371225600,
     });
   });

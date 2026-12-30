@@ -54,23 +54,22 @@ export interface HeroTreasureAvailabilityOptions {
   purchasedIds: ReadonlySet<number> | readonly number[];
 }
 
-/** 原表 param0/param1 在 seed 中为 ZigZag 编码态；解码还原为 device 真值（如 14→7、526→263）。 */
-export function decodeHeroTreasureZigZag(value: number): number {
-  return (value >>> 1) ^ -(value & 1);
-}
-
 function toNumber(value: unknown, fallback = 0): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;
 }
 
-/** 将 seed 的 hero_shops 原始行解码并统一为 camelCase 视图。 */
+/**
+ * 将 seed 的 hero_shops 行统一为 camelCase 视图。
+ * param0/param1 已由 scripts/extract/build-wp13-guild.py 在数据层 ZigZag 解码，
+ * 与 js-origin device/hero_shops.json 真值一致，运行时禁止再解码。
+ */
 export function decodeHeroTreasureShopRow(raw: Record<string, unknown>): HeroTreasureShopRow {
   const row: HeroTreasureShopRow = {
     id: toNumber(raw.id),
     treasureType: toNumber(raw.treasure_type),
-    param0: decodeHeroTreasureZigZag(toNumber(raw.param0)),
-    param1: decodeHeroTreasureZigZag(toNumber(raw.param1)),
+    param0: toNumber(raw.param0),
+    param1: toNumber(raw.param1),
     openTime: toNumber(raw.open_time),
     cost: toNumber(raw.cost),
     quality: toNumber(raw.quality),

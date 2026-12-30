@@ -281,6 +281,35 @@ def _group_table_map() -> tuple[dict[str, tuple[str, ...]], list[str], list[str]
     return groups, actual, read_through
 
 
+# 原版 device/hero_shops.json 已由 js-origin 的 07_decode_tables.py 做 ZigZag 解码，
+# 但 raw_assets/_decoded_tables.pkl 里 hero_shops 的 param0/param1 仍是编码态（如 14/86）。
+# 数据层统一还原为 device 真值（7/43），运行时不再二次解码。
+ZIGZAG_ENCODED_FIELDS: dict[str, tuple[str, ...]] = {
+    "hero_shops": ("param0", "param1"),
+}
+
+
+def _zigzag_decode(value: Any) -> Any:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return value
+    return (value >> 1) ^ -(value & 1)
+
+
+def _decode_zigzag_fields(name: str, rows: list[Any]) -> list[Any]:
+    fields = ZIGZAG_ENCODED_FIELDS.get(name)
+    if not fields:
+        return rows
+    decoded: list[Any] = []
+    for row in rows:
+        if isinstance(row, dict):
+            row = dict(row)
+            for field in fields:
+                if field in row:
+                    row[field] = _zigzag_decode(row[field])
+        decoded.append(row)
+    return decoded
+
+
 def build_payload(source: Path) -> dict[str, Any]:
     raw_bytes = source.read_bytes()
     tables = pickle.loads(raw_bytes)
@@ -300,7 +329,7 @@ def build_payload(source: Path) -> dict[str, Any]:
         rows = tables[name]
         if not isinstance(rows, list):
             raise TypeError(f"表 {name} 不是 list")
-        payload_tables[name] = _sort_rows(rows)
+        payload_tables[name] = _decode_zigzag_fields(name, _sort_rows(rows))
         table_counts[name] = len(rows)
 
     group_tables = {
@@ -338,6 +367,9 @@ def build_payload(source: Path) -> dict[str, Any]:
                 "ownerNote": "WP13 数据归属，WP15 执行面板按只读契约消费",
             },
             "protocolOnly": PROTOCOL_ONLY,
+            "zigzagDecodedFields": {
+                name: list(fields) for name, fields in sorted(ZIGZAG_ENCODED_FIELDS.items())
+            },
         },
         "tables": payload_tables,
     }
