@@ -24,7 +24,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { questsApi } from '../../net/quests-mail-api';
-import { formatMonthDayTime, formatRewards, formatTimeOfDay } from '../../lib/format';
+import { formatDurationText, formatMonthDayTime, formatReward, formatRewards, formatTimeOfDay } from '../../lib/format';
 import { SealButton, StageShell, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 
@@ -144,6 +144,7 @@ export function WelfarePanel() {
   const [titlesData, setTitlesData] = useState<TitlesResponse | null>(null);
   const [questError, setQuestError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [activityQuestDay, setActivityQuestDay] = useState<1 | 2 | 3>(1);
 
   const loadWelfare = () => {
     setWelfareError(false);
@@ -172,6 +173,23 @@ export function WelfarePanel() {
 
   useEffect(loadWelfare, []);
   useEffect(loadQuestData, []);
+
+  const handleActivityQuestTemplateClaim = async (id: number) => {
+    if (busy) return;
+    setBusy(`activity-quest-template:${id}`);
+    try {
+      const response = await questsApi.claimActivityQuestTemplate(id);
+      setActivityData((previous) =>
+        previous ? { ...previous, activityQuests: response.activityQuests } : previous,
+      );
+      applySnapshot(response.playerState);
+      pushToast({ tone: 'reward', title: '活跃任务奖励已领取', message: formatRewards(response.rewards) });
+    } catch {
+      // http 层已提示
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const doCheckin = async () => {
     if (busy || pendingCheckin) return;
@@ -735,21 +753,72 @@ export function WelfarePanel() {
                       </div>
                     </section>
 
-                    <section>
-                      <h3 className="mb-1.5 text-[13px] font-semibold text-gold-100">
-                        活跃任务模板 · {activityData.questTemplates.length} 项
-                      </h3>
-                      <div className="flex flex-wrap gap-1.5">
-                        {activityData.questTemplates.map((template) => (
-                          <span
-                            key={template.id}
-                            className="rounded-full border border-gold-300/14 bg-white/[0.03] px-2.5 py-1 text-[12px] text-mist-300"
-                          >
-                            {template.tips} · {template.needClearTimes}次
-                          </span>
-                        ))}
-                      </div>
-                    </section>
+                    {activityData.activityQuests ? (
+                      <section data-testid="welfare-activity-quests" className="rounded-lg border border-gold-300/15 bg-white/[0.02] p-3">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-[13px] font-semibold text-gold-100">活跃任务</h3>
+                          {(() => {
+                            const currentBatch =
+                              activityData.activityQuests.batches.find(
+                                (batch) => batch.deadlineAt > 0 && batch.remainingSeconds > 0,
+                              ) ?? activityData.activityQuests.batches[activityData.activityQuests.batches.length - 1];
+                            return currentBatch ? (
+                              <span className="text-[11px] text-mist-300">
+                                当前第 {currentBatch.dayIndex} 批 · 剩余 {formatDurationText(currentBatch.remainingSeconds)}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                          {activityData.activityQuests.batches.map((batch) => (
+                            <button
+                              key={batch.dayIndex}
+                              type="button"
+                              onClick={() => setActivityQuestDay(batch.dayIndex)}
+                              className={`rounded-md border px-2.5 py-1 text-[12px] ${activityQuestDay === batch.dayIndex ? 'border-gold-300/60 bg-gold-400/15 text-gold-100' : 'border-gold-300/15 text-mist-300'}`}
+                            >
+                              第 {batch.dayIndex} 批（{batch.settledCount}/{batch.requiredCount}）
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          {activityData.activityQuests.items
+                            .filter((item) => item.dayIndex === activityQuestDay)
+                            .map((item) => {
+                              const isBatchBonus = item.id === 19 || item.id === 20 || item.id === 21;
+                              const displayTarget = item.id === 5 || item.id === 7 || item.id === 13 ? 99 : item.needClearTimes;
+                              const progressText = isBatchBonus
+                                ? '完成本批全部任务后领取 100 金钻'
+                                : `${Math.min(item.progress, displayTarget)}/${displayTarget}`;
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gold-300/10 bg-black/20 px-2.5 py-2"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[12px] font-medium text-gold-100">{item.tips}</div>
+                                    {item.descText ? (
+                                      <div className="mt-0.5 text-[11px] text-mist-300">{item.descText}</div>
+                                    ) : null}
+                                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-mist-200">
+                                      <span>{progressText}</span>
+                                      {item.reward ? <span>· {formatReward(item.reward)}</span> : null}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={!item.claimable || busy !== null}
+                                    onClick={() => void handleActivityQuestTemplateClaim(item.id)}
+                                    className={`rounded-md border px-2.5 py-1 text-[12px] ${item.claimable ? 'border-gold-300/60 bg-gold-400/20 text-gold-100' : 'border-gold-300/15 text-mist-400 opacity-70'}`}
+                                  >
+                                    {item.claimed ? '已领取' : item.claimable ? '领取' : '未完成'}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </section>
+                    ) : null}
                   </>
                 )}
               </div>
