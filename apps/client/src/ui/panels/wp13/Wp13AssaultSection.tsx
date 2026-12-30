@@ -15,6 +15,7 @@ import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
 import { openReportReplay } from '../wp15/Wp15Shared';
+import { Wp13AssaultShopPanel } from './Wp13AssaultShopPanel';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
 const ASSAULT_FORMATION_SIZE = 8;
@@ -155,6 +156,7 @@ export function Wp13AssaultSection({
   const snapshot = subscribedSnapshot ?? usePlayerStore.getState().snapshot;
   const syncedPlayerIdRef = useRef<string | null>(snapshot?.player?.id ?? null);
   const [state, setState] = useState<Wp13AssaultStateResponse | null>(initialState ?? null);
+  const [activeTab, setActiveTab] = useState<'war' | 'shop'>('war');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     initialState ? 'ready' : 'loading',
   );
@@ -337,6 +339,34 @@ export function Wp13AssaultSection({
 
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-assault-section">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2" role="tablist" aria-label="强袭功能">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'war'}
+            data-testid="wp13-assault-tab-war"
+            className={activeTab === 'war' ? 'rounded border border-gold-400 px-3 py-1 text-xs text-gold-200' : 'rounded border border-mist-700 px-3 py-1 text-xs text-mist-300'}
+            onClick={() => setActiveTab('war')}
+          >
+            要塞征讨
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'shop'}
+            data-testid="wp13-assault-tab-shop"
+            className={activeTab === 'shop' ? 'rounded border border-gold-400 px-3 py-1 text-xs text-gold-200' : 'rounded border border-mist-700 px-3 py-1 text-xs text-mist-300'}
+            onClick={() => setActiveTab('shop')}
+          >
+            强袭商店
+          </button>
+        </div>
+      </div>
+      {activeTab === 'shop' ? (
+        <Wp13AssaultShopPanel />
+      ) : (
+      <>
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Wp13Stat label="最高解锁" value={`第 ${state.profile.maxLevel} 层`} hint={`${state.seasonKey}`} />
         <Wp13Stat label="累计积分" value={formatNumber(state.profile.score)} />
@@ -681,6 +711,8 @@ export function Wp13AssaultSection({
           </section>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

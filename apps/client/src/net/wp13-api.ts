@@ -9,6 +9,8 @@ import {
   Wp13AssaultRefreshResponseSchema,
   Wp13AssaultReviveResponseSchema,
   Wp13AssaultStateResponseSchema,
+  Wp13AssaultShopBuyResponseSchema,
+  Wp13AssaultShopStateResponseSchema,
   Wp13BrawlClaimResponseSchema,
   Wp13BrawlFightResponseSchema,
   Wp13BrawlHeartenResponseSchema,
@@ -48,6 +50,7 @@ import {
   Wp13TeamfightStateResponseSchema,
   Wp13UpgradeTechResponseSchema,
   type Wp13AssaultBattleRequest,
+  type Wp13AssaultShopBuyRequest,
   type Wp13CreateGuildRequest,
   type Wp13CraftSignupRequest,
   type Wp13CraftSupportRequest,
@@ -221,6 +224,20 @@ export const wp13Api = {
 
   assaultState: () =>
     apiRequest('/wp13/assault/state', { schema: Wp13AssaultStateResponseSchema }),
+  assaultShopState: () =>
+    apiRequest('/wp13/assault/shop', { schema: Wp13AssaultShopStateResponseSchema }),
+  assaultShopBuy: (
+    itemId: number,
+    count: 1 | 10 = 1,
+    requestId?: string,
+  ) => {
+    const body: Wp13AssaultShopBuyRequest = requestId ? { itemId, count, requestId } : { itemId, count };
+    return apiRequest('/wp13/assault/shop/buy', {
+      method: 'POST',
+      body,
+      schema: Wp13AssaultShopBuyResponseSchema,
+    });
+  },
   assaultBattle: (
     level: number,
     options: Pick<Wp13AssaultBattleRequest, 'requestId' | 'formation'> = {},

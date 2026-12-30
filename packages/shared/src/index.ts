@@ -117,3 +117,5 @@ export * from './formulas/wave7-anti-addiction.js';
 export * from './schemas/orange-fairy.js';
 export * from './schemas/hero-treasure.schema.js';
 export * from './formulas/hero-treasure.js';
+export * from './schemas/assault-shop.schema.js';
+export * from './formulas/wp13-assault-shop.js';
