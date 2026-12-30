@@ -45,6 +45,53 @@ function statements(dialect: DatabaseHandle['dialect']): string[] {
       updated_at ${big} NOT NULL,
       PRIMARY KEY (player_id, season_key, date_key, event_id)
     )`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_nation_fame_sessions (
+      id TEXT PRIMARY KEY,
+      player_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      chest_id INTEGER NOT NULL,
+      slots_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at ${big} NOT NULL,
+      updated_at ${big} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_nation_fame_fragments (
+      player_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      item_id INTEGER NOT NULL,
+      fragment_num INTEGER NOT NULL DEFAULT 0,
+      fragment_max INTEGER NOT NULL DEFAULT 0,
+      finished INTEGER NOT NULL DEFAULT 0,
+      updated_at ${big} NOT NULL,
+      PRIMARY KEY (player_id, season_key, item_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_nation_phantom_state (
+      player_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      phantom_times INTEGER NOT NULL DEFAULT 0,
+      next_phantom_time ${big} NOT NULL DEFAULT 0,
+      updated_at ${big} NOT NULL,
+      PRIMARY KEY (player_id, season_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_nation_phantoms (
+      id TEXT PRIMARY KEY,
+      owner_player_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      city_id INTEGER NOT NULL,
+      phantom_times_before INTEGER NOT NULL DEFAULT 0,
+      created_at ${big} NOT NULL,
+      expires_at ${big} NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active'
+    )`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_nation_event_bonus_claims (
+      player_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      date_key TEXT NOT NULL,
+      event_id INTEGER NOT NULL,
+      bonus_id INTEGER NOT NULL,
+      created_at ${big} NOT NULL,
+      PRIMARY KEY (player_id, season_key, date_key, event_id, bonus_id)
+    )`,
   ];
 }
 

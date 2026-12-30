@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { BattleReportSchema } from '../battle/types.js';
 import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './api.schema.js';
+import { RewardSchema } from './tables.schema.js';
 
 const Id = z.string().min(1).max(128);
 const NonNegInt = z.number().int().min(0);
@@ -309,6 +310,9 @@ export const Wp13NationStateResponseSchema = z.object({
   myWins: NonNegInt,
   myLosses: NonNegInt,
   ownedCityCount: NonNegInt,
+  cardSets: z
+    .array(z.object({ setId: PosInt, cardIds: z.array(PosInt) }).strict())
+    .optional(),
 });
 export type Wp13NationStateResponse = z.infer<typeof Wp13NationStateResponseSchema>;
 
@@ -333,6 +337,8 @@ export const Wp13NationBattleResponseSchema = z.object({
   usedCards: z.array(PosInt).optional(),
   battleReport: BattleReportSchema.optional(),
   replayId: Id.optional(),
+  eventBonusContribution: NonNegInt.optional(),
+  eventBonusReputation: NonNegInt.optional(),
   playerState: PlayerStateResponseSchema,
 });
 export type Wp13NationBattleResponse = z.infer<typeof Wp13NationBattleResponseSchema>;
@@ -402,6 +408,161 @@ export const Wp13NationGarrisonResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type Wp13NationGarrisonResponse = z.infer<typeof Wp13NationGarrisonResponseSchema>;
+
+/* ------------------------- 国家荣耀抽卡（FameHallUI） --------------------- */
+
+export const Wp13NationFameItemSchema = z.object({
+  id: PosInt,
+  idChest: PosInt,
+  param0: NonNegInt,
+  param1: NonNegInt,
+  treasureType: NonNegInt,
+  fragment: NonNegInt,
+  fragmentMax: NonNegInt,
+  isWhole: z.boolean(),
+  isSpecial: z.boolean(),
+  isReserve: z.boolean(),
+  isVisible: z.boolean(),
+  weight: NonNegInt,
+  quality: NonNegInt,
+  fragmentNum: NonNegInt.optional(),
+  finished: z.boolean().optional(),
+});
+export type Wp13NationFameItem = z.infer<typeof Wp13NationFameItemSchema>;
+
+export const Wp13NationFameChestSchema = z.object({
+  id: PosInt,
+  cost: NonNegInt,
+  requireRank: NonNegInt,
+  desc: NonNegInt,
+  isOpen: z.boolean(),
+  unlocked: z.boolean(),
+  items: z.array(Wp13NationFameItemSchema),
+});
+export type Wp13NationFameChest = z.infer<typeof Wp13NationFameChestSchema>;
+
+export const Wp13NationFameSlotSchema = z.object({
+  slot: z.number().int().min(1).max(9),
+  itemId: PosInt,
+  quality: NonNegInt,
+  isWhole: z.boolean(),
+  param0: NonNegInt,
+  param1: NonNegInt,
+  treasureType: NonNegInt,
+  fragment: NonNegInt,
+  fragmentMax: NonNegInt,
+});
+export type Wp13NationFameSlot = z.infer<typeof Wp13NationFameSlotSchema>;
+
+export const Wp13NationFameStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  dateKey: z.string().min(1),
+  reputation: NonNegInt,
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  chests: z.array(Wp13NationFameChestSchema),
+  removeCosts: z.array(z.object({ count: NonNegInt, cost: NonNegInt }).strict()),
+  fragments: z.array(
+    z
+      .object({
+        itemId: PosInt,
+        fragmentNum: NonNegInt,
+        fragmentMax: NonNegInt,
+        finished: z.boolean(),
+      })
+      .strict(),
+  ),
+  session: z
+    .object({ chestId: PosInt, cards: z.array(Wp13NationFameSlotSchema) })
+    .nullable(),
+});
+export type Wp13NationFameStateResponse = z.infer<typeof Wp13NationFameStateResponseSchema>;
+
+export const Wp13NationFameStartRequestSchema = z
+  .object({ chestId: PosInt })
+  .strict();
+export type Wp13NationFameStartRequest = z.infer<typeof Wp13NationFameStartRequestSchema>;
+
+export const Wp13NationFameStartResponseSchema = z.object({
+  chestId: PosInt,
+  cost: NonNegInt,
+  items: z.array(Wp13NationFameSlotSchema),
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationFameStartResponse = z.infer<typeof Wp13NationFameStartResponseSchema>;
+
+export const Wp13NationFameDrawRequestSchema = z
+  .object({
+    removecards: z.array(z.number().int().min(1).max(9)).max(9),
+    n: z.number().int().min(-1).max(9),
+  })
+  .strict();
+export type Wp13NationFameDrawRequest = z.infer<typeof Wp13NationFameDrawRequestSchema>;
+
+export const Wp13NationFameDrawResponseSchema = z.object({
+  slot: z.number().int().min(1).max(9),
+  itemId: PosInt,
+  goldCost: NonNegInt,
+  isWhole: z.boolean(),
+  fragment: z
+    .object({
+      itemId: PosInt,
+      fragmentNum: NonNegInt,
+      fragmentMax: NonNegInt,
+      finished: z.boolean(),
+    })
+    .nullable(),
+  reward: RewardSchema.nullable(),
+  contribution: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationFameDrawResponse = z.infer<typeof Wp13NationFameDrawResponseSchema>;
+
+/* ----------------------------- 幻影部队 ---------------------------------- */
+
+export const Wp13NationPhantomSchema = z.object({
+  id: Id,
+  cityId: PosInt,
+  phantomTimesBefore: NonNegInt,
+  createdAt: TimestampSchema,
+  expiresAt: TimestampSchema,
+  status: z.string().min(1),
+});
+export type Wp13NationPhantom = z.infer<typeof Wp13NationPhantomSchema>;
+
+export const Wp13NationPhantomStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  phantomTimes: NonNegInt,
+  nextPhantomTime: NonNegInt,
+  cost: NonNegInt,
+  cooldownRemainingMs: NonNegInt,
+  maxPerCity: NonNegInt,
+  cities: z.array(
+    z.object({ cityId: PosInt, myCount: NonNegInt, maxCount: NonNegInt }).strict(),
+  ),
+  phantoms: z.array(Wp13NationPhantomSchema),
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationPhantomStateResponse = z.infer<typeof Wp13NationPhantomStateResponseSchema>;
+
+export const Wp13NationPhantomSummonRequestSchema = z
+  .object({ cityId: PosInt })
+  .strict();
+export type Wp13NationPhantomSummonRequest = z.infer<typeof Wp13NationPhantomSummonRequestSchema>;
+
+export const Wp13NationPhantomSummonResponseSchema = z.object({
+  phantom: Wp13NationPhantomSchema,
+  cost: NonNegInt,
+  phantomTimes: NonNegInt,
+  nextPhantomTime: NonNegInt,
+  gold: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationPhantomSummonResponse = z.infer<typeof Wp13NationPhantomSummonResponseSchema>;
 
 /* ------------------------------ 天梯 ------------------------------------- */
 

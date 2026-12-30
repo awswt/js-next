@@ -50448,77 +50448,77 @@
       {
         "adjust": 0.10000000149011612,
         "rank": 30,
-        "top": 500.0
+        "top": 500
       },
       {
         "adjust": 0.10999999940395355,
         "rank": 28,
-        "top": 600.0
+        "top": 600
       },
       {
         "adjust": 0.11999999731779099,
         "rank": 26,
-        "top": 700.0
+        "top": 700
       },
       {
         "adjust": 0.12999999523162842,
         "rank": 24,
-        "top": 800.0
+        "top": 800
       },
       {
         "adjust": 0.14000000059604645,
         "rank": 22,
-        "top": 900.0
+        "top": 900
       },
       {
         "adjust": 0.15000000596046448,
         "rank": 20,
-        "top": 1000.0
+        "top": 1000
       },
       {
         "adjust": 0.1599999964237213,
         "rank": 18,
-        "top": 1200.0
+        "top": 1200
       },
       {
         "adjust": 0.17000000178813934,
         "rank": 16,
-        "top": 1400.0
+        "top": 1400
       },
       {
         "adjust": 0.18000000715255737,
         "rank": 14,
-        "top": 1600.0
+        "top": 1600
       },
       {
         "adjust": 0.1899999976158142,
         "rank": 12,
-        "top": 1800.0
+        "top": 1800
       },
       {
         "adjust": 0.20000000298023224,
         "rank": 10,
-        "top": 2000.0
+        "top": 2000
       },
       {
         "adjust": 0.20999999344348907,
         "rank": 8,
-        "top": 2200.0
+        "top": 2200
       },
       {
         "adjust": 0.23000000417232513,
         "rank": 6,
-        "top": 2400.0
+        "top": 2400
       },
       {
         "adjust": 0.25,
         "rank": 4,
-        "top": 2600.0
+        "top": 2600
       },
       {
         "adjust": 0.30000001192092896,
         "rank": 2,
-        "top": 3000.0
+        "top": 3000
       }
     ],
     "craftworld_bets": [
@@ -213955,7 +213955,7 @@
         "desc": "决定同盟等级，同盟等级决定同盟技能上限，同盟等级增加同盟人数上限",
         "id": 1,
         "name": "同盟等级",
-        "param1": 100.0
+        "param1": 100
       },
       {
         "desc": "增加上缴火玉、玄铁、琉璃时获得的钱币回报",
@@ -214389,65 +214389,65 @@
         "count": 4,
         "id": 1,
         "iswin": true,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 15
       },
       {
         "count": 4,
         "id": 2,
         "iswin": true,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 16
       },
       {
         "count": 4,
         "id": 3,
         "iswin": true,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 17
       },
       {
         "count": 4,
         "id": 4,
         "iswin": true,
-        "rate": 5.0,
+        "rate": 5,
         "treasure_type": 9
       },
       {
         "count": 4,
         "id": 5,
         "iswin": true,
-        "rate": 5.0,
+        "rate": 5,
         "treasure_type": 10
       },
       {
         "count": 2,
         "id": 6,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 15
       },
       {
         "count": 2,
         "id": 7,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 16
       },
       {
         "count": 2,
         "id": 8,
-        "rate": 10.0,
+        "rate": 10,
         "treasure_type": 17
       },
       {
         "count": 2,
         "id": 9,
-        "rate": 5.0,
+        "rate": 5,
         "treasure_type": 9
       },
       {
         "count": 2,
         "id": 10,
-        "rate": 5.0,
+        "rate": 5,
         "treasure_type": 10
       }
     ],
@@ -216465,7 +216465,7 @@
         "resource": 2000,
         "stack": true,
         "time": 30,
-        "type": 2
+        "type": 1
       },
       {
         "desc": "攻城战、突围战前可使用。战斗结束时，我军全员将自爆，对全场造成伤害。",
@@ -216474,7 +216474,7 @@
         "name": "舍身卡",
         "resource": 3000,
         "time": 30,
-        "type": 2
+        "type": 1
       },
       {
         "desc": "攻城战、突围战前可使用。战斗结束时，我军全员获得一次治疗。",
@@ -216483,7 +216483,7 @@
         "name": "援兵卡",
         "resource": 2000,
         "time": 30,
-        "type": 2
+        "type": 1
       },
       {
         "desc": "攻城战、突围战前可使用。下一次攻城战将造成2倍城防值伤害。",
@@ -216491,7 +216491,7 @@
         "name": "破城卡",
         "resource": 3000,
         "time": 30,
-        "type": 4
+        "type": 2
       },
       {
         "desc": "攻城战、突围战前可使用。下一次攻城战对NPC守将造成的伤害翻倍。",
@@ -216499,7 +216499,7 @@
         "name": "斩将卡",
         "resource": 5000,
         "time": 30,
-        "type": 4
+        "type": 2
       },
       {
         "desc": "立刻到达下一个目标城市。（移动后使用加速时自动消耗）",
@@ -216507,7 +216507,7 @@
         "name": "神行卡",
         "resource": 10000,
         "time": 30,
-        "type": 4
+        "type": 2
       },
       {
         "desc": "立刻复活，并回复100%总兵力。（使用“复活”指令时自动消耗）",
@@ -216515,7 +216515,7 @@
         "name": "复苏卡",
         "resource": 10000,
         "time": 30,
-        "type": 4
+        "type": 2
       },
       {
         "desc": "攻城战、突围战前可查看敌人阵型。（使用“查看”指令时自动消耗）",
@@ -216523,37 +216523,37 @@
         "name": "天眼卡",
         "resource": 1000,
         "time": 30,
-        "type": 4
+        "type": 2
       },
       {
         "desc": "碧血丹心：通过日常捐献获得的加成。\n本阵营所有玩家伤害+10%，免伤+10%。",
         "id": 1000,
         "name": "碧血丹心",
-        "type": 6
+        "type": 3
       },
       {
         "desc": "众志成城：完成阵营捐献进度后获得的加成。\n本阵营所有玩家伤害+10%，免伤+10%。",
         "id": 1001,
         "name": "众志成城",
-        "type": 6
+        "type": 3
       },
       {
         "desc": "五谷丰登：占领“乌巢”后，本方所有城市中自动产生的战略资源+50%。\n同时占领\"乌巢\"和“敖仓”后，进入敌方版图不会出现粮草短缺状态。\n粮草短缺：由于战线过长，导致粮草补给不足。受到伤害时，损失总兵力额外增加100%。\n敌方版图：国战开始时预设的敌方领土为敌方版图。",
         "id": 1002,
         "name": "五谷丰登",
-        "type": 6
+        "type": 3
       },
       {
         "desc": "兵强马壮：占领“敖仓”后，本方所有玩家防守时，伤害+10%，免伤+10%。\n同时占领\"乌巢\"和“敖仓”后，进入敌方版图不会出现粮草短缺状态。\n粮草短缺：由于战线过长，导致粮草补给不足。受到伤害时，损失总兵力额外增加100%。\n敌方版图：国战开始时预设的敌方领土为敌方版图。",
         "id": 1003,
         "name": "兵强马壮",
-        "type": 6
+        "type": 3
       },
       {
         "desc": "决战指令：国战活动中，由本方玩家主动施放的加成。\n本城中我方玩家的伤害、免伤+15%。",
         "id": 1004,
         "name": "决战指令",
-        "type": 6
+        "type": 3
       }
     ],
     "nation_city_neighbors": [
@@ -216928,7 +216928,7 @@
       {
         "battle_effect": "war_fire",
         "battle_score": 3000000,
-        "battle_score_add": 60000,
+        "battle_score_add": 30000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -216939,19 +216939,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 1,
-        "mini_x": 318,
-        "mini_y": 82,
+        "mini_x": 159,
+        "mini_y": 41,
         "name": "邺城",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 100000000,
-        "soldier_add": 2000000,
-        "type": 2
+        "soldier_add": 1000000,
+        "type": 1
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 3000000,
-        "battle_score_add": 60000,
+        "battle_score_add": 30000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -216962,19 +216962,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 1,
-        "mini_x": 382,
-        "mini_y": 636,
+        "mini_x": 191,
+        "mini_y": 318,
         "name": "许都",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 100000000,
-        "soldier_add": 2000000,
-        "type": 2
+        "soldier_add": 1000000,
+        "type": 1
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -216985,19 +216985,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 284,
-        "mini_y": 240,
+        "mini_x": 142,
+        "mini_y": 120,
         "name": "朝歌",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 8
+        "soldier_add": 300000,
+        "type": 4
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217008,19 +217008,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 286,
-        "mini_y": 616,
+        "mini_x": 143,
+        "mini_y": 308,
         "name": "阳翟",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 8
+        "soldier_add": 300000,
+        "type": 4
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217031,19 +217031,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 196,
-        "mini_y": 364,
+        "mini_x": 98,
+        "mini_y": 182,
         "name": "河内",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217054,19 +217054,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 210,
-        "mini_y": 554,
+        "mini_x": 105,
+        "mini_y": 277,
         "name": "阳城",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217077,19 +217077,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 490,
-        "mini_y": 232,
+        "mini_x": 245,
+        "mini_y": 116,
         "name": "濮阳",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 8
+        "soldier_add": 300000,
+        "type": 4
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217100,19 +217100,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 554,
-        "mini_y": 536,
+        "mini_x": 277,
+        "mini_y": 268,
         "name": "己吾",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 8
+        "soldier_add": 300000,
+        "type": 4
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217123,19 +217123,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 394,
-        "mini_y": 222,
+        "mini_x": 197,
+        "mini_y": 111,
         "name": "黎阳",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217146,19 +217146,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 460,
-        "mini_y": 496,
+        "mini_x": 230,
+        "mini_y": 248,
         "name": "陈留",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217169,19 +217169,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 596,
-        "mini_y": 210,
+        "mini_x": 298,
+        "mini_y": 105,
         "name": "禀丘",
-        "resource": 120,
-        "side": 4,
+        "resource": 60,
+        "side": 2,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217192,19 +217192,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 576,
-        "mini_y": 306,
+        "mini_x": 288,
+        "mini_y": 153,
         "name": "定陶",
-        "resource": 120,
-        "side": 6,
+        "resource": 60,
+        "side": 3,
         "soldier": 30000000,
-        "soldier_add": 600000,
-        "type": 6
+        "soldier_add": 300000,
+        "type": 3
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 2500000,
-        "battle_score_add": 50000,
+        "battle_score_add": 25000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217215,19 +217215,19 @@
         "idcard_set": 1,
         "idmap": 1,
         "idtroop": 2,
-        "mini_x": 348,
-        "mini_y": 446,
+        "mini_x": 174,
+        "mini_y": 223,
         "name": "官渡",
-        "resource": 120,
-        "side": 2,
+        "resource": 60,
+        "side": 1,
         "soldier": 3000000,
-        "soldier_add": 60000,
-        "type": 4
+        "soldier_add": 30000,
+        "type": 2
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217237,19 +217237,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 252,
-        "mini_y": 324,
+        "mini_x": 126,
+        "mini_y": 162,
         "name": "修武",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217259,19 +217259,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 330,
-        "mini_y": 638,
+        "mini_x": 165,
+        "mini_y": 319,
         "name": "颖阴",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217281,19 +217281,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 202,
-        "mini_y": 468,
+        "mini_x": 101,
+        "mini_y": 234,
         "name": "成皋",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217303,19 +217303,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 284,
-        "mini_y": 388,
+        "mini_x": 142,
+        "mini_y": 194,
         "name": "卷县",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217325,19 +217325,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 484,
-        "mini_y": 578,
+        "mini_x": 242,
+        "mini_y": 289,
         "name": "扶乐",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217347,19 +217347,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 266,
-        "mini_y": 460,
+        "mini_x": 133,
+        "mini_y": 230,
         "name": "荥阳",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217369,19 +217369,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 404,
-        "mini_y": 344,
+        "mini_x": 202,
+        "mini_y": 172,
         "name": "燕县",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217391,19 +217391,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 282,
-        "mini_y": 556,
+        "mini_x": 141,
+        "mini_y": 278,
         "name": "密县",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217413,19 +217413,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 304,
-        "mini_y": 178,
+        "mini_x": 152,
+        "mini_y": 89,
         "name": "荡阴",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217435,19 +217435,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 266,
-        "mini_y": 510,
+        "mini_x": 133,
+        "mini_y": 255,
         "name": "京县",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217457,19 +217457,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 456,
-        "mini_y": 124,
+        "mini_x": 228,
+        "mini_y": 62,
         "name": "阴安",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217479,19 +217479,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 142,
-        "mini_y": 500,
+        "mini_x": 71,
+        "mini_y": 250,
         "name": "偃师",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217501,19 +217501,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 558,
-        "mini_y": 204,
+        "mini_x": 279,
+        "mini_y": 102,
         "name": "鄄城",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217523,19 +217523,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 514,
-        "mini_y": 510,
+        "mini_x": 257,
+        "mini_y": 255,
         "name": "襄邑",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217545,19 +217545,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 558,
-        "mini_y": 260,
+        "mini_x": 279,
+        "mini_y": 130,
         "name": "句阳",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217567,19 +217567,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 582,
-        "mini_y": 400,
+        "mini_x": 291,
+        "mini_y": 200,
         "name": "考城",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217589,19 +217589,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 348,
-        "mini_y": 374,
+        "mini_x": 174,
+        "mini_y": 187,
         "name": "原武",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217611,19 +217611,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 504,
-        "mini_y": 426,
+        "mini_x": 252,
+        "mini_y": 213,
         "name": "外黄",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217633,19 +217633,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 356,
-        "mini_y": 236,
+        "mini_x": 178,
+        "mini_y": 118,
         "name": "黎阳西",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217655,19 +217655,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 230,
-        "mini_y": 596,
+        "mini_x": 115,
+        "mini_y": 298,
         "name": "阳城南",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217677,19 +217677,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 460,
-        "mini_y": 334,
+        "mini_x": 230,
+        "mini_y": 167,
         "name": "平丘",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217699,19 +217699,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 344,
-        "mini_y": 408,
+        "mini_x": 172,
+        "mini_y": 204,
         "name": "阳武",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217721,19 +217721,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 370,
-        "mini_y": 484,
+        "mini_x": 185,
+        "mini_y": 242,
         "name": "官渡南",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217743,19 +217743,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 444,
-        "mini_y": 396,
+        "mini_x": 222,
+        "mini_y": 198,
         "name": "乌巢泽",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217765,19 +217765,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 440,
-        "mini_y": 264,
+        "mini_x": 220,
+        "mini_y": 132,
         "name": "白马",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217787,19 +217787,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 410,
-        "mini_y": 510,
+        "mini_x": 205,
+        "mini_y": 255,
         "name": "陈留西",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217809,19 +217809,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 400,
-        "mini_y": 428,
+        "mini_x": 200,
+        "mini_y": 214,
         "name": "封丘",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217831,19 +217831,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 502,
-        "mini_y": 470,
+        "mini_x": 251,
+        "mini_y": 235,
         "name": "雍丘",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217853,19 +217853,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 328,
-        "mini_y": 572,
+        "mini_x": 164,
+        "mini_y": 286,
         "name": "苑陵",
-        "resource": 240,
-        "side": 6,
+        "resource": 120,
+        "side": 3,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217875,19 +217875,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 376,
-        "mini_y": 322,
+        "mini_x": 188,
+        "mini_y": 161,
         "name": "延津",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217897,19 +217897,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 160,
-        "mini_y": 432,
+        "mini_x": 80,
+        "mini_y": 216,
         "name": "孟津",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217919,19 +217919,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 442,
-        "mini_y": 220,
+        "mini_x": 221,
+        "mini_y": 110,
         "name": "白马津",
-        "resource": 240,
-        "side": 4,
+        "resource": 120,
+        "side": 2,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 10
+        "soldier_add": 5000,
+        "type": 5
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217942,19 +217942,19 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 398,
-        "mini_y": 388,
+        "mini_x": 199,
+        "mini_y": 194,
         "name": "乌巢",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 12
+        "soldier_add": 5000,
+        "type": 6
       },
       {
         "battle_effect": "war_fire",
         "battle_score": 1000000,
-        "battle_score_add": 20000,
+        "battle_score_add": 10000,
         "bonus1": 1,
         "bonus2": 2,
         "bonus3": 3,
@@ -217965,14 +217965,14 @@
         "idcampaign": 296,
         "idmap": 1,
         "idtroop": 3,
-        "mini_x": 248,
-        "mini_y": 428,
+        "mini_x": 124,
+        "mini_y": 214,
         "name": "敖仓",
-        "resource": 240,
-        "side": 2,
+        "resource": 120,
+        "side": 1,
         "soldier": 500000,
-        "soldier_add": 10000,
-        "type": 12
+        "soldier_add": 5000,
+        "type": 6
       }
     ],
     "nation_event_bonuss": [
@@ -217982,7 +217982,7 @@
         "param0": 10000000,
         "param1": 19999999,
         "reputation": 50,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 150,
@@ -217990,7 +217990,7 @@
         "param0": 20000000,
         "param1": 39999999,
         "reputation": 150,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 350,
@@ -217998,7 +217998,7 @@
         "param0": 40000000,
         "param1": 69999999,
         "reputation": 350,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 700,
@@ -218006,7 +218006,7 @@
         "param0": 70000000,
         "param1": 109999999,
         "reputation": 700,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 1200,
@@ -218014,7 +218014,7 @@
         "param0": 110000000,
         "param1": 159999999,
         "reputation": 1200,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 2000,
@@ -218022,69 +218022,69 @@
         "param0": 160000000,
         "param1": 4294967295,
         "reputation": 2000,
-        "type": 2
+        "type": 1
       },
       {
         "contribution": 50,
         "id": 7,
         "param0": 500000,
         "param1": 999999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 125,
         "id": 8,
         "param0": 1000000,
         "param1": 1499999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 225,
         "id": 9,
         "param0": 1500000,
         "param1": 2499999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 350,
         "id": 10,
         "param0": 2500000,
         "param1": 3499999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 500,
         "id": 11,
         "param0": 3500000,
         "param1": 4999999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 700,
         "id": 12,
         "param0": 5000000,
         "param1": 7999999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 950,
         "id": 13,
         "param0": 8000000,
         "param1": 11999999,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 1250,
         "id": 14,
         "param0": 12000000,
         "param1": 4294967295,
-        "type": 4
+        "type": 2
       },
       {
         "contribution": 50,
         "id": 15,
         "reputation": 50,
-        "type": 6
+        "type": 3
       },
       {
         "contribution": 250,
@@ -218092,7 +218092,7 @@
         "param0": 1,
         "param1": 1,
         "reputation": 250,
-        "type": 6
+        "type": 3
       },
       {
         "contribution": 300,
@@ -218100,7 +218100,7 @@
         "param0": 2,
         "param1": 2,
         "reputation": 300,
-        "type": 6
+        "type": 3
       },
       {
         "contribution": 350,
@@ -218108,7 +218108,7 @@
         "param0": 3,
         "param1": 3,
         "reputation": 350,
-        "type": 6
+        "type": 3
       },
       {
         "contribution": 450,
@@ -218116,85 +218116,85 @@
         "param0": 4,
         "param1": 4,
         "reputation": 450,
-        "type": 6
+        "type": 3
       },
       {
         "contribution": 25,
         "id": 20,
         "reputation": 25,
-        "type": 8
+        "type": 4
       }
     ],
     "nation_event_specials": [
       {
-        "contribution": 1.0,
-        "damage": 2.0,
+        "contribution": 1,
+        "damage": 2,
         "id": 1,
-        "level": 9,
-        "relive_time": 1199
+        "level": -5,
+        "relive_time": -600
       },
       {
-        "contribution": 1.0,
+        "contribution": 1,
         "damage": 1.7000000476837158,
         "id": 2,
-        "level": 7,
-        "relive_time": 959
+        "level": -4,
+        "relive_time": -480
       },
       {
-        "contribution": 1.0,
+        "contribution": 1,
         "damage": 1.5,
         "id": 3,
-        "level": 5,
-        "relive_time": 839
+        "level": -3,
+        "relive_time": -420
       },
       {
-        "contribution": 1.0,
+        "contribution": 1,
         "damage": 1.2999999523162842,
         "id": 4,
-        "level": 3,
-        "relive_time": 719
+        "level": -2,
+        "relive_time": -360
       },
       {
-        "contribution": 1.0,
+        "contribution": 1,
         "damage": 1.100000023841858,
         "id": 5,
-        "level": 1,
-        "relive_time": 599
+        "level": -1,
+        "relive_time": -300
       },
       {
-        "contribution": 1.0,
-        "damage": 1.0,
+        "contribution": 1,
+        "damage": 1,
         "id": 6
       },
       {
         "contribution": 1.100000023841858,
-        "damage": 1.0,
+        "damage": 1,
         "id": 7,
-        "level": 2
+        "level": 1
       },
       {
         "contribution": 1.2000000476837158,
-        "damage": 1.0,
+        "damage": 1,
         "id": 8,
-        "level": 4
+        "level": 2
       },
       {
         "contribution": 1.2999999523162842,
-        "damage": 1.0,
+        "damage": 1,
         "id": 9,
-        "level": 6
+        "level": 3
       },
       {
         "contribution": 1.399999976158142,
-        "damage": 1.0,
+        "damage": 1,
         "id": 10,
-        "level": 8
+        "level": 4
       },
       {
         "contribution": 1.5,
-        "damage": 1.0,
+        "damage": 1,
         "id": 11,
-        "level": 10
+        "level": 5
       }
     ],
     "nation_event_templates": [
@@ -218236,126 +218236,126 @@
     "nation_fame_remove_costs": [
       {
         "cost": 5,
-        "id": 2
+        "id": 1
       },
       {
         "cost": 15,
-        "id": 4
+        "id": 2
       },
       {
         "cost": 30,
-        "id": 6
+        "id": 3
       },
       {
         "cost": 60,
-        "id": 8
+        "id": 4
       },
       {
         "cost": 100,
-        "id": 10
+        "id": 5
       },
       {
         "cost": 150,
-        "id": 12
+        "id": 6
       },
       {
         "cost": 200,
-        "id": 14
+        "id": 7
       },
       {
         "cost": 250,
-        "id": 16
+        "id": 8
       },
       {
         "cost": 300,
-        "id": 18
+        "id": 9
       },
       {}
     ],
     "nation_kill_bonuss": [
       {
-        "rank": 10,
+        "rank": 1,
         "reputation": 4000
       },
       {
-        "rank": 12,
+        "rank": 2,
+        "reputation": 3500
+      },
+      {
+        "rank": 3,
         "reputation": 3000
       },
       {
-        "rank": 14,
+        "rank": 4,
+        "reputation": 2500
+      },
+      {
+        "rank": 5,
         "reputation": 2000
       },
       {
-        "rank": 16,
-        "reputation": 1800
+        "rank": 6,
+        "reputation": 1500
       },
       {
-        "rank": 18,
-        "reputation": 1600
-      },
-      {
-        "rank": 2,
-        "reputation": 8000
-      },
-      {
-        "rank": 20,
-        "reputation": 1400
-      },
-      {
-        "rank": 22,
-        "reputation": 1200
-      },
-      {
-        "rank": 24,
-        "reputation": 1100
-      },
-      {
-        "rank": 26,
+        "rank": 7,
         "reputation": 1000
       },
       {
-        "rank": 28,
+        "rank": 8,
         "reputation": 900
       },
       {
-        "rank": 30,
+        "rank": 9,
         "reputation": 800
       },
       {
-        "rank": 32,
+        "rank": 10,
         "reputation": 700
       },
       {
-        "rank": 34,
+        "rank": 11,
         "reputation": 600
       },
       {
-        "rank": 36,
+        "rank": 12,
+        "reputation": 550
+      },
+      {
+        "rank": 13,
         "reputation": 500
       },
       {
-        "rank": 38,
+        "rank": 14,
+        "reputation": 450
+      },
+      {
+        "rank": 15,
         "reputation": 400
       },
       {
-        "rank": 4,
-        "reputation": 7000
+        "rank": 16,
+        "reputation": 350
       },
       {
-        "rank": 40,
+        "rank": 17,
         "reputation": 300
       },
       {
-        "rank": 42,
+        "rank": 18,
+        "reputation": 250
+      },
+      {
+        "rank": 19,
         "reputation": 200
       },
       {
-        "rank": 6,
-        "reputation": 6000
+        "rank": 20,
+        "reputation": 150
       },
       {
-        "rank": 8,
-        "reputation": 5000
+        "rank": 21,
+        "reputation": 100
       }
     ],
     "nation_maps": [
@@ -218376,8 +218376,8 @@
         "idchest": 1,
         "isspecial": true,
         "isvisible": true,
-        "param0": 470,
-        "param1": 2,
+        "param0": 235,
+        "param1": 1,
         "quality": 4,
         "weight": 10
       },
@@ -218388,8 +218388,8 @@
         "idchest": 1,
         "isspecial": true,
         "isvisible": true,
-        "param0": 218,
-        "param1": 2,
+        "param0": 109,
+        "param1": 1,
         "quality": 4,
         "weight": 10
       },
@@ -218399,7 +218399,7 @@
         "idtreasure_type": 19,
         "isvisible": true,
         "iswhole": true,
-        "param1": 2000,
+        "param1": 1000,
         "quality": 4,
         "weight": 10
       },
@@ -218409,7 +218409,7 @@
         "idtreasure_type": 51,
         "isvisible": true,
         "iswhole": true,
-        "param1": 4,
+        "param1": 2,
         "quality": 4,
         "weight": 2
       },
@@ -218418,7 +218418,7 @@
         "idchest": 1,
         "idtreasure_type": 51,
         "iswhole": true,
-        "param1": 2,
+        "param1": 1,
         "quality": 4,
         "weight": 5
       },
@@ -218427,7 +218427,7 @@
         "idchest": 1,
         "idtreasure_type": 21,
         "iswhole": true,
-        "param1": 4000,
+        "param1": 2000,
         "quality": 4,
         "weight": 2
       },
@@ -218437,7 +218437,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 200,
+        "param1": 100,
         "quality": 3,
         "weight": 5
       },
@@ -218447,7 +218447,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 200,
+        "param1": 100,
         "quality": 3,
         "weight": 5
       },
@@ -218457,7 +218457,7 @@
         "idtreasure_type": 39,
         "isreserve": true,
         "iswhole": true,
-        "param1": 200,
+        "param1": 100,
         "quality": 4,
         "weight": 5
       },
@@ -218466,7 +218466,7 @@
         "idchest": 1,
         "idtreasure_type": 46,
         "iswhole": true,
-        "param1": 1000,
+        "param1": 500,
         "quality": 4,
         "weight": 4
       },
@@ -218476,7 +218476,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 200,
+        "param1": 100,
         "quality": 3,
         "weight": 5
       },
@@ -218485,7 +218485,7 @@
         "idchest": 1,
         "idtreasure_type": 45,
         "iswhole": true,
-        "param1": 2000,
+        "param1": 1000,
         "quality": 4,
         "weight": 2
       },
@@ -218495,7 +218495,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 400,
+        "param1": 200,
         "quality": 3,
         "weight": 6
       },
@@ -218504,7 +218504,7 @@
         "idchest": 1,
         "idtreasure_type": 30,
         "iswhole": true,
-        "param1": 6000,
+        "param1": 3000,
         "quality": 4,
         "weight": 2
       },
@@ -218514,7 +218514,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1000,
+        "param1": 500,
         "quality": 3,
         "weight": 6
       },
@@ -218523,7 +218523,7 @@
         "idchest": 1,
         "idtreasure_type": 10,
         "iswhole": true,
-        "param1": 600,
+        "param1": 300,
         "quality": 4,
         "weight": 2
       },
@@ -218533,7 +218533,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 100,
+        "param1": 50,
         "quality": 3,
         "weight": 6
       },
@@ -218543,7 +218543,7 @@
         "idtreasure_type": 4,
         "isreserve": true,
         "iswhole": true,
-        "param1": 40000,
+        "param1": 20000,
         "quality": 3,
         "weight": 6
       },
@@ -218553,7 +218553,7 @@
         "idtreasure_type": 19,
         "isreserve": true,
         "iswhole": true,
-        "param1": 200,
+        "param1": 100,
         "quality": 3,
         "weight": 7
       },
@@ -218564,8 +218564,8 @@
         "idchest": 2,
         "isspecial": true,
         "isvisible": true,
-        "param0": 472,
-        "param1": 2,
+        "param0": 236,
+        "param1": 1,
         "quality": 4,
         "weight": 7
       },
@@ -218576,8 +218576,8 @@
         "idchest": 2,
         "isspecial": true,
         "isvisible": true,
-        "param0": 474,
-        "param1": 2,
+        "param0": 237,
+        "param1": 1,
         "quality": 4,
         "weight": 7
       },
@@ -218589,8 +218589,8 @@
         "idtreasure_type": 36,
         "isspecial": true,
         "isvisible": true,
-        "param0": 60,
-        "param1": 2,
+        "param0": 30,
+        "param1": 1,
         "quality": 4,
         "weight": 7
       },
@@ -218600,7 +218600,7 @@
         "idtreasure_type": 19,
         "isvisible": true,
         "iswhole": true,
-        "param1": 3200,
+        "param1": 1600,
         "quality": 4,
         "weight": 10
       },
@@ -218610,7 +218610,7 @@
         "idtreasure_type": 51,
         "isvisible": true,
         "iswhole": true,
-        "param1": 6,
+        "param1": 3,
         "quality": 4,
         "weight": 2
       },
@@ -218619,7 +218619,7 @@
         "idchest": 2,
         "idtreasure_type": 51,
         "iswhole": true,
-        "param1": 2,
+        "param1": 1,
         "quality": 4,
         "weight": 5
       },
@@ -218628,7 +218628,7 @@
         "idchest": 2,
         "idtreasure_type": 21,
         "iswhole": true,
-        "param1": 6000,
+        "param1": 3000,
         "quality": 4,
         "weight": 2
       },
@@ -218638,7 +218638,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 3,
         "weight": 5
       },
@@ -218648,7 +218648,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 3,
         "weight": 5
       },
@@ -218658,7 +218658,7 @@
         "idtreasure_type": 39,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 4,
         "weight": 5
       },
@@ -218667,7 +218667,7 @@
         "idchest": 2,
         "idtreasure_type": 46,
         "iswhole": true,
-        "param1": 1600,
+        "param1": 800,
         "quality": 4,
         "weight": 4
       },
@@ -218677,7 +218677,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 3,
         "weight": 5
       },
@@ -218686,7 +218686,7 @@
         "idchest": 2,
         "idtreasure_type": 45,
         "iswhole": true,
-        "param1": 3200,
+        "param1": 1600,
         "quality": 4,
         "weight": 2
       },
@@ -218696,7 +218696,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 640,
+        "param1": 320,
         "quality": 3,
         "weight": 6
       },
@@ -218705,7 +218705,7 @@
         "idchest": 2,
         "idtreasure_type": 30,
         "iswhole": true,
-        "param1": 9600,
+        "param1": 4800,
         "quality": 4,
         "weight": 2
       },
@@ -218715,7 +218715,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1600,
+        "param1": 800,
         "quality": 3,
         "weight": 6
       },
@@ -218724,7 +218724,7 @@
         "idchest": 2,
         "idtreasure_type": 10,
         "iswhole": true,
-        "param1": 960,
+        "param1": 480,
         "quality": 4,
         "weight": 2
       },
@@ -218734,7 +218734,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 160,
+        "param1": 80,
         "quality": 3,
         "weight": 6
       },
@@ -218744,7 +218744,7 @@
         "idtreasure_type": 4,
         "isreserve": true,
         "iswhole": true,
-        "param1": 64000,
+        "param1": 32000,
         "quality": 3,
         "weight": 5
       },
@@ -218754,7 +218754,7 @@
         "idtreasure_type": 19,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 3,
         "weight": 7
       },
@@ -218765,8 +218765,8 @@
         "idchest": 3,
         "isspecial": true,
         "isvisible": true,
-        "param0": 224,
-        "param1": 2,
+        "param0": 112,
+        "param1": 1,
         "quality": 4,
         "weight": 10
       },
@@ -218777,8 +218777,8 @@
         "idchest": 3,
         "isspecial": true,
         "isvisible": true,
-        "param0": 398,
-        "param1": 2,
+        "param0": 199,
+        "param1": 1,
         "quality": 4,
         "weight": 10
       },
@@ -218788,7 +218788,7 @@
         "idtreasure_type": 19,
         "isvisible": true,
         "iswhole": true,
-        "param1": 4400,
+        "param1": 2200,
         "quality": 4,
         "weight": 10
       },
@@ -218798,7 +218798,7 @@
         "idtreasure_type": 51,
         "isvisible": true,
         "iswhole": true,
-        "param1": 8,
+        "param1": 4,
         "quality": 4,
         "weight": 2
       },
@@ -218807,7 +218807,7 @@
         "idchest": 3,
         "idtreasure_type": 51,
         "iswhole": true,
-        "param1": 4,
+        "param1": 2,
         "quality": 4,
         "weight": 5
       },
@@ -218816,7 +218816,7 @@
         "idchest": 3,
         "idtreasure_type": 21,
         "iswhole": true,
-        "param1": 8000,
+        "param1": 4000,
         "quality": 4,
         "weight": 2
       },
@@ -218826,7 +218826,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 440,
+        "param1": 220,
         "quality": 3,
         "weight": 5
       },
@@ -218836,7 +218836,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 440,
+        "param1": 220,
         "quality": 3,
         "weight": 5
       },
@@ -218846,7 +218846,7 @@
         "idtreasure_type": 39,
         "isreserve": true,
         "iswhole": true,
-        "param1": 440,
+        "param1": 220,
         "quality": 4,
         "weight": 5
       },
@@ -218855,7 +218855,7 @@
         "idchest": 3,
         "idtreasure_type": 46,
         "iswhole": true,
-        "param1": 2200,
+        "param1": 1100,
         "quality": 4,
         "weight": 4
       },
@@ -218865,7 +218865,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 440,
+        "param1": 220,
         "quality": 3,
         "weight": 5
       },
@@ -218874,7 +218874,7 @@
         "idchest": 3,
         "idtreasure_type": 45,
         "iswhole": true,
-        "param1": 4400,
+        "param1": 2200,
         "quality": 4,
         "weight": 2
       },
@@ -218884,7 +218884,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 880,
+        "param1": 440,
         "quality": 3,
         "weight": 6
       },
@@ -218893,7 +218893,7 @@
         "idchest": 3,
         "idtreasure_type": 30,
         "iswhole": true,
-        "param1": 13200,
+        "param1": 6600,
         "quality": 4,
         "weight": 2
       },
@@ -218903,7 +218903,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 2200,
+        "param1": 1100,
         "quality": 3,
         "weight": 6
       },
@@ -218912,7 +218912,7 @@
         "idchest": 3,
         "idtreasure_type": 10,
         "iswhole": true,
-        "param1": 1320,
+        "param1": 660,
         "quality": 4,
         "weight": 2
       },
@@ -218922,7 +218922,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 220,
+        "param1": 110,
         "quality": 3,
         "weight": 6
       },
@@ -218932,7 +218932,7 @@
         "idtreasure_type": 4,
         "isreserve": true,
         "iswhole": true,
-        "param1": 88000,
+        "param1": 44000,
         "quality": 3,
         "weight": 6
       },
@@ -218942,7 +218942,7 @@
         "idtreasure_type": 19,
         "isreserve": true,
         "iswhole": true,
-        "param1": 440,
+        "param1": 220,
         "quality": 3,
         "weight": 7
       },
@@ -218953,8 +218953,8 @@
         "idchest": 4,
         "isspecial": true,
         "isvisible": true,
-        "param0": 394,
-        "param1": 2,
+        "param0": 197,
+        "param1": 1,
         "quality": 4,
         "weight": 7
       },
@@ -218965,8 +218965,8 @@
         "idchest": 4,
         "isspecial": true,
         "isvisible": true,
-        "param0": 396,
-        "param1": 2,
+        "param0": 198,
+        "param1": 1,
         "quality": 4,
         "weight": 7
       },
@@ -218978,8 +218978,8 @@
         "idtreasure_type": 36,
         "isspecial": true,
         "isvisible": true,
-        "param0": 58,
-        "param1": 2,
+        "param0": 29,
+        "param1": 1,
         "quality": 5,
         "weight": 7
       },
@@ -218989,7 +218989,7 @@
         "idtreasure_type": 19,
         "isvisible": true,
         "iswhole": true,
-        "param1": 5600,
+        "param1": 2800,
         "quality": 4,
         "weight": 10
       },
@@ -218999,7 +218999,7 @@
         "idtreasure_type": 51,
         "isvisible": true,
         "iswhole": true,
-        "param1": 10,
+        "param1": 5,
         "quality": 4,
         "weight": 2
       },
@@ -219008,7 +219008,7 @@
         "idchest": 4,
         "idtreasure_type": 51,
         "iswhole": true,
-        "param1": 4,
+        "param1": 2,
         "quality": 4,
         "weight": 5
       },
@@ -219017,7 +219017,7 @@
         "idchest": 4,
         "idtreasure_type": 21,
         "iswhole": true,
-        "param1": 10000,
+        "param1": 5000,
         "quality": 4,
         "weight": 2
       },
@@ -219027,7 +219027,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 560,
+        "param1": 280,
         "quality": 3,
         "weight": 5
       },
@@ -219037,7 +219037,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 560,
+        "param1": 280,
         "quality": 3,
         "weight": 5
       },
@@ -219047,7 +219047,7 @@
         "idtreasure_type": 39,
         "isreserve": true,
         "iswhole": true,
-        "param1": 560,
+        "param1": 280,
         "quality": 4,
         "weight": 5
       },
@@ -219056,7 +219056,7 @@
         "idchest": 4,
         "idtreasure_type": 46,
         "iswhole": true,
-        "param1": 2800,
+        "param1": 1400,
         "quality": 4,
         "weight": 4
       },
@@ -219066,7 +219066,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 560,
+        "param1": 280,
         "quality": 3,
         "weight": 5
       },
@@ -219075,7 +219075,7 @@
         "idchest": 4,
         "idtreasure_type": 45,
         "iswhole": true,
-        "param1": 6400,
+        "param1": 3200,
         "quality": 4,
         "weight": 2
       },
@@ -219085,7 +219085,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1120,
+        "param1": 560,
         "quality": 3,
         "weight": 6
       },
@@ -219094,7 +219094,7 @@
         "idchest": 4,
         "idtreasure_type": 30,
         "iswhole": true,
-        "param1": 19200,
+        "param1": 9600,
         "quality": 4,
         "weight": 2
       },
@@ -219104,7 +219104,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 3200,
+        "param1": 1600,
         "quality": 3,
         "weight": 6
       },
@@ -219113,7 +219113,7 @@
         "idchest": 4,
         "idtreasure_type": 10,
         "iswhole": true,
-        "param1": 1920,
+        "param1": 960,
         "quality": 4,
         "weight": 2
       },
@@ -219123,7 +219123,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 320,
+        "param1": 160,
         "quality": 3,
         "weight": 6
       },
@@ -219133,7 +219133,7 @@
         "idtreasure_type": 4,
         "isreserve": true,
         "iswhole": true,
-        "param1": 112000,
+        "param1": 56000,
         "quality": 3,
         "weight": 5
       },
@@ -219143,7 +219143,7 @@
         "idtreasure_type": 19,
         "isreserve": true,
         "iswhole": true,
-        "param1": 560,
+        "param1": 280,
         "quality": 3,
         "weight": 7
       },
@@ -219154,8 +219154,8 @@
         "idchest": 5,
         "isspecial": true,
         "isvisible": true,
-        "param0": 476,
-        "param1": 2,
+        "param0": 238,
+        "param1": 1,
         "quality": 7,
         "weight": 2
       },
@@ -219164,7 +219164,7 @@
         "idchest": 5,
         "idtreasure_type": 19,
         "iswhole": true,
-        "param1": 6800,
+        "param1": 3400,
         "quality": 4
       },
       {
@@ -219173,7 +219173,7 @@
         "idtreasure_type": 51,
         "isvisible": true,
         "iswhole": true,
-        "param1": 12,
+        "param1": 6,
         "quality": 4,
         "weight": 2
       },
@@ -219182,7 +219182,7 @@
         "idchest": 5,
         "idtreasure_type": 51,
         "iswhole": true,
-        "param1": 6,
+        "param1": 3,
         "quality": 4,
         "weight": 5
       },
@@ -219191,7 +219191,7 @@
         "idchest": 5,
         "idtreasure_type": 21,
         "iswhole": true,
-        "param1": 12000,
+        "param1": 6000,
         "quality": 4,
         "weight": 2
       },
@@ -219201,7 +219201,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 680,
+        "param1": 340,
         "quality": 3,
         "weight": 5
       },
@@ -219211,7 +219211,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 680,
+        "param1": 340,
         "quality": 3,
         "weight": 5
       },
@@ -219221,7 +219221,7 @@
         "idtreasure_type": 39,
         "isreserve": true,
         "iswhole": true,
-        "param1": 680,
+        "param1": 340,
         "quality": 4,
         "weight": 5
       },
@@ -219230,7 +219230,7 @@
         "idchest": 5,
         "idtreasure_type": 46,
         "iswhole": true,
-        "param1": 3400,
+        "param1": 1700,
         "quality": 4,
         "weight": 4
       },
@@ -219240,7 +219240,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 680,
+        "param1": 340,
         "quality": 3,
         "weight": 5
       },
@@ -219249,7 +219249,7 @@
         "idchest": 5,
         "idtreasure_type": 45,
         "iswhole": true,
-        "param1": 6800,
+        "param1": 3400,
         "quality": 4,
         "weight": 2
       },
@@ -219259,7 +219259,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1360,
+        "param1": 680,
         "quality": 3,
         "weight": 6
       },
@@ -219268,7 +219268,7 @@
         "idchest": 5,
         "idtreasure_type": 30,
         "iswhole": true,
-        "param1": 25200,
+        "param1": 12600,
         "quality": 4,
         "weight": 2
       },
@@ -219278,7 +219278,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 4200,
+        "param1": 2100,
         "quality": 3,
         "weight": 6
       },
@@ -219287,7 +219287,7 @@
         "idchest": 5,
         "idtreasure_type": 10,
         "iswhole": true,
-        "param1": 2100,
+        "param1": 1050,
         "quality": 4,
         "weight": 2
       },
@@ -219297,7 +219297,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 420,
+        "param1": 210,
         "quality": 3,
         "weight": 6
       },
@@ -219307,7 +219307,7 @@
         "idtreasure_type": 4,
         "isreserve": true,
         "iswhole": true,
-        "param1": 136000,
+        "param1": 68000,
         "quality": 3,
         "weight": 6
       },
@@ -219317,7 +219317,7 @@
         "idtreasure_type": 19,
         "isreserve": true,
         "iswhole": true,
-        "param1": 680,
+        "param1": 340,
         "quality": 3
       },
       {
@@ -219328,8 +219328,8 @@
         "idtreasure_type": 36,
         "isspecial": true,
         "isvisible": true,
-        "param0": 68,
-        "param1": 2,
+        "param0": 34,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219338,8 +219338,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 2,
-        "param1": 2,
+        "param0": 1,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219348,8 +219348,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 22,
-        "param1": 2,
+        "param0": 11,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219359,7 +219359,7 @@
         "idchest": 6,
         "idtreasure_type": 52,
         "iswhole": true,
-        "param1": 2,
+        "param1": 1,
         "quality": 4
       },
       {
@@ -219369,7 +219369,7 @@
         "isreserve": true,
         "isvisible": true,
         "iswhole": true,
-        "param1": 14,
+        "param1": 7,
         "quality": 3,
         "weight": 2
       },
@@ -219378,8 +219378,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 42,
-        "param1": 2,
+        "param0": 21,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219389,7 +219389,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219399,7 +219399,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219408,7 +219408,7 @@
         "idchest": 6,
         "idtreasure_type": 39,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 4,
         "weight": 5
       },
@@ -219418,7 +219418,7 @@
         "idchest": 6,
         "idtreasure_type": 40,
         "iswhole": true,
-        "param1": 100,
+        "param1": 50,
         "quality": 4
       },
       {
@@ -219426,8 +219426,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 62,
-        "param1": 2,
+        "param0": 31,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219437,7 +219437,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219446,8 +219446,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 82,
-        "param1": 2,
+        "param0": 41,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219457,7 +219457,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1440,
+        "param1": 720,
         "quality": 3,
         "weight": 6
       },
@@ -219466,8 +219466,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 102,
-        "param1": 2,
+        "param0": 51,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219477,7 +219477,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 5200,
+        "param1": 2600,
         "quality": 3,
         "weight": 6
       },
@@ -219486,8 +219486,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 122,
-        "param1": 2,
+        "param0": 61,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219497,7 +219497,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 456,
+        "param1": 228,
         "quality": 3,
         "weight": 6
       },
@@ -219506,8 +219506,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 142,
-        "param1": 2,
+        "param0": 71,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219516,8 +219516,8 @@
         "idchest": 6,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 162,
-        "param1": 2,
+        "param0": 81,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219529,8 +219529,8 @@
         "idtreasure_type": 91,
         "isspecial": true,
         "isvisible": true,
-        "param0": 1402,
-        "param1": 2,
+        "param0": 701,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219539,8 +219539,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 2,
-        "param1": 2,
+        "param0": 1,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219549,8 +219549,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 22,
-        "param1": 2,
+        "param0": 11,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219560,7 +219560,7 @@
         "idchest": 7,
         "idtreasure_type": 52,
         "iswhole": true,
-        "param1": 2,
+        "param1": 1,
         "quality": 4
       },
       {
@@ -219570,7 +219570,7 @@
         "isreserve": true,
         "isvisible": true,
         "iswhole": true,
-        "param1": 14,
+        "param1": 7,
         "quality": 3,
         "weight": 2
       },
@@ -219579,8 +219579,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 42,
-        "param1": 2,
+        "param0": 21,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219590,7 +219590,7 @@
         "idtreasure_type": 6,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219600,7 +219600,7 @@
         "idtreasure_type": 38,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219609,7 +219609,7 @@
         "idchest": 7,
         "idtreasure_type": 39,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 4,
         "weight": 5
       },
@@ -219619,7 +219619,7 @@
         "idchest": 7,
         "idtreasure_type": 40,
         "iswhole": true,
-        "param1": 100,
+        "param1": 50,
         "quality": 4
       },
       {
@@ -219627,8 +219627,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 62,
-        "param1": 2,
+        "param0": 31,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219638,7 +219638,7 @@
         "idtreasure_type": 46,
         "isreserve": true,
         "iswhole": true,
-        "param1": 800,
+        "param1": 400,
         "quality": 3,
         "weight": 5
       },
@@ -219647,8 +219647,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 82,
-        "param1": 2,
+        "param0": 41,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219658,7 +219658,7 @@
         "idtreasure_type": 45,
         "isreserve": true,
         "iswhole": true,
-        "param1": 1440,
+        "param1": 720,
         "quality": 3,
         "weight": 6
       },
@@ -219667,8 +219667,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 102,
-        "param1": 2,
+        "param0": 51,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219678,7 +219678,7 @@
         "idtreasure_type": 30,
         "isreserve": true,
         "iswhole": true,
-        "param1": 5200,
+        "param1": 2600,
         "quality": 3,
         "weight": 6
       },
@@ -219687,8 +219687,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 122,
-        "param1": 2,
+        "param0": 61,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219698,7 +219698,7 @@
         "idtreasure_type": 10,
         "isreserve": true,
         "iswhole": true,
-        "param1": 456,
+        "param1": 228,
         "quality": 3,
         "weight": 6
       },
@@ -219707,8 +219707,8 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 142,
-        "param1": 2,
+        "param0": 71,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       },
@@ -219717,60 +219717,60 @@
         "idchest": 7,
         "idtreasure_type": 60,
         "iswhole": true,
-        "param0": 162,
-        "param1": 2,
+        "param0": 81,
+        "param1": 1,
         "quality": 4,
         "weight": 2
       }
     ],
     "nation_rank_chests": [
       {
-        "cost": 2000,
-        "desc": 41828,
-        "id": 2,
+        "cost": 1000,
+        "desc": 20914,
+        "id": 1,
         "isopen": true
       },
       {
-        "cost": 3000,
-        "desc": 41828,
+        "cost": 1500,
+        "desc": 20914,
+        "id": 2,
+        "isopen": true,
+        "require_rank": 50000
+      },
+      {
+        "cost": 2000,
+        "desc": 20914,
+        "id": 3,
+        "isopen": true,
+        "require_rank": 120000
+      },
+      {
+        "cost": 2500,
+        "desc": 20914,
         "id": 4,
         "isopen": true,
-        "require_rank": 100000
+        "require_rank": 250000
       },
       {
-        "cost": 4000,
-        "desc": 41828,
-        "id": 6,
-        "isopen": true,
-        "require_rank": 240000
-      },
-      {
-        "cost": 5000,
-        "desc": 41828,
-        "id": 8,
+        "cost": 3000,
+        "desc": 20914,
+        "id": 5,
         "isopen": true,
         "require_rank": 500000
       },
       {
-        "cost": 6000,
-        "desc": 41828,
-        "id": 10,
+        "cost": 4000,
+        "desc": 20914,
+        "id": 6,
         "isopen": true,
         "require_rank": 1000000
       },
       {
-        "cost": 8000,
-        "desc": 41828,
-        "id": 12,
+        "cost": 5000,
+        "desc": 20914,
+        "id": 7,
         "isopen": true,
         "require_rank": 2000000
-      },
-      {
-        "cost": 10000,
-        "desc": 41828,
-        "id": 14,
-        "isopen": true,
-        "require_rank": 4000000
       }
     ],
     "pointrace_bonuss": [

@@ -500,7 +500,9 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
         headers: player.headers,
       }),
     );
-    expect(afterIncome.profile?.resource).toBe(9240);
+    // ref: js-origin/extracted/tables/device/nation_city_templates.json id=1 resource=60（int/Z 已解码逻辑值）
+    //      原版 1 分钟产出 60；9000 + 60*2 = 9120（原断言 9240 源于旧种子 ZigZag 双编码的 120）
+    expect(afterIncome.profile?.resource).toBe(9120);
   });
 
   it('天梯：匹配积分、请求重放幂等与日/赛季奖励防重', async () => {

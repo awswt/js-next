@@ -86,6 +86,7 @@ import {
   isNationBattleCard,
   isNationEventOpen,
   nationCardBattleModifiers,
+  nationCardSetIds,
   nationResourceIncome,
   nationEffectiveDefense,
   nationMarchTime,
@@ -118,6 +119,7 @@ import {
   type RescueTokenKey,
   resolveCraftSchedule,
   resolveNationBattle,
+  resolveNationEventBonus,
   resolveOriginalTreasureReward,
   selectCraftSupportBonus,
   simulateBattle,
@@ -382,7 +384,7 @@ function buildParameterizedSql(text: string, params: readonly unknown[]): SQL {
   return query;
 }
 
-async function dbQuery<T extends Record<string, unknown> = Record<string, unknown>>(
+export async function dbQuery<T extends Record<string, unknown> = Record<string, unknown>>(
   exec: DbExecutor,
   text: string,
   params: readonly unknown[] = [],
@@ -396,7 +398,7 @@ async function dbQuery<T extends Record<string, unknown> = Record<string, unknow
   return result.rows as T[];
 }
 
-function num(row: Row | null | undefined, key: string, fallback = 0): number {
+export function num(row: Row | null | undefined, key: string, fallback = 0): number {
   const value = row?.[key];
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim() !== '') {
@@ -406,7 +408,7 @@ function num(row: Row | null | undefined, key: string, fallback = 0): number {
   return fallback;
 }
 
-function str(row: Row | null | undefined, key: string, fallback = ''): string {
+export function str(row: Row | null | undefined, key: string, fallback = ''): string {
   const value = row?.[key];
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : fallback;
 }
@@ -498,7 +500,7 @@ export async function loadWp13Catalog(ctx: { tables: { dir: string } }): Promise
   return cached;
 }
 
-function rowsOf(catalog: Wp13Catalog, table: string): Row[] {
+export function rowsOf(catalog: Wp13Catalog, table: string): Row[] {
   return catalog.tables[table] ?? [];
 }
 
@@ -1709,7 +1711,7 @@ async function ensureNationCities(
   }
 }
 
-async function ensureNationParticipant(
+export async function ensureNationParticipant(
   tx: DbExecutor,
   playerId: string,
   seasonKey: string,
@@ -1776,7 +1778,7 @@ function nationGuardSpec(template: Row): { level: number; star: number; count: n
   };
 }
 
-async function settleNationProfile(
+export async function settleNationProfile(
   tx: DbExecutor,
   catalog: Wp13Catalog,
   playerId: string,
@@ -1946,7 +1948,7 @@ async function consumeNationCardInTx(
   return { remaining: Math.max(0, Math.floor(num(countRows[0], 'count'))), rowId };
 }
 
-async function loadUnifiedNationReputation(
+export async function loadUnifiedNationReputation(
   tx: DbExecutor,
   playerId: string,
   now: number,
@@ -2137,6 +2139,19 @@ export async function getNationState(
       myWins: Math.max(0, Math.floor(num(participant, 'wins'))),
       myLosses: Math.max(0, Math.floor(num(participant, 'losses'))),
       ownedCityCount,
+      cardSets: (() => {
+        const setIds = [
+          ...new Set(
+            rowsOf(catalog, 'nation_card_sets')
+              .map((row) => Math.floor(num(row, 'idset')))
+              .filter((setId) => setId > 0),
+          ),
+        ].sort((a, b) => a - b);
+        return setIds.map((setId) => ({
+          setId,
+          cardIds: nationCardSetIds(rowsOf(catalog, 'nation_card_sets'), setId),
+        }));
+      })(),
     };
   });
 }
@@ -2381,6 +2396,8 @@ export async function attackNationCity(
         Math.floor(num(row, 'day')) === dayOfWeek &&
         isNationEventOpen(num(row, 'day'), dayOfWeek, secondsOfDay),
     );
+    let eventBonusContribution = 0;
+    let eventBonusReputation = 0;
     if (todayEvent) {
       const eventId = Math.floor(num(todayEvent, 'idevent'));
       const kills = Math.max(0, guardUnits.length - battleReport.summary.enemySurvivors);
@@ -2395,6 +2412,65 @@ export async function attackNationCity(
            updated_at = excluded.updated_at`,
         [playerId, seasonKey, utcDay(now), eventId, contribution, kills, now],
       );
+      // 个人击杀里程碑（nation_event_bonuss type2）：按当日累计击杀命中区间，每档只发一次。
+      // ref: NationEventUI.cs:153-169,440-451（id7..14 type2 个人击杀里程碑）；nation_event_bonuss 20 行。
+      const scoreRows = await dbQuery(
+        tx,
+        `SELECT kills FROM p9_wp13_nation_event_scores
+         WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?`,
+        [playerId, seasonKey, utcDay(now), eventId],
+      );
+      const totalKills = Math.max(0, Math.floor(num(scoreRows[0], 'kills')));
+      const bonus = resolveNationEventBonus(rowsOf(catalog, 'nation_event_bonuss'), {
+        type: 2,
+        value: totalKills,
+      });
+      if (bonus.bonusId > 0) {
+        const claimRows = await dbQuery(
+          tx,
+          `SELECT bonus_id FROM p9_wp13_nation_event_bonus_claims
+           WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ? AND bonus_id = ?`,
+          [playerId, seasonKey, utcDay(now), eventId, bonus.bonusId],
+        );
+        if (claimRows.length === 0) {
+          await dbQuery(
+            tx,
+            `INSERT INTO p9_wp13_nation_event_bonus_claims
+              (player_id, season_key, date_key, event_id, bonus_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (player_id, season_key, date_key, event_id, bonus_id) DO NOTHING`,
+            [playerId, seasonKey, utcDay(now), eventId, bonus.bonusId, now],
+          );
+          eventBonusContribution = bonus.contribution;
+          eventBonusReputation = bonus.reputation;
+          if (bonus.contribution > 0) {
+            await dbQuery(
+              tx,
+              `UPDATE p9_wp13_nation_participants
+               SET contribution = contribution + ?, updated_at = ?
+               WHERE player_id = ? AND season_key = ?`,
+              [bonus.contribution, now, playerId, seasonKey],
+            );
+            await dbQuery(
+              tx,
+              `UPDATE p9_wp13_nation_event_scores
+               SET contribution = contribution + ?, updated_at = ?
+               WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?`,
+              [bonus.contribution, now, playerId, seasonKey, utcDay(now), eventId],
+            );
+          }
+          if (bonus.reputation > 0) {
+            await dbQuery(
+              tx,
+              `UPDATE p9_wp13_nation_participants
+               SET reputation = reputation + ?, updated_at = ?
+               WHERE player_id = ? AND season_key = ?`,
+              [bonus.reputation, now, playerId, seasonKey],
+            );
+            await addPlayerReputationInTransaction(tx, playerId, bonus.reputation, now);
+          }
+        }
+      }
     }
     await dbQuery(
       tx,
@@ -2447,6 +2523,9 @@ export async function attackNationCity(
       reputationGained: reputation,
       rewards: appliedRewards,
       ...(requestedCards.length > 0 ? { usedCards: requestedCards } : {}),
+      ...(eventBonusContribution > 0
+        ? { eventBonusContribution, eventBonusReputation }
+        : {}),
       battleReport,
       replayId,
       playerState,
