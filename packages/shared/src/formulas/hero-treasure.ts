@@ -2,6 +2,8 @@ import type { HeroTreasureItemState } from '../schemas/hero-treasure.schema.js';
 
 export const HERO_TREASURE_EXPECTED_COUNT = 100;
 export const HERO_TREASURE_TREASURE_TYPE = 54;
+// ref: Assembly-CSharp-firstpass/Database/Character.cs:3682-3685 gem_slot_max() = 16 + gem_slot * 4；
+// js-next 未移植角色级 gem_slot 扩容（AmuletUI.sc_gem_slot_open），故 gem_slot 恒为 0，槽位上限取基数 16。
 export const HERO_TREASURE_GEM_SLOT_BASE_MAX = 16;
 export const HERO_TREASURE_HERO_TOKEN = 'hero_token';
 export const HERO_TREASURE_MSG_NO_TOKEN = '所需英雄帖不足，是否前往获取';
