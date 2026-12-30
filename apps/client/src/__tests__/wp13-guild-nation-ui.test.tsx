@@ -10,6 +10,7 @@ import type {
   Wp13BrawlStateResponse,
   Wp13GuildStateResponse,
   Wp13NationStateResponse,
+  Wp13RescueStateResponse,
 } from '@js/shared';
 import { usePlayerStore } from '../stores/player-store';
 import { useUiStore } from '../stores/ui-store';
@@ -24,6 +25,7 @@ import { Wp13BrawlSection } from '../ui/panels/wp13/Wp13BrawlSection';
 import { Wp13GuildNationPanel } from '../ui/panels/wp13/Wp13GuildNationPanel';
 import { Wp13GuildSection } from '../ui/panels/wp13/Wp13GuildSection';
 import { Wp13NationSection } from '../ui/panels/wp13/Wp13NationSection';
+import { Wp13RescueSection } from '../ui/panels/wp13/Wp13RescueSection';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const wp13Dir = path.resolve(here, '../ui/panels/wp13');
@@ -390,6 +392,84 @@ describe('WP13 前端面板与入口', () => {
     expect(useUiStore.getState().modalStack).toHaveLength(0);
   });
 
+  it('驰援面板渲染刷新、再战、一键完成、买任务、信物商店与兑换入口', () => {
+    const quests = Array.from({ length: 12 }, (_, index) => {
+      const id = index + 1;
+      return {
+        id,
+        name: `第 ${id} 营`,
+        troopId: id,
+        battleField: 9,
+        cleared: id <= 10,
+        bonusLevel: 1,
+        stars: 1,
+        tier: 1,
+        bonusMin: 200,
+        bonusMax: 600,
+        rewardPreview: [{ type: 'CURRENCY' as const, currencyId: 'rescue_token_green', amount: 200 }],
+      };
+    });
+    // ref: rescue_settingss id=1 / rescue_resource_templates / rescue_shop_items id50 / rescue_daily_bonuss day1
+    const rescueState: Wp13RescueStateResponse = {
+      dateKey: '2026-12-22',
+      shopId: 3,
+      quests,
+      tokens: { green: 4000, blue: 0, purple: 0, orange: 0 },
+      dailyClaimable: true,
+      dailyClaimed: false,
+      settings: {
+        refightFreeTimes: 2,
+        refreshFreeTimes: 3,
+        oneClickVipRequire: 6,
+        goldRefight: 10,
+        goldRefresh: 60,
+        goldOneClick: 2000,
+      },
+      shop: [
+        {
+          id: 50,
+          shopid: 3,
+          quality: 0,
+          cost_treasure_type: 80,
+          cost: 100,
+          treasure_type: 4,
+          param0: 0,
+          param1: 10000,
+          purchase_limit: 0,
+          advertisement: 0,
+          bought: 0,
+          soldOut: false,
+        },
+      ],
+      resourceExchange: [
+        { id_quality: 1, treasure_type: 80, vaule: 1, quest_cost: 100 },
+        { id_quality: 2, treasure_type: 81, vaule: 2, quest_cost: 150 },
+        { id_quality: 3, treasure_type: 82, vaule: 4, quest_cost: 250 },
+        { id_quality: 4, treasure_type: 83, vaule: 20, quest_cost: 300 },
+      ],
+      dailyBonus: { day: 1, treasure_type: 80, param1: 4000 },
+      dailyDay: 1,
+      refreshFreeRemaining: 3,
+      refightFreeRemaining: 2,
+      oneClick: { vipRequired: 6, vipLevel: 0, allowed: false, goldCost: 2000 },
+    };
+    const html = renderToStaticMarkup(createElement(Wp13RescueSection, { initialState: rescueState }));
+    expect(html).toContain('data-testid="wp13-rescue-section"');
+    expect(html).toContain('免费刷新（剩余 3）');
+    expect(html).toContain('刷新任务（60 金币）');
+    expect(html).toContain('一键完成（VIP6 · 2000 金币）');
+    expect(html).toContain('领取每日嘉奖');
+    expect(html).toContain('data-testid="wp13-rescue-refight-1"');
+    expect(html).toContain('再战（免费剩余 2）');
+    expect(html).toContain('data-testid="wp13-rescue-quest-btn-11"');
+    expect(html).toContain('购买品质 1（100 金币）');
+    expect(html).toContain('data-testid="wp13-rescue-shop-50"');
+    expect(html).toContain('消耗 100 翠色信物');
+    expect(html).toContain('data-testid="wp13-rescue-exchange"');
+    // ref: RescueUI.cs:528-541 VIP<6 不可用一键完成
+    expect(html).toMatch(/data-testid="wp13-rescue-oneclick"[^>]*disabled=""/);
+  });
+
   it('WP13 新组件遵守 Android WebView 110 红线且不含旧入口回退', () => {
     for (const file of readdirSync(wp13Dir)) {
       if (!file.endsWith('.tsx')) continue;
@@ -404,6 +484,11 @@ describe('WP13 前端面板与入口', () => {
     expect(apiSource).toContain('/wp13/arena/chest/claim');
     expect(apiSource).toContain('/wp13/pointrace/challenge');
     expect(apiSource).toContain('/wp13/rescue/quests/');
+    expect(apiSource).toContain('/wp13/rescue/refresh');
+    expect(apiSource).toContain('/wp13/rescue/one-click');
+    expect(apiSource).toContain('/wp13/rescue/shop/buy');
+    expect(apiSource).toContain('/wp13/rescue/exchange');
+    expect(apiSource).toContain('/wp13/rescue/quests/buy');
     expect(apiSource).toContain('/wp13/assault/revive');
     expect(apiSource).toContain('/wp13/assault/refresh');
     expect(apiSource).toContain('/wp13/assault/finish');

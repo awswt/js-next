@@ -49,8 +49,9 @@ const WAVE6_TABLES = [
 // ref: audit/bugs/2026-12-30-special-feat-backlog-v2-parity-closure-independent-audit.md P2-12
 const WAVE6_LEGACY_MIGRATION_TABLES = ['player_premium_quests'] as const;
 
-const SQLITE_TAGS = ['0027_wave_6a_growth', '0028_wave_6b_pve', '0029_wave_6c_guild_city'];
-const PG_TAGS = ['0025_wave_6a_growth', '0026_wave_6b_pve', '0027_wave_6c_guild_city'];
+// ref: apps/server/drizzle/0030_parity_f05_rescue.sql / drizzle-pg/0028_parity_f05_rescue.sql（F-05 驰援迁移登记）
+const SQLITE_TAGS = ['0027_wave_6a_growth', '0028_wave_6b_pve', '0029_wave_6c_guild_city', '0030_parity_f05_rescue'];
+const PG_TAGS = ['0025_wave_6a_growth', '0026_wave_6b_pve', '0027_wave_6c_guild_city', '0028_parity_f05_rescue'];
 
 const tempDirs: string[] = [];
 

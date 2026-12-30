@@ -1779,10 +1779,33 @@ export const p9Wp13RescueProfiles = pgTable(
       .default('{"green":0,"blue":0,"purple":0,"orange":0}'),
     clearedJson: text('cleared_json').notNull().default('[]'),
     claimedDaily: boolean('claimed_daily').notNull().default(false),
+    refreshFreeUsed: integer('refresh_free_used').notNull().default(0),
+    refightFreeUsed: integer('refight_free_used').notNull().default(0),
+    bonusJson: text('bonus_json').notNull().default('{}'),
+    exchangeCountsJson: text('exchange_counts_json').notNull().default('{}'),
     updatedAt: int64('updated_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.playerId, t.dateKey] })],
 );
+
+export const p9Wp13RescuePurchases = pgTable(
+  'p9_wp13_rescue_purchases',
+  {
+    playerId: text('player_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    itemId: integer('item_id').notNull(),
+    count: integer('count').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.periodKey, t.itemId] })],
+);
+
+export const p9Wp13RescueProgress = pgTable('p9_wp13_rescue_progress', {
+  playerId: text('player_id').primaryKey().notNull(),
+  eventDay: integer('event_day').notNull().default(1),
+  lastDateKey: text('last_date_key').notNull().default(''),
+  updatedAt: int64('updated_at').notNull(),
+});
 
 export type P9Wp13GuildRow = typeof p9Wp13Guilds.$inferSelect;
 export type P9Wp13GuildMemberRow = typeof p9Wp13GuildMembers.$inferSelect;
@@ -2443,5 +2466,4 @@ export const playerCrownApplications = pgTable(
     index('idx_crown_apps_player').on(table.playerId, table.createdAt),
   ],
 );
-
 

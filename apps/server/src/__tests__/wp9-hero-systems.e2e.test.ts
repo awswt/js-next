@@ -129,9 +129,11 @@ describe('WP9 武将成长与门派 E2E', () => {
     const bond = Wp9BondStateResponseSchema.parse(bondRes.json());
     // ref: 已解码 seed wp9-hero-systems.json general_groups：idgen 18/19 属于 idgroup=20（原未解码值 40 已除以 2）。
     expect(bond.activeGroupIds).toContain(20);
-    // ref: 已解码 seed wp9-hero-systems.json general_group_bonuss id=20：param1_type=4(param1=200)→defPct=2，param2_type=10(param2=6)→flat ATK=6。
-    expect(bond.activeBonuses.percentage.defPct).toBe(2);
-    expect(bond.activeBonuses.flat).toContainEqual({ stat: 'ATK', value: 6 });
+    // ref: js-origin/source/Assembly-CSharp-firstpass/Database/FormGeneral.cs:665-678（type 4=Attack 物攻固定值，type 10=Crit 暴击百分比 /100）
+    // ref: 已解码 seed wp9-hero-systems.json general_group_bonuss id=20：param1_type=4(param1=200)→flat ATK=200，param2_type=10(param2=6)→critRateBonus=0.06。
+    expect(bond.activeBonuses.percentage.defPct).toBe(0);
+    expect(bond.activeBonuses.percentage.critRateBonus).toBe(0.06);
+    expect(bond.activeBonuses.flat).toContainEqual({ stat: 'ATK', value: 200 });
     const powerAfterBond = PlayerStateResponseSchema.parse(
       (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
     ).player.combatPower;

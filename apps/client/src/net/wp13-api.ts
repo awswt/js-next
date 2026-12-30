@@ -41,6 +41,12 @@ import {
   Wp13PointRaceRefreshResponseSchema,
   Wp13PointRaceStateResponseSchema,
   Wp13RescueChallengeResponseSchema,
+  Wp13RescueDailyBonusResponseSchema,
+  Wp13RescueOneClickResponseSchema,
+  Wp13RescueQuestBuyResponseSchema,
+  Wp13RescueRefreshResponseSchema,
+  Wp13RescueResourceExchangeResponseSchema,
+  Wp13RescueShopBuyResponseSchema,
   Wp13RescueStateResponseSchema,
   Wp13TeamfightCommandResponseSchema,
   Wp13TeamfightShopBuyResponseSchema,
@@ -53,6 +59,10 @@ import {
   type Wp13CraftSupportRequest,
   type Wp13DonateGuildRequest,
   type Wp13NationBattleRequest,
+  type Wp13RescueQuestBuyRequest,
+  type Wp13RescueRefreshRequest,
+  type Wp13RescueResourceExchangeRequest,
+  type Wp13RescueShopBuyRequest,
   type Wp13TeamfightCommandRequest,
 } from '@js/shared';
 import { apiRequest } from './http';
@@ -300,7 +310,43 @@ export const wp13Api = {
     apiRequest('/wp13/rescue/claim-daily', {
       method: 'POST',
       body: {},
-      schema: Wp13ClaimRewardResponseSchema,
+      schema: Wp13RescueDailyBonusResponseSchema,
+    }),
+  rescueRefight: (questId: number) =>
+    apiRequest(`/wp13/rescue/quests/${questId}/refight`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13RescueChallengeResponseSchema,
+    }),
+  rescueRefresh: (body: Wp13RescueRefreshRequest = {}) =>
+    apiRequest('/wp13/rescue/refresh', {
+      method: 'POST',
+      body,
+      schema: Wp13RescueRefreshResponseSchema,
+    }),
+  rescueBuyQuest: (body: Wp13RescueQuestBuyRequest) =>
+    apiRequest('/wp13/rescue/quests/buy', {
+      method: 'POST',
+      body,
+      schema: Wp13RescueQuestBuyResponseSchema,
+    }),
+  rescueOneClick: () =>
+    apiRequest('/wp13/rescue/one-click', {
+      method: 'POST',
+      body: {},
+      schema: Wp13RescueOneClickResponseSchema,
+    }),
+  rescueShopBuy: (body: Wp13RescueShopBuyRequest) =>
+    apiRequest('/wp13/rescue/shop/buy', {
+      method: 'POST',
+      body,
+      schema: Wp13RescueShopBuyResponseSchema,
+    }),
+  rescueExchange: (body: Wp13RescueResourceExchangeRequest) =>
+    apiRequest('/wp13/rescue/exchange', {
+      method: 'POST',
+      body,
+      schema: Wp13RescueResourceExchangeResponseSchema,
     }),
 
   teamfightState: () =>

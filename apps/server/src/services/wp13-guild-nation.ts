@@ -93,9 +93,29 @@ import {
   pointRacePointsDelta,
   pointRaceRewardsForLevel,
   projectGodListSlots,
-  rescueDailyRewards,
-  rescueTokenForQuest,
-  rescueTokenGain,
+  RESCUE_DEFAULT_SHOP_ID,
+  RESCUE_MAX_BONUS_LEVEL,
+  RESCUE_NORMAL_QUEST_COUNT,
+  RescueRuleError,
+  nextRescueBonusLevel,
+  parseRescueResourceRows,
+  parseRescueSettings,
+  pickRescueBonus,
+  rescueBonusRange,
+  rescueBonusTierForLevel,
+  rescueNormalClearedCount,
+  rescueStarsForBonusLevel,
+  rescueTokenKeyForBonusLevel,
+  rescueTokenKeyForTreasureType,
+  rescueTokenReward,
+  resolveRescueDailyBonus,
+  resolveRescueOneClick,
+  resolveRescueRefresh,
+  resolveRescueRefight,
+  resolveRescueResourceExchange,
+  resolveRescueShopBuy,
+  resolveRescueShopItems,
+  type RescueTokenKey,
   resolveCraftSchedule,
   resolveNationBattle,
   resolveOriginalTreasureReward,
@@ -174,6 +194,16 @@ import {
   type Wp13PointRaceRefreshResponse,
   type Wp13PointRaceStateResponse,
   type Wp13RescueChallengeResponse,
+  type Wp13RescueDailyBonusResponse,
+  type Wp13RescueOneClickResponse,
+  type Wp13RescueQuestBuyRequest,
+  type Wp13RescueQuestBuyResponse,
+  type Wp13RescueRefreshRequest,
+  type Wp13RescueRefreshResponse,
+  type Wp13RescueResourceExchangeRequest,
+  type Wp13RescueResourceExchangeResponse,
+  type Wp13RescueShopBuyRequest,
+  type Wp13RescueShopBuyResponse,
   type Wp13RescueStateResponse,
   type Wp13TableRow,
   type Wp13TeamfightCommandRequest,
@@ -4840,6 +4870,50 @@ function parseClearedQuestIds(raw: unknown): number[] {
   }
 }
 
+function parseRescueNumberMap(raw: unknown): Record<string, number> {
+  try {
+    const parsed = JSON.parse(typeof raw === 'string' ? raw : '{}') as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const level = Math.floor(Number(value));
+      if (Number.isFinite(level) && level >= 0) out[key] = level;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function parseRescueBonusLevels(raw: string): Record<string, number> {
+  const parsed = parseRescueNumberMap(raw);
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (value >= 1) out[key] = Math.min(RESCUE_MAX_BONUS_LEVEL, value);
+  }
+  return out;
+}
+
+/** 原版 RescueRuleError.code 映射到统一 API 错误码（NOT_FOUND/VALIDATION_ERROR/CONFLICT/INSUFFICIENT_RESOURCES/SHOP_LIMIT_REACHED/PREREQUISITE_NOT_MET/INTERNAL_ERROR）。 */
+function rescueError(error: unknown): never {
+  if (error instanceof RescueRuleError) {
+    throw appError(error.code as Parameters<typeof appError>[0], error.message);
+  }
+  throw error;
+}
+
+/** 确定性 PRNG（mulberry32），种子来自 ctx.nextSeed()，用于升星增量与奖励数量抽取。 */
+function createRescueRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 async function ensureRescueProfile(
   tx: DbExecutor,
   ctx: AppContext,
@@ -4864,6 +4938,86 @@ async function ensureRescueProfile(
   return rows[0];
 }
 
+/** 活动天数推进（原版服务端不可见，inferred：按日推进并钳制在 1..9，驱动 rescue_daily_bonuss 档位）。 */
+async function ensureRescueProgress(
+  tx: DbExecutor,
+  playerId: string,
+  dateKey: string,
+  now: number,
+): Promise<number> {
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_rescue_progress (player_id, event_day, last_date_key, updated_at)
+     VALUES (?, 1, ?, ?)
+     ON CONFLICT (player_id) DO NOTHING`,
+    [playerId, dateKey, now],
+  );
+  const rows = await dbQuery(
+    tx,
+    'SELECT * FROM p9_wp13_rescue_progress WHERE player_id = ?',
+    [playerId],
+  );
+  const row = rows[0];
+  if (!row) throw appError('INTERNAL_ERROR', '驰援进度初始化失败');
+  const lastDateKey = str(row, 'last_date_key');
+  const currentDay = Math.max(1, Math.floor(num(row, 'event_day', 1)));
+  if (lastDateKey === dateKey) return currentDay;
+  const nextDay = lastDateKey === '' ? 1 : Math.min(9, currentDay + 1);
+  await dbQuery(
+    tx,
+    'UPDATE p9_wp13_rescue_progress SET event_day = ?, last_date_key = ?, updated_at = ? WHERE player_id = ?',
+    [nextDay, dateKey, now, playerId],
+  );
+  return nextDay;
+}
+
+async function loadRescuePurchases(
+  tx: DbExecutor,
+  playerId: string,
+  periodKey: string,
+): Promise<Map<number, number>> {
+  const rows = await dbQuery(
+    tx,
+    'SELECT item_id, count FROM p9_wp13_rescue_purchases WHERE player_id = ? AND period_key = ?',
+    [playerId, periodKey],
+  );
+  const map = new Map<number, number>();
+  for (const row of rows) {
+    map.set(Math.floor(num(row, 'item_id')), Math.max(0, Math.floor(num(row, 'count'))));
+  }
+  return map;
+}
+
+function resolveRescueShopBuyOrThrow(
+  rows: readonly Row[],
+  itemId: number,
+  input: { shopId: number; tokens: RescueTokens; bought: number },
+): ReturnType<typeof resolveRescueShopBuy> {
+  try {
+    return resolveRescueShopBuy(rows, itemId, input);
+  } catch (error) {
+    return rescueError(error);
+  }
+}
+
+function resolveRescueExchangeOrThrow(
+  rows: readonly Row[],
+  qualityId: number,
+  times: number,
+): ReturnType<typeof resolveRescueResourceExchange> {
+  try {
+    return resolveRescueResourceExchange(rows, qualityId, times);
+  } catch (error) {
+    return rescueError(error);
+  }
+}
+
+function rescueTokenKeyOrThrow(treasureType: number): RescueTokenKey {
+  const key = rescueTokenKeyForTreasureType(treasureType);
+  if (!key) throw appError('INTERNAL_ERROR', `驰援信物映射缺失：treasure_type=${treasureType}`);
+  return key;
+}
+
 async function buildRescueStateTx(
   tx: DbExecutor,
   ctx: AppContext,
@@ -4871,9 +5025,21 @@ async function buildRescueStateTx(
   playerId: string,
   now: number,
 ): Promise<Wp13RescueStateResponse> {
+  const repos = createRepositories(tx);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const dateKey = utcDay(now);
   const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
-  const cleared = new Set(parseClearedQuestIds(row.cleared_json));
+  const dailyDay = await ensureRescueProgress(tx, playerId, dateKey, now);
+  const clearedList = parseClearedQuestIds(row.cleared_json);
+  const cleared = new Set(clearedList);
+  const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
+  const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
+  const resourceRows = rowsOf(catalog, 'rescue_resource_templates');
+  const bonusTemplateRows = rowsOf(catalog, 'rescue_bonus_templates');
+  const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+  const periodKey = String(RESCUE_DEFAULT_SHOP_ID);
+  const purchased = await loadRescuePurchases(tx, playerId, periodKey);
   const npcRows = rowsOf(catalog, 'rescue_quest_npcs');
   const quests = rowsOf(catalog, 'rescue_quest_templates')
     .filter((item) => num(item, 'id') > 0)
@@ -4882,25 +5048,140 @@ async function buildRescueStateTx(
       const id = Math.floor(num(quest, 'id'));
       const npc = npcRows.find((item) => Math.floor(num(item, 'questid')) === id);
       const npcId = Math.floor(num(npc, 'genrealid'));
+      const bonusLevel = Math.max(
+        1,
+        Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(id)] ?? 1),
+      );
+      const tier = rescueBonusTierForLevel(bonusLevel);
+      const tokenKey = rescueTokenKeyForBonusLevel(bonusLevel, resourceRows);
+      const range = rescueBonusRange(bonusTemplateRows, bonusLevel);
       return {
         id,
         name: `营救第 ${id} 关${npcId > 0 ? ` · 武将${npcId}` : ''}`,
         troopId: Math.max(0, Math.floor(num(quest, 'troopid'))),
         battleField: Math.max(1, Math.floor(num(quest, 'battle_field', 1))),
         cleared: cleared.has(id),
-        rewardPreview: [
-          { type: 'COPPER' as const, amount: 400 + id * 100 },
-          { type: 'SPIRIT' as const, amount: 3 + Math.floor(id / 3) },
-        ],
+        bonusLevel,
+        stars: rescueStarsForBonusLevel(bonusLevel),
+        tier,
+        bonusMin: range.min,
+        bonusMax: range.max,
+        rewardPreview: [rescueTokenReward(tokenKey, Math.max(1, range.max))],
       };
     });
+  const shop = resolveRescueShopItems(rowsOf(catalog, 'rescue_shop_items'), RESCUE_DEFAULT_SHOP_ID).map(
+    (item) => {
+      const bought = purchased.get(item.id) ?? 0;
+      return {
+        id: item.id,
+        shopid: item.shopid,
+        quality: item.quality,
+        cost_treasure_type: item.costTreasureType,
+        cost: item.cost,
+        treasure_type: item.treasureType,
+        param0: item.param0,
+        param1: item.param1,
+        purchase_limit: item.purchaseLimit,
+        advertisement: item.advertisement,
+        bought,
+        soldOut: item.purchaseLimit > 0 && bought >= item.purchaseLimit,
+      };
+    },
+  );
+  const resourceExchange = parseRescueResourceRows(resourceRows).map((entry) => ({
+    id_quality: entry.quality,
+    treasure_type: entry.treasureType,
+    vaule: entry.value,
+    quest_cost: entry.questCost,
+  }));
+  const dailyBonusResolved = resolveRescueDailyBonus(
+    rowsOf(catalog, 'rescue_daily_bonuss'),
+    dailyDay,
+  );
+  const dailyBonus = dailyBonusResolved
+    ? {
+        day: dailyBonusResolved.day,
+        treasure_type: dailyBonusResolved.treasureType,
+        param1: dailyBonusResolved.amount,
+      }
+    : null;
+  const refreshUsed = Math.max(0, Math.floor(num(row, 'refresh_free_used')));
+  const refightUsed = Math.max(0, Math.floor(num(row, 'refight_free_used')));
+  const oneClick = resolveRescueOneClick(settings, player.vipLevel);
   return {
     dateKey,
+    shopId: RESCUE_DEFAULT_SHOP_ID,
     quests,
-    tokens: parseRescueTokens(str(row, 'tokens_json', '{}')),
-    dailyClaimable: cleared.size > 0 && !boolValue(row.claimed_daily),
+    tokens,
+    dailyClaimable:
+      rescueNormalClearedCount(clearedList) >= RESCUE_NORMAL_QUEST_COUNT &&
+      !boolValue(row.claimed_daily),
     dailyClaimed: boolValue(row.claimed_daily),
+    settings,
+    shop,
+    resourceExchange,
+    dailyBonus,
+    dailyDay,
+    refreshFreeRemaining: Math.max(0, settings.refreshFreeTimes - refreshUsed),
+    refightFreeRemaining: Math.max(0, settings.refightFreeTimes - refightUsed),
+    oneClick: {
+      vipRequired: settings.oneClickVipRequire,
+      vipLevel: player.vipLevel,
+      allowed: oneClick.allowed,
+      // ref: rescue_settingss.gold_one_click=2000：状态始终展示配置价格，供前端提示所需金币
+      goldCost: settings.goldOneClick,
+    },
   };
+}
+
+async function simulateRescueBattle(
+  ctx: AppContext,
+  catalog: Wp13Catalog,
+  repos: Repositories,
+  playerId: string,
+  playerLevel: number,
+  questId: number,
+  dateKey: string,
+  seed: number,
+): Promise<{ battleReport: BattleReport; won: boolean }> {
+  const npcRows = rowsOf(catalog, 'rescue_quest_npcs').filter(
+    (item) => Math.floor(num(item, 'questid')) === questId,
+  );
+  const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
+  const enemyUnits = buildWp13GuardUnits(ctx.tables, {
+    prefix: `wp13_rescue_${dateKey}_${questId}`,
+    level: playerLevel + Math.floor(questId / 3),
+    star: 1 + Math.floor((questId - 1) / 4),
+    count: Math.max(1, npcRows.length),
+    rotation: Math.floor(num(npcRows[0], 'genrealid', questId)),
+  });
+  const battleReport = simulateBattle({
+    mode: 'PVE',
+    seed,
+    units: [...playerContext.units, ...enemyUnits],
+    ...(playerContext.spiritBeast
+      ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
+      : {}),
+  });
+  return { battleReport, won: battleReport.summary.winnerSide === 'PLAYER' };
+}
+
+/** 抽取本次通关/再战获得的信物（rescue_bonus_templates：按 bonus_level 的 number×chance 权重）。 */
+function rollRescueTokenGain(
+  catalog: Wp13Catalog,
+  bonusLevel: number,
+  seed: number,
+): { tokenKey: RescueTokenKey; amount: number } {
+  const tokenKey = rescueTokenKeyForBonusLevel(
+    bonusLevel,
+    rowsOf(catalog, 'rescue_resource_templates'),
+  );
+  const amount = pickRescueBonus(
+    rowsOf(catalog, 'rescue_bonus_templates'),
+    bonusLevel,
+    createRescueRng(seed),
+  );
+  return { tokenKey, amount };
 }
 
 export async function getRescueState(
@@ -4936,38 +5217,37 @@ export async function challengeRescueQuest(
       throw appError('CONFLICT', '该驰援关卡今日已通关');
     }
     const seed = ctx.nextSeed() >>> 0;
-    const npcRows = rowsOf(catalog, 'rescue_quest_npcs').filter(
-      (item) => Math.floor(num(item, 'questid')) === questId,
-    );
-    const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
-    const enemyUnits = buildWp13GuardUnits(ctx.tables, {
-      prefix: `wp13_rescue_${dateKey}_${questId}`,
-      level: player.level + Math.floor(questId / 3),
-      star: 1 + Math.floor((questId - 1) / 4),
-      count: Math.max(1, npcRows.length),
-      rotation: Math.floor(num(npcRows[0], 'genrealid', questId)),
-    });
-    const battleReport = simulateBattle({
-      mode: 'PVE',
+    const { battleReport, won } = await simulateRescueBattle(
+      ctx,
+      catalog,
+      repos,
+      playerId,
+      player.level,
+      questId,
+      dateKey,
       seed,
-      units: [...playerContext.units, ...enemyUnits],
-      ...(playerContext.spiritBeast
-        ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
-        : {}),
-    });
-    const won = battleReport.summary.winnerSide === 'PLAYER';
-    const tokenType = rescueTokenForQuest(questId);
-    const tokenGained = won ? rescueTokenGain(questId) : 0;
+    );
+    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+    const bonusLevel = Math.max(
+      1,
+      Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(questId)] ?? 1),
+    );
+    let tokenKey: RescueTokenKey;
+    let tokenGained = 0;
+    if (won) {
+      const rolled = rollRescueTokenGain(catalog, bonusLevel, ctx.nextSeed() >>> 0);
+      tokenKey = rolled.tokenKey;
+      tokenGained = rolled.amount;
+    } else {
+      tokenKey = rescueTokenKeyForBonusLevel(
+        bonusLevel,
+        rowsOf(catalog, 'rescue_resource_templates'),
+      );
+    }
     const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
-    if (tokenGained > 0) tokens[tokenType] += tokenGained;
+    if (tokenGained > 0) tokens[tokenKey] += tokenGained;
     const nextCleared = won ? [...cleared, questId] : cleared;
-    const rewards: Reward[] = won
-      ? [
-          { type: 'COPPER', amount: 400 + questId * 100 },
-          { type: 'SPIRIT', amount: 3 + Math.floor(questId / 3) },
-        ]
-      : [{ type: 'COPPER', amount: 60 }];
-    const applied = await applyRewards(repos, ctx.tables, playerId, rewards, now);
+    const rewards: Reward[] = tokenGained > 0 ? [rescueTokenReward(tokenKey, tokenGained)] : [];
     await dbQuery(
       tx,
       `UPDATE p9_wp13_rescue_profiles
@@ -4983,7 +5263,7 @@ export async function challengeRescueQuest(
       seed,
       won,
       report: battleReport,
-      rewards: applied,
+      rewards,
       now,
     });
     const playerState = await settle(repos, ctx.tables, playerId, now);
@@ -4991,9 +5271,9 @@ export async function challengeRescueQuest(
       questId,
       won,
       seed,
-      tokenType,
+      tokenType: tokenKey,
       tokenGained,
-      rewards: applied,
+      rewards,
       playerState,
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       battleReport,
@@ -5002,42 +5282,450 @@ export async function challengeRescueQuest(
   });
 }
 
-export async function claimRescueDaily(
+/** 再战：仅已通关关卡可再战；每日 2 次免费（refight_free_times），用完后每次扣 gold_refight=10 金币。 */
+export async function refightRescueQuest(
   ctx: AppContext,
   playerId: string,
-): Promise<Wp13ClaimRewardResponse> {
+  questId: number,
+): Promise<Wp13RescueChallengeResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const quest = rowsOf(catalog, 'rescue_quest_templates').find(
+      (item) => Math.floor(num(item, 'id')) === questId,
+    );
+    if (!quest) throw appError('NOT_FOUND', '驰援关卡不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const cleared = parseClearedQuestIds(row.cleared_json);
+    if (!cleared.includes(questId)) {
+      throw appError('PREREQUISITE_NOT_MET', '仅已通关的驰援关卡可再战');
+    }
+    const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
+    const usedFree = Math.max(0, Math.floor(num(row, 'refight_free_used')));
+    const quote = resolveRescueRefight(settings, usedFree);
+    if (quote.free) {
+      await dbQuery(
+        tx,
+        `UPDATE p9_wp13_rescue_profiles SET refight_free_used = ?, updated_at = ?
+         WHERE player_id = ? AND date_key = ?`,
+        [usedFree + 1, now, playerId, dateKey],
+      );
+    } else {
+      await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: quote.goldCost }], now, {
+        productKind: 'wp13_rescue_refight',
+        productRefId: `${dateKey}:${questId}`,
+      });
+    }
+    const seed = ctx.nextSeed() >>> 0;
+    const { battleReport, won } = await simulateRescueBattle(
+      ctx,
+      catalog,
+      repos,
+      playerId,
+      player.level,
+      questId,
+      dateKey,
+      seed,
+    );
+    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+    const bonusLevel = Math.max(
+      1,
+      Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(questId)] ?? 1),
+    );
+    let tokenKey: RescueTokenKey;
+    let tokenGained = 0;
+    if (won) {
+      const rolled = rollRescueTokenGain(catalog, bonusLevel, ctx.nextSeed() >>> 0);
+      tokenKey = rolled.tokenKey;
+      tokenGained = rolled.amount;
+    } else {
+      tokenKey = rescueTokenKeyForBonusLevel(
+        bonusLevel,
+        rowsOf(catalog, 'rescue_resource_templates'),
+      );
+    }
+    const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
+    if (tokenGained > 0) tokens[tokenKey] += tokenGained;
+    const rewards: Reward[] = tokenGained > 0 ? [rescueTokenReward(tokenKey, tokenGained)] : [];
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles SET tokens_json = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(tokens), now, playerId, dateKey],
+    );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: `wp13_rescue_quest_${questId}`,
+      mode: 'PVE',
+      stageId: `wp13_rescue_refight:${dateKey}:${questId}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards,
+      now,
+    });
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      questId,
+      won,
+      seed,
+      tokenType: tokenKey,
+      tokenGained,
+      rewards,
+      playerState,
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      battleReport,
+      replayId,
+    };
+  });
+}
+
+/**
+ * 升星刷新：每日 3 次免费（refresh_free_times），用完后每次扣 gold_refresh=60 金币。
+ * 仅未通关关卡参与升星（RescueUI.cs:505-527 / 1266-1311）。
+ */
+export async function refreshRescueQuests(
+  ctx: AppContext,
+  playerId: string,
+  body: Wp13RescueRefreshRequest,
+): Promise<Wp13RescueRefreshResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
+    const usedFree = Math.max(0, Math.floor(num(row, 'refresh_free_used')));
+    const wantGold = body.isGold === true;
+    const quote = wantGold
+      ? { free: false, goldCost: settings.goldRefresh }
+      : resolveRescueRefresh(settings, usedFree);
+    let nextUsedFree = usedFree;
+    if (quote.free) {
+      nextUsedFree = usedFree + 1;
+    } else {
+      await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: quote.goldCost }], now, {
+        productKind: 'wp13_rescue_refresh',
+        productRefId: dateKey,
+      });
+    }
+    const cleared = new Set(parseClearedQuestIds(row.cleared_json));
+    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+    const levelupRows = rowsOf(catalog, 'rescue_refresh_levelup_chances');
+    const rng = createRescueRng(ctx.nextSeed() >>> 0);
+    const leveledUpQuestIds: number[] = [];
+    const templates = rowsOf(catalog, 'rescue_quest_templates')
+      .filter((item) => num(item, 'id') > 0)
+      .sort((a, b) => num(a, 'id') - num(b, 'id'));
+    for (const template of templates) {
+      const id = Math.floor(num(template, 'id'));
+      if (cleared.has(id)) continue;
+      const before = Math.max(
+        1,
+        Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(id)] ?? 1),
+      );
+      const after = nextRescueBonusLevel(before, levelupRows, rng);
+      bonusLevels[String(id)] = after;
+      if (after !== before) leveledUpQuestIds.push(id);
+    }
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles
+       SET bonus_json = ?, refresh_free_used = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(bonusLevels), nextUsedFree, now, playerId, dateKey],
+    );
+    return {
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      goldCost: quote.free ? 0 : quote.goldCost,
+      freeUsed: nextUsedFree,
+      leveledUpQuestIds,
+    };
+  });
+}
+
+/**
+ * 购买任务：原版仅在全部普通关（1..10）通关后开放（RescueUI.cs:641-644 / 680-691 / 724-757）；
+ * 按 rescue_resource_template[quality].quest_cost 扣金币，把该品质一个已通关关卡重置为未通关以再次挑战。
+ * inferred：原版服务端选关策略不可见，这里取同品质已通关关卡中 id 最小者。
+ */
+export async function buyRescueQuest(
+  ctx: AppContext,
+  playerId: string,
+  body: Wp13RescueQuestBuyRequest,
+): Promise<Wp13RescueQuestBuyResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const cleared = parseClearedQuestIds(row.cleared_json);
+    if (rescueNormalClearedCount(cleared) < RESCUE_NORMAL_QUEST_COUNT) {
+      throw appError('PREREQUISITE_NOT_MET', '需通关全部 10 个普通驰援关卡后才可购买任务');
+    }
+    const resource = parseRescueResourceRows(rowsOf(catalog, 'rescue_resource_templates')).find(
+      (entry) => entry.quality === body.qualityId,
+    );
+    if (!resource) throw appError('VALIDATION_ERROR', '驰援任务品质不存在');
+    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+    const templates = rowsOf(catalog, 'rescue_quest_templates')
+      .filter((item) => num(item, 'id') > 0)
+      .sort((a, b) => num(a, 'id') - num(b, 'id'));
+    const target = templates.find((template) => {
+      const id = Math.floor(num(template, 'id'));
+      if (!cleared.includes(id)) return false;
+      const level = Math.max(
+        1,
+        Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(id)] ?? 1),
+      );
+      return rescueBonusTierForLevel(level) === body.qualityId;
+    });
+    if (!target) throw appError('PREREQUISITE_NOT_MET', '没有该品质的已通关任务可购买');
+    const questId = Math.floor(num(target, 'id'));
+    const goldCost = resource.questCost;
+    await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: goldCost }], now, {
+      productKind: 'wp13_rescue_quest_buy',
+      productRefId: `${dateKey}:${questId}`,
+    });
+    const nextCleared = cleared.filter((id) => id !== questId);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles SET cleared_json = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(nextCleared), now, playerId, dateKey],
+    );
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      questId,
+      qualityId: body.qualityId,
+      goldCost,
+      playerState,
+    };
+  });
+}
+
+/**
+ * 一键完成：VIP >= one_click_vip_require(6) 才可用，每次扣 gold_one_click=2000 金币（RescueUI.cs:528-541）；
+ * 全部关卡均已通关时不扣费幂等返回（SCRescueOneClick 回包无奖励字段 → 仅标记通关，不另发信物）。
+ */
+export async function oneClickRescue(
+  ctx: AppContext,
+  playerId: string,
+): Promise<Wp13RescueOneClickResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
+    const quote = resolveRescueOneClick(settings, player.vipLevel);
+    if (!quote.allowed) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `VIP 达到 ${settings.oneClickVipRequire} 级才可使用一键完成`,
+      );
+    }
+    const cleared = parseClearedQuestIds(row.cleared_json);
+    const templates = rowsOf(catalog, 'rescue_quest_templates')
+      .filter((item) => num(item, 'id') > 0)
+      .sort((a, b) => num(a, 'id') - num(b, 'id'));
+    const remaining = templates
+      .map((template) => Math.floor(num(template, 'id')))
+      .filter((id) => !cleared.includes(id));
+    if (remaining.length === 0) {
+      return {
+        state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+        goldCost: 0,
+        clearedQuestIds: [],
+        playerState: await settle(repos, ctx.tables, playerId, now),
+      };
+    }
+    await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: quote.goldCost }], now, {
+      productKind: 'wp13_rescue_one_click',
+      productRefId: dateKey,
+    });
+    const nextCleared = [...cleared, ...remaining].sort((a, b) => a - b);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles SET cleared_json = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(nextCleared), now, playerId, dateKey],
+    );
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      goldCost: quote.goldCost,
+      clearedQuestIds: remaining,
+      playerState,
+    };
+  });
+}
+
+/** 每日嘉奖：普通关 1..10 全部通关后按活动天（rescue_daily_bonuss.day）发放信物，每日一次。 */
+export async function claimRescueDaily(
+  ctx: AppContext,
+  playerId: string,
+): Promise<Wp13RescueDailyBonusResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     if (boolValue(row.claimed_daily)) throw appError('CONFLICT', '今日驰援奖励已领取');
     const cleared = parseClearedQuestIds(row.cleared_json);
-    if (cleared.length === 0) throw appError('PREREQUISITE_NOT_MET', '今日尚未通关驰援关卡');
+    if (rescueNormalClearedCount(cleared) < RESCUE_NORMAL_QUEST_COUNT) {
+      throw appError('PREREQUISITE_NOT_MET', '需通关全部 10 个普通驰援关卡');
+    }
+    const dailyDay = await ensureRescueProgress(tx, playerId, dateKey, now);
+    const bonus = resolveRescueDailyBonus(rowsOf(catalog, 'rescue_daily_bonuss'), dailyDay);
+    if (!bonus) throw appError('INTERNAL_ERROR', '驰援每日嘉奖表缺少当日档位');
+    const rewards: Reward[] = [rescueTokenReward(bonus.tokenType, bonus.amount)];
+    await insertClaimLedger(tx, playerId, 'rescue_daily', dateKey, rewards, now);
     const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
-    const computed = rescueDailyRewards(tokens);
-    const rewards: Reward[] =
-      computed.length > 0 ? computed : [{ type: 'COPPER', amount: 1000 }, { type: 'SPIRIT', amount: 10 }];
-    const granted = await grantClaim(
-      tx,
-      ctx,
-      playerId,
-      'rescue_daily',
-      dateKey,
-      rewards,
-      now,
-    );
+    tokens[bonus.tokenType] += bonus.amount;
     await dbQuery(
       tx,
-      `UPDATE p9_wp13_rescue_profiles SET claimed_daily = ?, updated_at = ?
+      `UPDATE p9_wp13_rescue_profiles SET tokens_json = ?, claimed_daily = ?, updated_at = ?
        WHERE player_id = ? AND date_key = ?`,
-      [boolParam(ctx, true), now, playerId, dateKey],
+      [JSON.stringify(tokens), boolParam(ctx, true), now, playerId, dateKey],
     );
+    const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       claimType: 'rescue_daily',
       claimKey: dateKey,
-      rewards: granted.rewards,
-      playerState: granted.playerState,
+      rewards,
+      playerState,
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+    };
+  });
+}
+
+/** 驰援商店购买：按当期 shopid 限购 + 扣信物 + 经 applyRewards 发放 treasure_type 对应奖励。 */
+export async function buyRescueShopItem(
+  ctx: AppContext,
+  playerId: string,
+  body: Wp13RescueShopBuyRequest,
+): Promise<Wp13RescueShopBuyResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const periodKey = String(RESCUE_DEFAULT_SHOP_ID);
+    const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
+    const purchased = await loadRescuePurchases(tx, playerId, periodKey);
+    const boughtBefore = purchased.get(body.itemId) ?? 0;
+    const resolved = resolveRescueShopBuyOrThrow(
+      rowsOf(catalog, 'rescue_shop_items'),
+      body.itemId,
+      { shopId: RESCUE_DEFAULT_SHOP_ID, tokens, bought: boughtBefore },
+    );
+    const item = resolved.item;
+    const reward = resolveOriginalTreasureReward(item.treasureType, item.param1);
+    if (!reward) {
+      throw appError(
+        'VALIDATION_ERROR',
+        `驰援商品 ${item.id} 的奖励类型 ${item.treasureType} 暂未接入入账映射`,
+      );
+    }
+    tokens[resolved.tokenKey] -= resolved.cost;
+    const applied = await applyRewards(repos, ctx.tables, playerId, [reward], now);
+    await dbQuery(
+      tx,
+      `INSERT INTO p9_wp13_rescue_purchases (player_id, period_key, item_id, count, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (player_id, period_key, item_id)
+       DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at`,
+      [playerId, periodKey, item.id, resolved.boughtAfter, now],
+    );
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles SET tokens_json = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(tokens), now, playerId, dateKey],
+    );
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      itemId: item.id,
+      cost: { treasure_type: item.costTreasureType, amount: resolved.cost },
+      rewards: applied,
+      bought: resolved.boughtAfter,
+      playerState,
+    };
+  });
+}
+
+/** 信物兑换：消耗高一档信物 × times，按 rescue_resource_template.vaule 比例兑换低一档信物（RescueUI.cs:1136-1181）。 */
+export async function exchangeRescueResource(
+  ctx: AppContext,
+  playerId: string,
+  body: Wp13RescueResourceExchangeRequest,
+): Promise<Wp13RescueResourceExchangeResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const dateKey = utcDay(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
+    const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
+    const quote = resolveRescueExchangeOrThrow(
+      rowsOf(catalog, 'rescue_resource_templates'),
+      body.qualityId,
+      body.times,
+    );
+    const costKey = rescueTokenKeyOrThrow(quote.costTreasureType);
+    const bonusKey = rescueTokenKeyOrThrow(quote.bonusTreasureType);
+    if (tokens[costKey] < quote.costAmount) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `信物不足（需要 ${quote.costAmount}，当前 ${tokens[costKey]}）`,
+      );
+    }
+    tokens[costKey] -= quote.costAmount;
+    tokens[bonusKey] += quote.bonusAmount;
+    const exchangeCounts = parseRescueNumberMap(str(row, 'exchange_counts_json', '{}'));
+    exchangeCounts[String(quote.qualityId)] =
+      (exchangeCounts[String(quote.qualityId)] ?? 0) + quote.times;
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_rescue_profiles
+       SET tokens_json = ?, exchange_counts_json = ?, updated_at = ?
+       WHERE player_id = ? AND date_key = ?`,
+      [JSON.stringify(tokens), JSON.stringify(exchangeCounts), now, playerId, dateKey],
+    );
+    const rewards: Reward[] = [rescueTokenReward(bonusKey, quote.bonusAmount)];
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      qualityId: quote.qualityId,
+      times: quote.times,
+      cost: { treasure_type: quote.costTreasureType, amount: quote.costAmount },
+      bonus: { treasure_type: quote.bonusTreasureType, amount: quote.bonusAmount },
+      rewards,
+      playerState,
     };
   });
 }

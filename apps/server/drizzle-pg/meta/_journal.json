@@ -197,6 +197,13 @@
       "when": 1798480000000,
       "tag": "0027_wave_6c_guild_city",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798490000000,
+      "tag": "0028_parity_f05_rescue",
+      "breakpoints": true
     }
   ]
 }
