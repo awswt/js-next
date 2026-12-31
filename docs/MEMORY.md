@@ -10,7 +10,7 @@
 - **工作区本地目录（不入 Git）**：`E:\google\workspace\js` 下的 `art/`、`tools_3d/`、`tools_art/`、`LOCAL_NOTES.md`、`worktrees/`
 - **MuMu 12 调试目标**：实例 `测试`（index `2`，ADB `127.0.0.1:16448`，Android 12 / WebView 110，`640×360` CSS px DPR=3）；原版包 `com.gmarksoft.JiangShen` 仅只读提取
 - **本机算力与工具链**：RTX 3080 Ti 12 GB、Blender 5.3.1、ComfyUI Krea2 Turbo（`127.0.0.1:8188`）、美术对比验收台（`127.0.0.1:8765`）、UI 审图工坊（`127.0.0.1:19528`）、REA MCP、Context7 MCP
-- **三方协作模式**：**DSH + Codex + Antigravity**（详见 [`AGENTS.md`](./AGENTS.md)）；全量单测必须单包串行且 `--maxWorkers=10`，禁止多包并行拉满本机 CPU
+- **三方协作模式**：**DSH + Codex + Antigravity**（详见 [`AGENTS.md`](./AGENTS.md)）；全量单测必须单包串行且 Worker 上限 16（本机 16 物理核 / 32 逻辑线程，占逻辑线程一半），禁止多包并行拉满本机 CPU
 
 ## 2. 当前生效的核心架构与美术结论
 - **TS 单体 + PG16/SQLite 双栈**（`ADR-20261224-01`、`ADR-20261226-02`）：统一 Fastify 5 + Drizzle ORM，主开发与联机标准化 PostgreSQL 16 + Redis 7；静态迁移 `drizzle/`（30 条至 `0029_wave_6c_guild_city.sql`）与 `drizzle-pg/`（28 条至 `0027_wave_6c_guild_city.sql`）同步冻结维护，阶段 7 及橙将幻境新表采用 `ensure*Schema` 双栈幂等建表，不改旧 journal 尾部断言。

@@ -127,13 +127,15 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 
 ### 5.6 全量单元测试并发限制（防止本机 CPU 100% 卡死）
 - **严禁无限制并发跑全量测试**：禁止把 `typecheck`、`test`、`build` 同时并发启动，禁止直接无参数运行多包并行 `pnpm -r test` 或默认并发 `turbo run test`。
-- **强制单包串行 + 限制 Worker 上限（`--maxWorkers=10`）**：
+- **强制单包串行 + 限制 Worker 上限（当前本机 16 物理核 / 32 逻辑线程 → 上限 16）**：
+  - 上限规则：Worker 数取逻辑线程数的一半（= 物理核数），本机 16 物理核 / 32 逻辑线程 → **上限 16**，为模拟器、dev server、浏览器与其它会话保留一半逻辑线程；本机约 96 GB 内存，16 Worker 峰值约 6–8 GB，余量充足。
+  - 三包 Vitest 配置（`packages/shared/vitest.config.ts`、`apps/server/vitest.config.ts`、`apps/client/vite.config.ts` 的 `test.maxWorkers`）已固化 `maxWorkers: 16`，根 `pnpm test` 已固定 `--concurrency=1`，直接执行即受限：
   ```powershell
-  pnpm --filter @js/shared exec vitest run --maxWorkers=10
-  pnpm --filter @js/server exec vitest run --maxWorkers=10
-  pnpm --filter @js/client exec vitest run --maxWorkers=10
+  pnpm --filter @js/shared test
+  pnpm --filter @js/server test
+  pnpm --filter @js/client test
   ```
-  或 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=10` / `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=10`。日常开发优先只跑受影响包或单测试文件。
+  或 `pnpm test`（根脚本逐包串行）。若同时有其它会话/Agent 在跑全量测试或模拟器占用较高，用 `--maxWorkers=8~10` 临时调低（命令行优先于配置，可调低、不得高于 16）。日常开发优先只跑受影响包或单测试文件。
 
 ### 5.7 测试反锚定规则（禁止用实现定义预期）
 

@@ -107,11 +107,11 @@ pnpm install
 # 3. 启动前端 (:5173) 与权威服务端 (:3001)
 pnpm dev
 
-# 4. 类型检查、单包串行限流单元测试（防拉满 CPU）与生产构建
+# 4. 类型检查、单包串行限流单元测试（Worker 上限已由各包配置固化为 16，见 docs/RULES.md §4.4）与生产构建
 pnpm typecheck
-pnpm --filter @js/shared exec vitest run --maxWorkers=10
-pnpm --filter @js/server exec vitest run --maxWorkers=10
-pnpm --filter @js/client exec vitest run --maxWorkers=10
+pnpm --filter @js/shared test
+pnpm --filter @js/server test
+pnpm --filter @js/client test
 pnpm build
 ```
 

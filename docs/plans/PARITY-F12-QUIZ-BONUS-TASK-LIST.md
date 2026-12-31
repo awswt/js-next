@@ -94,7 +94,7 @@
 
 ## 三、验收与门禁
 
-- 三包串行 `typecheck` + `vitest run`（`--maxWorkers=10`）；测试期望写死上表 5 行字面值，禁止从被测 helper 反算期望。
+- 三包串行 `typecheck` + `vitest run`（`--maxWorkers=16`）；测试期望写死上表 5 行字面值，禁止从被测 helper 反算期望。
 - 若选方案 S2 排行榜，另加排行定时任务单测与防重入测试。
 
 ---

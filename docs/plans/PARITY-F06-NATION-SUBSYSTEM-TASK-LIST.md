@@ -148,4 +148,4 @@
 
 1. 按 4.1（事件/击杀/卡牌套装）→ 4.2（荣耀抽卡）→ 4.3（幻影）顺序拆 3 个 PR；每个 PR 内先补共享公式 + 字面单测，再落 DB/服务端/前端。
 2. 开工前对每个「未证实边界」用 `origin_query.py` 的 `table --all-fields` / `proto` / `Read` 单方法与原版 C# 对照，把结论补进本单对应小节（不改动本单外部文件）。
-3. 门禁：三包逐包 `typecheck` + `vitest run`（`--maxWorkers=10` 串行）全绿，反锚定合规。
+3. 门禁：三包逐包 `typecheck` + `vitest run`（`--maxWorkers=16` 串行）全绿，反锚定合规。

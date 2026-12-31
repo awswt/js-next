@@ -435,7 +435,7 @@
     - 把当前实现的错误输出复制进快照当基准（先核对原版证据再更新快照）。
 - **数值源优先级**：新增/重写测试时优先直接读 `js-origin/extracted/tables/device/*.json`（已解码真源）核对关键行，或在测试头部固化经核对的原表快照常量并注明来源行。
 - **事务与幂等**：所有「扣资源 / 推进步数 / 发奖（含武将、法宝、货币）/ 写 claim 记录」必须在同一数据库事务内完成，接口层带唯一约束或幂等键；重复请求返回已领取结果且不重复变更资产。
-- **门禁命令**（严格遵守 `docs/AGENTS.md` §5.6 单包串行要求，Vitest 并发上限按当前仓库规定 `--maxWorkers=10` 以内，各包逐个跑，不三包并行）：
+- **门禁命令**（严格遵守 `docs/AGENTS.md` §5.6 单包串行要求，Vitest 并发上限按当前仓库规定 `--maxWorkers=16` 以内且已由各包配置固化，各包逐个跑，不三包并行）：
   - 三包 `typecheck`（`packages/shared`、`apps/server`、`apps/client`）全部 exit 0；
   - `packages/shared`、`apps/server`、`apps/client` 各包 `vitest run` 串行执行；若出现 `CloseEvent is not defined`（此前实测 Node v22.23.2 下 `ws.test.ts` 在 `main` 零 diff 同样报错的环境问题）或满载偶发超时，必须**单独复跑该文件确认**，并如实记录「基线环境问题 / 复跑通过」，不得隐瞒或修改无关测试凑绿；
   - 改动涉及 Python 提取脚本时，用 `E:\google\workspace\js\.venv\Scripts\python.exe -m py_compile <脚本>` 校验语法，并执行两次生成确认**字节级幂等**。

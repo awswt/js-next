@@ -84,7 +84,7 @@
 
 - 验证命令：
   ```powershell
-  pnpm --filter @js/server exec vitest run src/__tests__/wave-6-foundation.test.ts --maxWorkers=10
+  pnpm --filter @js/server exec vitest run src/__tests__/wave-6-foundation.test.ts --maxWorkers=16
   pnpm --filter @js/server typecheck
   ```
 - 回滚：本底座为纯增量（新表 + journal 追加 + 文档），不触碰既有表；如需撤回，整体 revert 底座提交即可（并行分支尚未建立时无依赖）。

@@ -145,7 +145,7 @@
 4. `/trial/chest` 连续 5 次领取后 `chestGot === 5`，第 6 次拒绝；经验/道具产出与 `trial_battle_bonuss` 5 行公式及 `treasure_type`（`8/30/37/4/7`）一致（测试写死原表字面值，不调用被测 helper 反推期望）。
 5. `/trial/rapid`：VIP<5 扣 40 金币并写 `p97_consume_ledger`（`spendKind` 必须为元宝类且不与返利统计混淆），VIP≥5 不扣金币；同时扣玩家大体力 `stamina` 并将试炼体力重置为 `4`、`curLevel++`、`chestGot++`（对齐 `TrialUI.cs:562-576`）。
 6. `activityId 14` 事件仅由 `/trial/*` 产生；移除 `p7-pve-towers` / `wp11-pve` 的 `activityId 14` 埋点后，原活动计数不再增长。
-7. 三包串行门禁：`packages/shared`、`apps/server`、`apps/client` `typecheck` + `vitest run`（`--maxWorkers=10` 串行）通过；新增/修改测试符合 `docs/AGENTS.md` §5.7 反锚定规则。
+7. 三包串行门禁：`packages/shared`、`apps/server`、`apps/client` `typecheck` + `vitest run`（`--maxWorkers=16` 串行）通过；新增/修改测试符合 `docs/AGENTS.md` §5.7 反锚定规则。
 
 ---
 

@@ -89,7 +89,7 @@
 ## 三、验收与门禁
 
 - 方案 A：文档/清理 + 三包测试全绿；不改经济数值。
-- 方案 B：抽取脚本 `python -m py_compile` + 二次生成字节级幂等；共享公式字面单测；服务端 e2e（SQLite + PG 双栈）；门禁三包串行 `typecheck` + `vitest run`（`--maxWorkers=10`）。
+- 方案 B：抽取脚本 `python -m py_compile` + 二次生成字节级幂等；共享公式字面单测；服务端 e2e（SQLite + PG 双栈）；门禁三包串行 `typecheck` + `vitest run`（`--maxWorkers=16`）。
 - 未证实字段（`ratio/reserve/certain/research/data`）未获确认前，不得上线 B2 结算逻辑，只能先合 B1 展示层。
 
 ---

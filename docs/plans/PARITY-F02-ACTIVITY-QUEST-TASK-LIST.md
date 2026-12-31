@@ -181,7 +181,7 @@ activityQuests: {
 
 1. 先核对 `ActivityQuestManager`（`origin_query.py sem search ActivityQuestManager` + `Read` 单方法）与 21 条任务对应事件源，写进本单附录后再开工。
 2. 落 DB 迁移 + repo → 服务端 state/claim + 路由 → 前端列表 → 逐条埋点接通。
-3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=10`），反锚定按 `docs/AGENTS.md` §5.7。
+3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=16`），反锚定按 `docs/AGENTS.md` §5.7。
 
 ---
 

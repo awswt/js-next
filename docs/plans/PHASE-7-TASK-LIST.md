@@ -192,21 +192,21 @@ BACKLOG / ROADMAP 的部分中文名称与原版真实代码存在**同名异义
   pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit
 
   # 3) 跑单个/指定测试文件（Vitest 参数透传，限制 workers 避免过载；包内路径相对该包根目录）
-  pnpm --filter @js/shared exec vitest run --maxWorkers=10 src/__tests__/<your-test>.test.ts
-  pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/<your-test>.test.ts
-  pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/<your-test>.test.tsx
+  pnpm --filter @js/shared exec vitest run --maxWorkers=16 src/__tests__/<your-test>.test.ts
+  pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/<your-test>.test.ts
+  pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/<your-test>.test.tsx
 
   # 4) 包级全量测试（提交前必跑受影响包全量）
-  pnpm --filter @js/shared exec vitest run --maxWorkers=10
-  pnpm --filter @js/server exec vitest run --maxWorkers=10
-  pnpm --filter @js/client exec vitest run --maxWorkers=10
+  pnpm --filter @js/shared exec vitest run --maxWorkers=16
+  pnpm --filter @js/server exec vitest run --maxWorkers=16
+  pnpm --filter @js/client exec vitest run --maxWorkers=16
 
   # 5) 前端额外门禁脚本（改任何前端 tsx/css 后必跑 CSS 门禁；78 涉及语音时必跑语音门禁）
   pnpm --filter @js/client run check:webview-css
   pnpm --filter @js/client run assets:validate-voice
   pnpm art:test
   ```
-  > **注意**：`apps/server/package.json` 的 `test` 脚本已含 `vitest run --passWithNoTests`，若写 `pnpm --filter @js/server test -- src/__tests__/foo.test.ts` 会出现 `vitest run --passWithNoTests run ...` 参数重复风险，**统一使用上面的 `pnpm --filter @js/server exec vitest run --maxWorkers=10 ...` 形式**，干净无歧义。
+  > **注意**：`apps/server/package.json` 的 `test` 脚本已含 `vitest run --passWithNoTests`，若写 `pnpm --filter @js/server test -- src/__tests__/foo.test.ts` 会出现 `vitest run --passWithNoTests run ...` 参数重复风险，**统一使用上面的 `pnpm --filter @js/server exec vitest run --maxWorkers=16 ...` 形式**，干净无歧义。
   > 新增测试文件统一放在各包既有的 `src/__tests__/` 目录（先 `Glob` 确认 `packages/shared/src/__tests__` 是否存在，若 shared 现有测试放在 `src/*.test.ts` 旁或 `src/__tests__` 下，随现有目录惯例放置；下文测试路径以 `src/__tests__/` 书写，若 shared 惯例不同随仓库惯例调整文件名后缀 `.test.ts` 不变）。
 - **PostgreSQL 16 与本地真机环境**（参见 `LOCAL_NOTES.md` 私有说明，严禁把其中账号密码硬编码进代码或提交到 git）：
   - 本机 PG16 Docker 容器：`js-next-p6-postgres-1`（端口 `127.0.0.1:55432`）。先检查容器在跑：`docker ps --filter "name=js-next-p6-postgres-1" --format "{{.Names}} {{.Status}}"`。
@@ -486,7 +486,7 @@ export function getWave7CooldownTables(dialect: ReturnType<typeof getActiveSchem
     `for (const [key, value] of Object.entries(getWave7XxxBackupTables())) consider(key, value);`
   - 若某张表属于「领奖防重账本 / 竞技榜 / 跨玩家会话 / 公共状态」（§一 总表标记 `backup: false` 且含 `playerId` 列）：在 `backup-repository.ts` 的 `BACKUP_TABLE_EXCLUSIONS`（L70–96）字典末尾追加一行 `'表名': '排除理由说明（如：阶段7领奖防重凭证，回滚会抹除已领记录导致重复领奖）',`；对于不含 `playerId` 属性列的表（使用 `memberId`/`ownerId`/`hostId` 命名），`consider` L200 `if (!columns.playerId) return;` 会自动跳过，可不写进排除表，但建议仍写进 `BACKUP_TABLE_EXCLUSIONS` 作为显式文档说明（无害且清晰）。
   - **验证**：每次修改 `backup-repository.ts` 后必须跑：
-    `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/backup-coverage.test.ts`
+    `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/backup-coverage.test.ts`
     并**额外为新纳入 `backup: true` 的表写一条备份回归断言**（在 `wave-7-foundation.test.ts` 中：玩家产生该表状态 → `POST` 导出备份 → 修改状态 → 导入备份 → 断言恢复为该玩家自己的数据；再断言 `backup: false` 的领奖账本表不在导出结果 `tables` 键集合中）。
 
 ---
@@ -1358,10 +1358,10 @@ import { Wave7CooldownClearResponseSchema, Wave7CooldownListResponseSchema, type
 - [ ] Step 2：按附录 A 落盘并运行 `emit-wave7-seeds.mjs`（本卡只用到其中 `wave7-cooldowns.json`，脚本会生成全部种子但其余任务卡后续各自认领使用，本卡只提交 `wave7-cooldowns.json`！**提交时注意 `git add data/tables/seed/wave7-cooldowns.json` 精确添加本卡文件，不要把其他波次的种子误提交进本卡**，或在导出脚本中加 `--only` 参数只生成指定文件—— 本任务单在附录 A 脚本中内置 `--only=<文件名>` 过滤参数，推荐用 `node scripts/extract/emit-wave7-seeds.mjs --only=wave7-cooldowns.json` 只生成当前卡文件！）。
 - [ ] Step 3：落盘 `wave7-cooldown.schema.ts` 与 `wave7-cooldown.ts`（含 shared index 导出），编写测试文件中的**纯公式与 Schema 测试**先跑，确认正常通过（纯公式）+ 编写 service/route 测试在文件不存在时报错/失败（RED 证据截图或日志）。
 - [ ] Step 4：实现 `wave7-ddl.ts`（若 `T7-00-01` 未合入则按 §1.1 落盘）、`wave7-cooldown.schema.ts`、`wave7-cooldowns.ts`（service）、`routes/wave7-cooldowns.ts` 与 `routes/index.ts` 注册、`backup-repository.ts` 排除项。
-- [ ] Step 5：运行 `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-cooldown.test.ts` 直至 12 条全绿；跑 `pnpm --filter @js/server exec tsc -p tsconfig.json --noEmit` 与 shared tsc 转绿。
+- [ ] Step 5：运行 `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-cooldown.test.ts` 直至 12 条全绿；跑 `pnpm --filter @js/server exec tsc -p tsconfig.json --noEmit` 与 shared tsc 转绿。
 - [ ] Step 6：按 §7.9 依次给 4 个路由接入冷却拦截与记录，每接一处跑一遍该处现有路由测试（必要时按 `CC-04` 推进时钟并注明依据）。跑 `wave-6-foundation.test.ts` 与 `backup-coverage.test.ts` 确认绿。
 - [ ] Step 7：实现前端 `wave7-cooldowns-api.ts`、`wave7a-ui-store.ts`、`CooldownStatusWidget.tsx`、`Wave7aDockButtons.tsx`、`Wave7aOverlays.tsx`，在 `HudRoot.tsx` 和 `GameplayMenuDock.tsx` 挂载；先写前端测试（RED）再实现（GREEN）；跑 `check:webview-css` 与 client `tsc`。
-- [ ] Step 8：跑 server 与 client 受影响测试包全量（串行 `vitest run --maxWorkers=10`），全部全绿。
+- [ ] Step 8：跑 server 与 client 受影响测试包全量（串行 `vitest run --maxWorkers=16`），全部全绿。
 - [ ] Step 9：本地提交：`git add <精确文件列表>`（禁止 `git add -A` 乱加临时文件），执行 `git commit -m "feat(phase7-cd): implement battle cooldown ledger, tiers and gold clear"`。
 
 #### 13. MuMu + PG16 真机验收标准（DoD）
@@ -1618,7 +1618,7 @@ export type MeditationClaimResponse = z.infer<typeof MeditationClaimResponseSche
 - [ ] Step 1：运行 `node scripts/extract/emit-wave7-seeds.mjs --only=wave7-meditation.json` 生成种子。
 - [ ] Step 2：落盘 shared formula + schema + index 导出，写公式与 Schema 测试先跑（RED → GREEN）。
 - [ ] Step 3：落盘 DB schema（ensure）、service、routes、路由注册、备份排除；写后端测试 #3~#10（RED → GREEN），命令：
-  `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-meditation.test.ts`
+  `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-meditation.test.ts`
   并 Grep 运行 WP9 `player_meditation` / 府邸冥想相关旧测试与 `wave-6-foundation.test.ts`、`backup-coverage.test.ts`。
 - [ ] Step 4：实现前端 API、`MeditationBubbleHost.tsx`，修改 `Wave7aOverlays.tsx` 与 `Wave7aDockButtons.tsx` 挂载入口；写前端测试 #11~#14（RED → GREEN），跑 client 测试、`tsc --noEmit` 和 WebView CSS 检查。
 - [ ] Step 5：提交独立 commit：`feat(phase7-meditation): implement city idle meditation bubble and exp claim`（精确 `git add` 本卡文件）。
@@ -2125,10 +2125,10 @@ export function deriveWoodWarSegmentSeed(baseSeed: number, segmentIndex: number)
 - [ ] Step 2：在 worktree 根目录运行 `node scripts/extract/emit-wave7-seeds.mjs --only=wave7-wood-war.json`，Read 生成的 `data/tables/seed/wave7-wood-war.json` 头 30 行确认格式正常。
 - [ ] Step 3：先写 `wave7-wood-war.ts`（shared 公式）和 `wood-war-battle.ts`（战斗模拟器），写测试 #1、#2、#4（RED：文件未建全先红 → 补全后 GREEN 验证模拟器确定性）。
 - [ ] Step 4：落盘 schema、DDL、service、routes、`backup-repository.ts` 排除项与 `routes/index.ts` 注册；先写后端测试 #3、#5~#12（RED → GREEN）逐个跑绿，执行命令：
-  `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-wood-war.test.ts`
+  `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-wood-war.test.ts`
 - [ ] Step 5：跑 `wave-6-foundation.test.ts`、`backup-coverage.test.ts` 与 WP11 副本相关测试（Grep `wood_lane` 或 `/dungeons` 找到的旧测试文件）确保零回归；跑 server 与 shared 的 `tsc --noEmit`。
 - [ ] Step 6：实现前端 API、`WoodWarPanel.tsx`、回放衔接组件，修改 `Wave7aOverlays.tsx`、`Wave7aDockButtons.tsx`（以及可选的 WP11 面板独立入口按钮），先写前端测试 #13~#16（RED → GREEN），跑：
-  `pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-wood-war-ui.test.tsx src/__tests__/wp15-social-ui.test.tsx src/__tests__/feature-gate-ui.test.tsx`
+  `pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-wood-war-ui.test.tsx src/__tests__/wp15-social-ui.test.tsx src/__tests__/feature-gate-ui.test.tsx`
   `pnpm --filter @js/client run check:webview-css`（确认脚本名 `check:webview-css` 存在，若叫其他名以 `apps/client/package.json` 的 scripts 为准，参考 Wave 6 任务单用的 `pnpm --filter @js/client run check:webview-css`）
   `pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit`
 - [ ] Step 7：精确 `git add` 本卡涉及文件，`git commit -m "feat(phase7-wood): implement wood-war multi-wave challenge and daily rank settlement"`。
@@ -2267,7 +2267,7 @@ export function deriveWoodWarSegmentSeed(baseSeed: number, segmentIndex: number)
   `luoshu: { level: luoshuLevel, reserved: false, note: LUOSHU_RESERVED_NOTE },`（同步更新 L51 常量文案，见 §1）。
 - **修改点 3**：`apps/server/src/__tests__/wp4-formations.test.ts` L119：
   `expect(options.luoshu.reserved).toBe(false);`（紧邻上方加注释 `// CC-01 契约变更：阶段7洛书阵核上线解除 reserved=true 预留标记；下方 luoshuLevel===0 与 formationEffects 断言保持不变`）。
-- **前后验证**：改前 Grep 全仓 `luoshu` 相关测试确认其他引用点；改后运行 `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wp4-formations.test.ts` 确认全文件绿。
+- **前后验证**：改前 Grep 全仓 `luoshu` 相关测试确认其他引用点；改后运行 `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wp4-formations.test.ts` 确认全文件绿。
 
 #### 5. 数据库 3 张表（`apps/server/src/db/wave7-formation-core.schema.ts`）
 
@@ -3260,7 +3260,7 @@ export type PublishReportChatResponse = z.infer<typeof PublishReportChatResponse
 
 - [ ] Step 1：运行 `node scripts/extract/emit-wave7-seeds.mjs --only=wave7-inspect-lookup.json` 生成种子。
 - [ ] Step 2：落盘 `wave7-inspect.schema.ts` 并在 `packages/shared/src/index.ts` 导出；写后端测试 #1~#8（RED），实现 service 与路由（GREEN）。
-- [ ] Step 3：跑后端测试命令 `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-inspect.test.ts` 全绿；跑 server/shared `tsc --noEmit`。
+- [ ] Step 3：跑后端测试命令 `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-inspect.test.ts` 全绿；跑 server/shared `tsc --noEmit`。
 - [ ] Step 4：实现前端 API、`wave7c-overlay-store.ts`、`InspectPlayerModal.tsx`、`Wave7cOverlays.tsx`（若不存在则建），修改 `HudRoot.tsx` 挂载、`FriendCardView.tsx` 和 `FriendsSection.tsx` 加「查看详情」与「查看该玩家」按钮；写前端测试 #9~#13（RED → GREEN）；跑 client `tsc --noEmit`、WebView CSS 检查与 WP14b 好友相关旧 UI 测试。
 - [ ] Step 5：精确提交本卡文件：`feat(phase7-inspect): implement read-only player inspect modal and endpoints`。
 
@@ -5108,7 +5108,7 @@ export async function queryCraftBetRaw<T extends Record<string, unknown> = Recor
   wave7_craft_bet_season_settlements: '竞猜赛季奖励与积分发放凭证，回档可导致重复领奖',
   wave7_craft_support_reward_claims: '争霸助威获胜奖励核销凭证，防止重复领取铜钱金钻',
 ```
-（先确认对象 key 写法是带引号 `'table_name': '...'` 还是裸标识符，跟随该字典现有行的引号风格；改后立即跑 `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/backup-coverage.test.ts` 验证全绿。）
+（先确认对象 key 写法是带引号 `'table_name': '...'` 还是裸标识符，跟随该字典现有行的引号风格；改后立即跑 `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/backup-coverage.test.ts` 验证全绿。）
 
 #### 9. 种子 Zod Schema 与共享助威响应契约
 
@@ -5520,7 +5520,7 @@ export function isSupportRoundSettledForSchedule(
 ##### 13.5 `CC-03` 助威文案纠偏：`Wp13CrossServerSection.tsx` 中 5 处 `bonusRate` 误读展示全部修正（API 字段不删）
 
 - **契约依据**：`CC-03`（见 §0.5）。`CraftSupportUI.cs:100` 铁证 `bonus / 10000` 的单位是「万钱币」（2 万钱币 = 20,000 铜钱），不是「+2.0% 属性加成」。`p9_wp13_craft_supports` 与 `Wp13CraftSupportRecord` 本就返回 `moneyBonus` 与 `diamondBonus`（`craftSupportRecordView` L5984–5985 已证实返回这两个字段），`bonusRate` 字段保留在 API 与类型中不动，**只改 UI 文案显示**。
-- 先执行 `pnpm --filter @js/client exec vitest run --maxWorkers=10` 或 Grep 检查 `apps/client/src/__tests__/` 中是否有测试断言 `加成 +` / `bonusRate.toFixed`：若有按 `CC-03` 同步把断言更新为「万钱币」文案并加注释 `// 契约变更 CC-03：原断言 WP13 早期误读 bonusRate 为加成百分比 → 原版 texts 20738/20740 助威获胜奖励文案`。
+- 先执行 `pnpm --filter @js/client exec vitest run --maxWorkers=16` 或 Grep 检查 `apps/client/src/__tests__/` 中是否有测试断言 `加成 +` / `bonusRate.toFixed`：若有按 `CC-03` 同步把断言更新为「万钱币」文案并加注释 `// 契约变更 CC-03：原断言 WP13 早期误读 bonusRate 为加成百分比 → 原版 texts 20738/20740 助威获胜奖励文案`。
 - **5 处精确修改清单**（改前先 Read 确认行内容一致，下面给出精确 `old` 子串与 `new` 子串，Edit 工具逐处替换）：
 
   | # | 位置（当前行号） | `old`（精确匹配文本） | `new`（替换后文本） | 说明 |
@@ -5614,7 +5614,7 @@ export function isSupportRoundSettledForSchedule(
 
 ##### 15.4 前端测试 `apps/client/src/__tests__/wave7-craft-bet-ui.test.tsx`
 
-> 运行方式 `pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-craft-bet-ui.test.tsx`；使用项目现有 `@testing-library/react` `render` / `fireEvent` / `screen` 或 `renderToStaticMarkup` + mock fetch（参考 `apps/client/src/__tests__` 中现有的 WP13/面板 UI 测试写法，若用 `renderToStaticMarkup` 则通过传入 mock 初始 props 或 mock `craftBetApi` 模块用 `vi.mock` 实现，**禁止对源码字符串做 `readFileSync` 断言** —— 除了 `CC-03` 验证旧文件替换可使用 `render` 渲染结果断言不含「加成 +」）。
+> 运行方式 `pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-craft-bet-ui.test.tsx`；使用项目现有 `@testing-library/react` `render` / `fireEvent` / `screen` 或 `renderToStaticMarkup` + mock fetch（参考 `apps/client/src/__tests__` 中现有的 WP13/面板 UI 测试写法，若用 `renderToStaticMarkup` 则通过传入 mock 初始 props 或 mock `craftBetApi` 模块用 `vi.mock` 实现，**禁止对源码字符串做 `readFileSync` 断言** —— 除了 `CC-03` 验证旧文件替换可使用 `render` 渲染结果断言不含「加成 +」）。
 
 1. **`武道会押注弹窗全流程交互与中文渲染**：
    - mock `craftBetApi.state` 返回一份构造的 `CraftBetStateResponse`（第 1 轮 `OPEN`、16 名中文候选 `选手甲/乙...`、其余 `NOT_OPEN`）；
@@ -5637,15 +5637,15 @@ export function isSupportRoundSettledForSchedule(
   - 断言文件存在：`Test-Path data/tables/seed/wave7-craft-bet.json` 输出 `True`；用 `Get-Content data/tables/seed/wave7-craft-bet.json -Raw | ConvertFrom-Json` 检查 `enabledBetIds` 为 5 项、`betBonusRows` 30 项、`craftSupportBonusRows` 45 项。
 - [ ] **Step 2（先写 shared 公式与契约测试，跑出 RED）**：
   - 写 `packages/shared/src/schemas/wave7-craft-bet.schema.ts` 空壳或不写，先写 `packages/shared/src/__tests__/wave7-craft-bet.test.ts` 的 §15.1 全部 7 个用例；
-  - 运行：`pnpm --filter @js/shared exec vitest run --maxWorkers=10 src/__tests__/wave7-craft-bet.test.ts` → **预期失败（模块不存在，RED）**。
+  - 运行：`pnpm --filter @js/shared exec vitest run --maxWorkers=16 src/__tests__/wave7-craft-bet.test.ts` → **预期失败（模块不存在，RED）**。
 - [ ] **Step 3（实现共享纯公式转 GREEN）**：
   - 落盘 §6 的 `packages/shared/src/formulas/wave7-craft-bet.ts` 完整代码，并在 `packages/shared/src/index.ts` 追加导出（schema 也一并落盘 §5 + §9.2 代码并导出）；
-  - 重跑 Step 2 测试命令 → **预期全部 PASS（GREEN）**；再跑 shared 全量 `pnpm --filter @js/shared exec vitest run --maxWorkers=10` 与 `pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit` 全绿。
+  - 重跑 Step 2 测试命令 → **预期全部 PASS（GREEN）**；再跑 shared 全量 `pnpm --filter @js/shared exec vitest run --maxWorkers=16` 与 `pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit` 全绿。
 - [ ] **Step 4（落库 Schema 与服务端失败测试 RED）**：
   - 落盘 `apps/server/src/db/wave7-craft-bet.schema.ts`（§8 完整代码）与 `backup-repository.ts` 5 行排除登记；
-  - 跑备份保护测试：`pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/backup-coverage.test.ts` → **必须全绿**；
+  - 跑备份保护测试：`pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/backup-coverage.test.ts` → **必须全绿**；
   - 编写 §15.2 `apps/server/src/__tests__/wave7-craft-bet.test.ts` 与 §15.3 `wave7-craft-support-reward.test.ts`（先写模拟器确定性测试与纯函数测试，再写接口 e2e 测试）；
-  - 运行：`pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-craft-bet.test.ts src/__tests__/wave7-craft-support-reward.test.ts` → **预期失败（service 不存在，RED）**。
+  - 运行：`pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-craft-bet.test.ts src/__tests__/wave7-craft-support-reward.test.ts` → **预期失败（service 不存在，RED）**。
 - [ ] **Step 5（实现锦标赛模拟器与服务端业务转 GREEN）**：
   - 落盘 `apps/server/src/services/craft-bet-simulator.ts`（`part_11a` §7 完整代码）；
   - 实现 `apps/server/src/services/wave7-craft-bet.ts` 与 `apps/server/src/services/wave7-craft-support-reward.ts`（按 §10、§11 规格逐步落盘；注意两个 service 外层函数之间不要互相嵌套调用 `withTransaction`，跨函数调用统一在事务外层串行调用或由外层传入同一个 `tx` 执行器 —— 内部拆成 `xxxTx(tx, ...)` 私有函数供同事务复用、导出的 async 主函数各自 `withTransaction(tx => xxxTx(tx, ...))` 是最稳的拆分方式，**直接按这个 `xxxTx` 模式组织代码，彻底避免嵌套事务**）；
@@ -5656,16 +5656,16 @@ export function isSupportRoundSettledForSchedule(
   - 修改 `Wp13CrossServerSection.tsx`：先改 5 处 `CC-03` 文案，再插入 `<CraftSupportRewardCard />` 与 `<CraftBetEntrySection />` 两行；
   - 在 `Wave7dDockButtons.tsx` 追加 `<CraftBetStandaloneLauncher />`；
   - 写 §15.4 `apps/client/src/__tests__/wave7-craft-bet-ui.test.tsx`，运行：
-    `pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-craft-bet-ui.test.tsx` → 跑通后若有失败修正至 GREEN；
-  - 跑 `pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit` 与 `pnpm --filter @js/client run check:webview-css` → **必须 0 错误**；跑 client 全量测试 `pnpm --filter @js/client exec vitest run --maxWorkers=10` 确认无旧断言破坏（若有 `加成 +` 旧断言按 `CC-03` 修改并加注释）。
+    `pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-craft-bet-ui.test.tsx` → 跑通后若有失败修正至 GREEN；
+  - 跑 `pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit` 与 `pnpm --filter @js/client run check:webview-css` → **必须 0 错误**；跑 client 全量测试 `pnpm --filter @js/client exec vitest run --maxWorkers=16` 确认无旧断言破坏（若有 `加成 +` 旧断言按 `CC-03` 修改并加注释）。
 - [ ] **Step 7（提交前包级回归与独立提交）**：
   - 串行跑：
     ```powershell
     pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit
     pnpm --filter @js/server exec tsc -p tsconfig.json --noEmit
     pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit
-    pnpm --filter @js/server exec vitest run --maxWorkers=10
-    pnpm --filter @js/client exec vitest run --maxWorkers=10
+    pnpm --filter @js/server exec vitest run --maxWorkers=16
+    pnpm --filter @js/client exec vitest run --maxWorkers=16
     ```
   - 确认全部通过后执行下面的独立 git commit（**严禁 `git add -A` / `git add .`**）：
     ```powershell
@@ -6212,7 +6212,7 @@ export function PresetTab() {
 - [ ] Step 2：落盘 shared 公式与 Schema（`index.ts` 导出），先写纯函数测试（`draftTurnSide` 1-2-2-1、`rollDraftDice` 确定性、`validateDraftPlacement`）跑绿。
 - [ ] Step 3：落盘 DB schema、service、路由并在 `routes/index.ts` 注册、`backup-repository.ts` 排除、`wp15-social.ts` `describeReportSource` 加一行来源标签。
 - [ ] Step 4：写后端测试 #1~#12（RED → GREEN），运行：
-  `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-draft-duel.test.ts src/__tests__/wp15-social.test.ts src/__tests__/wave-6-foundation.test.ts src/__tests__/backup-coverage.test.ts`
+  `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-draft-duel.test.ts src/__tests__/wp15-social.test.ts src/__tests__/wave-6-foundation.test.ts src/__tests__/backup-coverage.test.ts`
   跑 server/shared `tsc --noEmit`。
 - [ ] Step 5：实现前端 API、`DraftDuelSection.tsx`、`PresetTab.tsx` 改名与包装、`DraftInvitePopupHost.tsx`、`Wave7dOverlays.tsx` 并挂到 `HudRoot.tsx`；写前端测试 #13~#17（RED → GREEN）；跑 `wp15-social-ui.test.tsx`、client 全量相关测试、`tsc --noEmit` 与 WebView CSS 检查。
 - [ ] Step 6：精确提交：`git commit -m "feat(phase7-draft): implement fair draft pvp preset duel flow with auto-timeout"`（`git add` 精确列出文件）。
@@ -6551,7 +6551,7 @@ export function Wave7HubDockButtons() {
 
 #### 8. 测试清单（先红后绿）
 
-**`apps/client/src/__tests__/wave7-secretary.test.tsx`**（命令：`pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-secretary.test.tsx`）：
+**`apps/client/src/__tests__/wave7-secretary.test.tsx`**（命令：`pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-secretary.test.tsx`）：
 
 1. **纯函数分类与解锁过滤（无需渲染）**：
    - `filterSecretaryEntriesByLevel(1)`：所有带高等级 `featureKey` 的条目都被过滤掉，`rows[3]` 中包含 `'dianjiangtai'`（`minLevel: 1`），且所有返回项都满足其对应 `unlockLevel <= 1`；绝不包含未解锁的高等级玩法（对应原版 `checker` 过滤语义）；
@@ -6581,7 +6581,7 @@ export function Wave7HubDockButtons() {
   ```powershell
   pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit
   pnpm --filter @js/client run check:webview-css
-  pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-secretary.test.tsx
+  pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-secretary.test.tsx
   ```
   全部通过后精确提交：
   ```powershell
@@ -6750,16 +6750,16 @@ export type DianJiangTaiSummaryResponse = z.infer<typeof DianJiangTaiSummaryResp
 #### 6. Step Checklist、MuMu DoD 与提交
 
 - [ ] Step 1：先写 §3 Schema 并在 `packages/shared/src/index.ts` 导出，跑 `pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit`。
-- [ ] Step 2：先写后端 `wave7-dianjiangtai.test.ts` 4 个用例，运行 `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-dianjiangtai.test.ts` → RED；再实现 `services/dianjiangtai.ts` 和 `routes/dianjiangtai.ts` 并注册路由，重跑测试至全绿。
-- [ ] Step 3：实现 `DianJiangTaiModal.tsx` 与 `wave7-dianjiangtai-ui.test.tsx`，按 §7（`T7-E73` §7）扩展约定修改 `Wave7HubOverlays.tsx`（加 2 行）和 `Wave7HubDockButtons.tsx`（加 1 个「点将台」按钮，`data-testid="dock-btn-dianjiangtai"`，`onClick={() => openModalKind('dianjiangtai')}`）；确认 §1.7 的 `wp8-view-nav-store.ts` 与 `Wp8ProgressionPanel.tsx` 的 `useEffect` 桥已存在（若不存在按 §1.7 原文精确落盘，**不碰 L124 初始值**），并跑一个测试验证挂载 `<Wp8ProgressionPanel />` 后触发 `requestView('general-book')` 能切换到对应内容（或用现有 WP8 测试验证旧行为未破坏：`pnpm --filter @js/client exec vitest run --maxWorkers=10` 跑 WP8 相关测试文件全绿）。
+- [ ] Step 2：先写后端 `wave7-dianjiangtai.test.ts` 4 个用例，运行 `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-dianjiangtai.test.ts` → RED；再实现 `services/dianjiangtai.ts` 和 `routes/dianjiangtai.ts` 并注册路由，重跑测试至全绿。
+- [ ] Step 3：实现 `DianJiangTaiModal.tsx` 与 `wave7-dianjiangtai-ui.test.tsx`，按 §7（`T7-E73` §7）扩展约定修改 `Wave7HubOverlays.tsx`（加 2 行）和 `Wave7HubDockButtons.tsx`（加 1 个「点将台」按钮，`data-testid="dock-btn-dianjiangtai"`，`onClick={() => openModalKind('dianjiangtai')}`）；确认 §1.7 的 `wp8-view-nav-store.ts` 与 `Wp8ProgressionPanel.tsx` 的 `useEffect` 桥已存在（若不存在按 §1.7 原文精确落盘，**不碰 L124 初始值**），并跑一个测试验证挂载 `<Wp8ProgressionPanel />` 后触发 `requestView('general-book')` 能切换到对应内容（或用现有 WP8 测试验证旧行为未破坏：`pnpm --filter @js/client exec vitest run --maxWorkers=16` 跑 WP8 相关测试文件全绿）。
 - [ ] Step 4：跑门禁与全量回归：
   ```powershell
   pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit
   pnpm --filter @js/server exec tsc -p tsconfig.json --noEmit
   pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit
   pnpm --filter @js/client run check:webview-css
-  pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-dianjiangtai.test.ts
-  pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/wave7-dianjiangtai-ui.test.tsx
+  pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-dianjiangtai.test.ts
+  pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/wave7-dianjiangtai-ui.test.tsx
   ```
   全绿后精确提交：
   ```powershell
@@ -7329,7 +7329,7 @@ export function ensureWave7ClubGrouponSchema(handle: DatabaseHandle): Promise<vo
 - [ ] Step 2：落盘 §4 Schema 与 §5 公式，先写 shared 3 个纯函数测试跑至 GREEN，在 `packages/shared/src/index.ts` 导出后跑 `pnpm --filter @js/shared exec tsc -p tsconfig.json --noEmit` 与 shared 测试全绿。
 - [ ] Step 3：落盘 `db/wave7-club-groupon.schema.ts` 与 `backup-repository.ts` 排除行，先跑 `backup-coverage.test.ts` 验证全绿；写服务端 7 个测试用例跑出 RED 后实现 `services/wave7-club-groupon.ts` 与 `routes/wave7-club-groupon.ts` 并注册路由，重跑至全绿；跑 `pnpm --filter @js/server exec tsc -p tsconfig.json --noEmit`。
 - [ ] Step 4：实现 `ClubWelfareModal.tsx` 与前端测试，按 §10 修改 `Wave7HubOverlays.tsx` 与 `Wave7HubDockButtons.tsx`，跑前端测试、`tsc --noEmit` 与 `check:webview-css` 全绿。
-- [ ] Step 5：串行跑三包 `tsc --noEmit` 和 server/client 全量 vitest（`--maxWorkers=10`）确认零回归后精确提交：
+- [ ] Step 5：串行跑三包 `tsc --noEmit` 和 server/client 全量 vitest（`--maxWorkers=16`）确认零回归后精确提交：
   ```powershell
   git add data/tables/seed/wave7-club-groupon.json `
     packages/shared/src/index.ts `
@@ -8321,7 +8321,7 @@ pnpm --filter @js/client run assets:validate-voice
 
 - [ ] **Step 1（先改测试跑 RED）**：
   - 在 worktree `phase-7e2` 中按 §5 修改 `apps/client/src/__tests__/voice-channel.test.ts` 的预期为 48 cues / 48 bindings；
-  - 运行 `pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/voice-channel.test.ts` → **预期失败（RED，显示实际为 0 条或校验脚本失败）**。
+  - 运行 `pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/voice-channel.test.ts` → **预期失败（RED，显示实际为 0 条或校验脚本失败）**。
 - [ ] **Step 2（真实 TTS 录制 48 条 WAV）**：
   - 用 `tool_search` 查 `text_to_audio_plus` 并按 §3 生成全部 48 个 `<cueId>.wav` 到 `%TEMP%\phase7_voice_wav\`；
   - 用 PowerShell 核对 48 个文件全部存在且非空（缺一则补齐，绝不跳过）。
@@ -8329,7 +8329,7 @@ pnpm --filter @js/client run assets:validate-voice
   - 保存 `scripts/audio/convert-voice-wav-to-mp3.py`（§4 完整代码），执行：
     `& "E:\google\workspace\js\.venv\Scripts\python.exe" scripts/audio/convert-voice-wav-to-mp3.py --wav-dir "$env:TEMP\phase7_voice_wav"`
   - 运行官方校验：`pnpm --filter @js/client run assets:validate-voice` → 输出 `voice manifest valid: 48 cues, 48 bindings`；
-  - 重跑 `pnpm --filter @js/client exec vitest run --maxWorkers=10 src/__tests__/voice-channel.test.ts` → **全部 PASS（GREEN）**。
+  - 重跑 `pnpm --filter @js/client exec vitest run --maxWorkers=16 src/__tests__/voice-channel.test.ts` → **全部 PASS（GREEN）**。
 - [ ] **Step 4（清理临时 WAV 与仓库安全检查）**：
   - 确认 48 个 `.wav` **没有被复制进 git 仓库目录**（MP3 体积很小，44.1kHz 单声道 128kbps 下每秒约 16KB，2 秒语音约 32KB，48 个总共约 1.5MB，非常轻量，完全适合直接随包分发）；删除临时目录 `%TEMP%\phase7_voice_wav`（可选，非 git 目录不影响 git 状态）；
   - 运行 `git status --short` 核对变动文件**只包含** `scripts/audio/convert-voice-wav-to-mp3.py`、`apps/client/src/audio/voice-cues.json`、`apps/client/src/__tests__/voice-channel.test.ts` 与 `apps/client/public/assets/audio/voice_v2/` 下 48 个新 `.mp3`（共 51 个路径），没有任何多余临时文件！
@@ -8338,7 +8338,7 @@ pnpm --filter @js/client run assets:validate-voice
     ```powershell
     pnpm --filter @js/client exec tsc -p tsconfig.json --noEmit
     pnpm --filter @js/client run assets:validate-voice
-    pnpm --filter @js/client exec vitest run --maxWorkers=10
+    pnpm --filter @js/client exec vitest run --maxWorkers=16
     pnpm --filter @js/client run check:webview-css
     ```
   - 全部通过后精确 `git add`（只加具体路径，不用 `git add .`）并 commit：
@@ -9173,7 +9173,7 @@ describe('mountWebglRigV2 挂载健壮性与降级清理', () => {
 pnpm --filter @js/shared build
 
 # 运行新增单测与现有视觉相关测试（确认没有破坏 layer-rig-v1 / 立绘解析）
-pnpm --filter @js/client exec vitest run src/__tests__/hero-live2d-webgl-rig-v2.test.ts src/__tests__/hero-visual-pipeline.test.ts --maxWorkers=10
+pnpm --filter @js/client exec vitest run src/__tests__/hero-live2d-webgl-rig-v2.test.ts src/__tests__/hero-visual-pipeline.test.ts --maxWorkers=16
 
 # 客户端类型检查（三包 tsc 在收口阶段还会统一跑，本卡先确保 client 编译无错）
 pnpm --filter @js/client typecheck
@@ -9810,7 +9810,7 @@ node -e "const fs=require('fs');const idx=JSON.parse(fs.readFileSync('apps/clien
 pnpm art:test
 
 # 客户端视觉相关测试 + 本卡新增测试
-pnpm --filter @js/client exec vitest run src/__tests__/hero-live2d-webgl-rig-v2.test.ts src/__tests__/hero-visual-pipeline.test.ts --maxWorkers=10
+pnpm --filter @js/client exec vitest run src/__tests__/hero-live2d-webgl-rig-v2.test.ts src/__tests__/hero-visual-pipeline.test.ts --maxWorkers=16
 pnpm --filter @js/client typecheck
 ```
 
@@ -10044,7 +10044,7 @@ Select-String -Path 'apps/server/src/routes/index.ts' -Pattern 'wave7|woodWar|id
 # 2) 先 build @js/shared，再跑 server 类型检查与已有 app 启动相关冒烟测试（会真实构建 Fastify 实例，若有重复路由会立刻失败）
 pnpm --filter @js/shared build
 pnpm --filter @js/server typecheck
-pnpm --filter @js/server exec vitest run src/__tests__/wp15-social.test.ts src/__tests__/wave7-cooldowns.test.ts --maxWorkers=10
+pnpm --filter @js/server exec vitest run src/__tests__/wp15-social.test.ts src/__tests__/wave7-cooldowns.test.ts --maxWorkers=16
 ```
 
 #### 4. 前端挂载合并核对（`HudRoot.tsx`、`GameplayMenuDock.tsx`、`main.tsx`、`packages/shared/src/index.ts`）
@@ -10183,10 +10183,10 @@ import { Wave7HubDockButtons } from '../wave7/Wave7HubDockButtons';
 **（3）备份测试验证**：
 
 ```powershell
-pnpm --filter @js/server exec vitest run src/__tests__/backup-coverage.test.ts --maxWorkers=10
+pnpm --filter @js/server exec vitest run src/__tests__/backup-coverage.test.ts --maxWorkers=16
 # 若某卡新增了 wave-7-foundation.test.ts（底座存档回归测试），一并执行：
 if (Test-Path 'apps/server/src/__tests__/wave-7-foundation.test.ts') {
-  pnpm --filter @js/server exec vitest run src/__tests__/wave-7-foundation.test.ts --maxWorkers=10
+  pnpm --filter @js/server exec vitest run src/__tests__/wave-7-foundation.test.ts --maxWorkers=16
 }
 ```
 
@@ -10216,7 +10216,7 @@ if (Test-Path 'apps/server/src/__tests__/wave-7-foundation.test.ts') {
 3. **测试验证**：
    - 在 6C 对应的测试文件（Grep 6C 新增的服务端测试文件名）中补充一条接缝测试：模拟两次紧邻的协助降妖请求 → 第一次成功并启动冷却 → 第二次立即发起被 01 冷却拦截（返回冷却提示错误码）→ 推进 `now` 超过冷却时长后第三次成功；
    - 跑 6C 全量测试文件 + 01 冷却测试文件确认无回归：
-     `pnpm --filter @js/server exec vitest run --maxWorkers=10 src/__tests__/wave7-cooldowns.test.ts`（外加 Grep 找到的 6C 测试文件路径）。
+     `pnpm --filter @js/server exec vitest run --maxWorkers=16 src/__tests__/wave7-cooldowns.test.ts`（外加 Grep 找到的 6C 测试文件路径）。
 4. **`demon`（心魔/妖王）hook**：若 6C 或现有主线中不存在独立的 `demon` 外部挑战入口（01 种子 `hooks.demon` 同样作为冷却管理器支持项存在），保持 01 通用冷却能力就绪即可，不凭空新造一个「心魔玩法」；在报告中注明 `demon` 作为 01 冷却管理器的内置支持 hook 已完成单测，当前版本暂无额外外部玩法调用点。
 
 ---
@@ -10254,16 +10254,16 @@ if ($LASTEXITCODE -ne 0) { throw 'client typecheck failed' }
 > 3. `noUncheckedIndexedAccess` 下 `arr[i]` 可能为 `undefined` → 用 `arr[i]?.xxx` 判空或先 `const row = list[0]; if (!row) ...` 收窄后再用；
 > 4. `import type` 缺失（`verbatimModuleSyntax`） → 纯类型导入一律写 `import type { Xxx } from ...`（或 `import { fn, type Xxx }`）。
 
-**7.3 三包全量 Vitest 测试（`--maxWorkers=10`）**
+**7.3 三包全量 Vitest 测试（`--maxWorkers=16`）**
 
 ```powershell
-pnpm --filter @js/shared exec vitest run --maxWorkers=10
+pnpm --filter @js/shared exec vitest run --maxWorkers=16
 if ($LASTEXITCODE -ne 0) { throw 'shared vitest failed' }
 
-pnpm --filter @js/server exec vitest run --maxWorkers=10
+pnpm --filter @js/server exec vitest run --maxWorkers=16
 if ($LASTEXITCODE -ne 0) { throw 'server vitest failed' }
 
-pnpm --filter @js/client exec vitest run --maxWorkers=10
+pnpm --filter @js/client exec vitest run --maxWorkers=16
 if ($LASTEXITCODE -ne 0) { throw 'client vitest failed' }
 ```
 
@@ -10516,7 +10516,7 @@ git -C 'E:\google\workspace\js\js-next' worktree list
 - [ ] 22 张新表中只有 `player_formation_core_pieces` 和 `player_formation_core_state` 纳入存档备份（已接入 `getWave7FormationCoreBackupTables()`），其余 20 张全部在 `BACKUP_TABLE_EXCLUSIONS` 中，`backup-coverage.test.ts` 全绿；
 - [ ] 6C 接缝已按 §2.1 实际状态处理并记录（情况 A/B 已接 `monster_help` 外部冷却触发并测试通过；情况 C 已在报告中明确写明遗留说明，未伪造 6C 完成）；
 - [ ] `CC-01` ~ `CC-05` 5 处契约变更均只在规定位置修改并带注释，其他旧测试无擅自放宽断言；
-- [ ] 三包 `typecheck` 全绿、三包全量 Vitest（`--maxWorkers=10`）全绿、`pnpm --filter @js/client run check:webview-css` 通过、`pnpm --filter @js/client run assets:validate-voice` 通过、`pnpm art:test` 通过；
+- [ ] 三包 `typecheck` 全绿、三包全量 Vitest（`--maxWorkers=16`）全绿、`pnpm --filter @js/client run check:webview-css` 通过、`pnpm --filter @js/client run assets:validate-voice` 通过、`pnpm art:test` 通过；
 - [ ] PG16 容器 `js-next-p6-postgres-1` 实连测试通过，`wave7-pg-dialect.test.ts` 验证 22 张新表 DDL 可在 PG 建表且核心写链路（含 59 `?` 参数 SQL 转换）在 PG 正常运行；
 - [ ] 78 VO 的 48 个 MP3 全部由真人感中文 TTS 生成、非合成蜂鸣/静音，全部武将绑定无串台；
 - [ ] MuMu 真机 **16 项 DoD 全部 PASS**（`com.jiangshen.game` 测试包，`com.gmarksoft.JiangShen` 全程未触碰），截图/录屏与 `ACCEPTANCE-RECORD.md` 已整理到仓库外证据目录；

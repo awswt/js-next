@@ -7,6 +7,8 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
+    // 单测并发上限（docs/RULES.md §4.4）：本机 16 物理核 / 32 逻辑线程 → 上限 16。
+    maxWorkers: 16,
     testTimeout: 30_000,
     hookTimeout: 30_000,
   },

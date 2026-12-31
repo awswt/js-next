@@ -129,4 +129,4 @@
 
 1. 先 `origin_query.py table rescue_refresh_levelup_chances --all-fields`、`Read` `RescueUI.cs` 的 `cs_rescue_*` 方法与 `OnGUI` 关键分支（单方法 40~150 行），补齐 §6 口径。
 2. 先写 shared 公式 + 字面单测 → DB 迁移 → 服务端接口 → 前端面板。
-3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=10` 串行）；消费账本测试覆盖非元宝过滤规则。
+3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=16` 串行）；消费账本测试覆盖非元宝过滤规则。

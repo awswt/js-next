@@ -80,7 +80,7 @@
 ## 四、验收与门禁
 
 - 若走 D-F09-1：更新文档/backlog 登记即可，无代码门禁。
-- 若走 D-F09-2/3：三包串行 `typecheck` + `vitest run`（`--maxWorkers=10`）；任何奖励/URL/渠道参数均须有产品/业务方书面来源注释（`// ref:`），禁止用 `texts` 或猜测补全。
+- 若走 D-F09-2/3：三包串行 `typecheck` + `vitest run`（`--maxWorkers=16`）；任何奖励/URL/渠道参数均须有产品/业务方书面来源注释（`// ref:`），禁止用 `texts` 或猜测补全。
 
 ---
 

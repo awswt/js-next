@@ -123,5 +123,5 @@ Client (3D 4×4 战场)                     Server (权威引擎)
 ## 4. 本地开发与联机部署
 
 - **本地开发**：`pnpm dev` 启动 `@js/server`（`:3001`）与 `@js/client`（`:5173`）；运营后台可单独启动 `apps/admin`（`:5174`）。
-- **验证门禁**：遵循 [`RULES.md`](./RULES.md) §4.4 与 [`AGENTS.md`](./AGENTS.md) §5.6，全量单元测试必须**单包串行 + `--maxWorkers=10`** 执行，严禁无并发限制同时拉满多包测试。
+- **验证门禁**：遵循 [`RULES.md`](./RULES.md) §4.4 与 [`AGENTS.md`](./AGENTS.md) §5.6，全量单元测试必须**单包串行 + Worker 上限 16（物理核数，逻辑线程数一半）** 执行，严禁无并发限制同时拉满多包测试。
 - **容器化联机部署**：支持 `docker-compose.yml`（SQLite）与 `docker-compose.postgres.yml`（PostgreSQL 16 + Redis 7 + Nginx），通过 `scripts/deploy.ps1` 管理启停与健康检查。

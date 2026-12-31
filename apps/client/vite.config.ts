@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,6 +6,10 @@ import { webviewCssCompatPlugin } from './src/lib/webview-css-compat';
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), webviewCssCompatPlugin()],
+  test: {
+    // 单测并发上限（docs/RULES.md §4.4）：本机 16 物理核 / 32 逻辑线程 → 上限 16。
+    maxWorkers: 16,
+  },
   server: {
     port: 5173,
     proxy: {

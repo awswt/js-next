@@ -31,7 +31,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=1",
     "test:watch": "pnpm --filter @js/shared test:watch",
     "art:ingest": "node tools/art-ingest/hero-visual-import.mjs",
     "art:test": "node --test tools/art-ingest/hero-visual-import.test.mjs",

@@ -51,11 +51,12 @@
 3. **禁止“盲改盲交”**：每次改动后必须执行对应包的类型检查与测试命令，确认通过后再提交。
 4. **全量单元测试并发限制（防本机 CPU 100% 卡死）**：
    - 严禁把 `typecheck`、`test`、`build` 同时并发执行，严禁无并发限制同时拉起全部包的 Vitest。
-   - 运行全量单元测试必须**单包串行 + 限制 Vitest Worker 上限（`--maxWorkers=10`）**，例如依次执行：
-     - `pnpm --filter @js/shared exec vitest run --maxWorkers=10`
-     - `pnpm --filter @js/server exec vitest run --maxWorkers=10`
-     - `pnpm --filter @js/client exec vitest run --maxWorkers=10`
-   - 或使用 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=10` / `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=10`。日常开发优先定向运行受影响的测试文件。
+   - 运行全量单元测试必须**单包串行 + 限制 Vitest Worker 上限**：Worker 上限 = 逻辑线程数的一半（即物理核数），本机 16 物理核 / 32 逻辑线程 → **上限 16**（为模拟器、dev server、浏览器与其它会话保留另一半逻辑线程）。
+   - 三个包的 Vitest 配置（`packages/shared/vitest.config.ts`、`apps/server/vitest.config.ts`、`apps/client/vite.config.ts` 的 `test.maxWorkers`）已固化 `maxWorkers: 16`，根 `pnpm test` 已固定 `--concurrency=1`，直接依次执行即受限：
+     - `pnpm --filter @js/shared test`
+     - `pnpm --filter @js/server test`
+     - `pnpm --filter @js/client test`
+   - 或使用 `pnpm -r --workspace-concurrency=1 test` / `pnpm test`（逐包串行）。若同时有其它会话/Agent 在跑全量测试或模拟器占用较高，用 `--maxWorkers=8~10` 临时调低（命令行优先于配置，可调低、不得高于 16）。日常开发优先定向运行受影响的测试文件。
 
 ---
 

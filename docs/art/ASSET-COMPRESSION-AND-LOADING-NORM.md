@@ -64,6 +64,6 @@ node apps/client/scripts/build-vfx-tiers.mjs
 
 # 专项资产与 VFX / 场景门禁（遵守单包限流规范）
 pnpm --filter @js/client typecheck
-pnpm --filter @js/client exec vitest run src/__tests__/wave-a2-vfx-sfx.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/vfx-resilience.test.ts --maxWorkers=10
+pnpm --filter @js/client exec vitest run src/__tests__/wave-a2-vfx-sfx.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/vfx-resilience.test.ts --maxWorkers=16
 pnpm --filter @js/client build
 ```

@@ -44,7 +44,7 @@
 2. **迁移号**：开工前按最新 `apps/server/drizzle`（SQLite，当前至 `0029_wave_6c_guild_city.sql`）与 `apps/server/drizzle-pg`（PG，当前至 `0027_wave_6c_guild_city.sql`）顺延取号（各单正文中的 `00XX` 均为占位，禁止并行分支硬编码同一号段），两栈保持一一对应语义。
 3. **原版检索纪律**：查表/统计/过滤只用 `origin_query.py`（`sem` 优先；`table --rows/--where/--fields/--rows/--id/--group-by/--diff`），禁止自写 Python/PowerShell 直读 `js-origin/extracted`、`tables.sqlite`、`source`；禁止 `Read origin_query.py` 源码；禁整读 `PremiumUI.cs` 等大文件。
 4. **反锚定**：测试期望值写死原版表字面值 / 协议字段 / 原版行号注释；禁止用被测实现 helper 反算期望；新增行数、权重、排名、倍率类测试使用注入 RNG / 固定时钟。
-5. **门禁**：三包（`packages/shared`、`apps/server`、`apps/client`）逐包串行 `typecheck` + `vitest run --maxWorkers=10` 全绿；改 Python 提取脚本时加 `python -m py_compile` 并验证二次生成字节级幂等。
+5. **门禁**：三包（`packages/shared`、`apps/server`、`apps/client`）逐包串行 `typecheck` + `vitest run --maxWorkers=16` 全绿；改 Python 提取脚本时加 `python -m py_compile` 并验证二次生成字节级幂等。
 6. **未证实边界**：每单均单列「待拍板 / 未证实边界」；涉及服务端权威结算（概率、扣费顺序、排名）不得把客户端预检当服务端规则，需产品/抓包确认后才能上线对应分支。
 
 ---

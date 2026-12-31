@@ -65,4 +65,4 @@
 
 1. 已拍板选 A（2026-12-31）：执行清理死配置，不再确认 A/B。
 2. 若 A：改提取脚本 + schema + seed 重生成 + 测试；若 B：补配置值、公式、结算接入、测试。
-3. 门禁：若改 Python 脚本执行 `python -m py_compile` 且两次生成字节级幂等；`packages/shared` / `apps/server` / `apps/client` 串行 `typecheck` + `vitest run`（`--maxWorkers=10`）。
+3. 门禁：若改 Python 脚本执行 `python -m py_compile` 且两次生成字节级幂等；`packages/shared` / `apps/server` / `apps/client` 串行 `typecheck` + `vitest run`（`--maxWorkers=16`）。

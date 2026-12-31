@@ -32,9 +32,9 @@ pnpm dev
 
 # 提交前必跑全仓门禁（按 docs/RULES.md §4.4 单包串行 + 限流 Worker，禁止多包并行拉满 CPU）
 pnpm typecheck
-pnpm --filter @js/shared exec vitest run --maxWorkers=10
-pnpm --filter @js/server exec vitest run --maxWorkers=10
-pnpm --filter @js/client exec vitest run --maxWorkers=10
+pnpm --filter @js/shared test
+pnpm --filter @js/server test
+pnpm --filter @js/client test
 pnpm build
 ```
 

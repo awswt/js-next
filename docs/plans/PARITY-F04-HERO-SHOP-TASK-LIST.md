@@ -166,4 +166,4 @@
 
 1. 先核对 `craft_match` / 英雄帖钱包 / 宝石槽位三处现有实现并写入本单补充；再写 shared 公式 + schema 单测。
 2. 落 DB 迁移 → service + routes → 前端面板/入口 → 产出核对。
-3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=10` 串行）。
+3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=16` 串行）。

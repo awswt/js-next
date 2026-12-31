@@ -163,4 +163,4 @@
 
 1. 先核对 `AssaultShop` 领域类（`origin_query.py sem search AssaultShop`）与 `assault_setting` 来源，补齐 §7 拍板。
 2. 先写 shared 公式 + 单测（字面断言 4 条原表行），再写 DB 迁移 + service + routes + 前端。
-3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=10` 串行）。
+3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=16` 串行）。

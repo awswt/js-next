@@ -150,9 +150,9 @@
    pnpm --filter @js/shared typecheck
    pnpm --filter @js/server typecheck
    pnpm --filter @js/client typecheck
-   pnpm --filter @js/shared exec vitest run --maxWorkers=10
-   pnpm --filter @js/server exec vitest run --maxWorkers=10
-   pnpm --filter @js/client exec vitest run --maxWorkers=10
+   pnpm --filter @js/shared exec vitest run --maxWorkers=16
+   pnpm --filter @js/server exec vitest run --maxWorkers=16
+   pnpm --filter @js/client exec vitest run --maxWorkers=16
    ```
 2. **端到端**：巡查 4 档槽位购买 → 特训符获得/消耗 → 黑市商人触发；主城驱怪刷新/战斗/清除/好友助战；军团任务读表、Boss 伤害榜、神树浇水/召唤、抽奖；明月/赵云专属任务推进与元宝档；全程 Console 零未捕获异常。
 3. **收尾交接**：合入 `main` 后更新 `ROADMAP.md`、`REMAINING-PARITY-AND-BACKLOG.md`、`MEMORY.md`，并产出 `docs/plans/PHASE-7-TASK-LIST.md`（以历史调研 `PHASE-7-PREP-06-LUOSHU.md` 为 06 输入，已定案并清理）。
@@ -218,6 +218,6 @@ $proto | ForEach-Object { $f = "E:\google\workspace\js\js-origin\source\pbdata\g
 ```powershell
 cd E:\google\workspace\js\worktrees\wave-6c
 node -e "const s=require('./data/tables/seed/wave6c-premium-quests.json');console.log(Object.fromEntries(Object.entries(s).map(([k,v])=>[k,Array.isArray(v)?v.length:typeof v])))"
-pnpm --filter @js/server exec vitest run src/__tests__/wave6c-premium-quests.test.ts --maxWorkers=10
-pnpm --filter @js/client exec vitest run src/__tests__/wave6c-boss-and-premium-ui.test.tsx --maxWorkers=10
+pnpm --filter @js/server exec vitest run src/__tests__/wave6c-premium-quests.test.ts --maxWorkers=16
+pnpm --filter @js/client exec vitest run src/__tests__/wave6c-boss-and-premium-ui.test.tsx --maxWorkers=16
 ```
