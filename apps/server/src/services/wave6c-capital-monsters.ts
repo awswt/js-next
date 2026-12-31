@@ -46,6 +46,7 @@ import { AppError, appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState } from './player-state.js';
 import { applyRewardsWithLedger } from './rewards.js';
+import { recordActivityQuestEvent } from './quests.js';
 import { getSocialRelations } from './wp15-social.js';
 import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
 import {
@@ -722,6 +723,8 @@ export async function clearCapitalMonster(
         idempotencyKey: `${REWARD_SOURCE_CLEAR}:${monsterId}:${res.cycle.dateKey}`,
       });
       row.clearedAt = now;
+      // ref: 原版 activity_quest_templates id=2 tips='击杀主城妖魔'；清剿成功发奖后计 1 次
+      await recordActivityQuestEvent(repos, ctx.tables, playerId, { templateIds: [2], now });
       return {
         monster: buildMonster(seed, spawn, row),
         alreadyCleared: false,

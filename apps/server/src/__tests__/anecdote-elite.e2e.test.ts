@@ -263,6 +263,65 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     expect(errorCode(badQuery)).toBe('VALIDATION_ERROR');
   });
 
+  it('PARITY-F02：挑战 457 英雄明月 3 星通关累计活动任务 id17；非 457 不计数，领奖入账且重复领幂等', async () => {
+    const h = await openHarness();
+    await bumpPlayer(h.app, h.playerId, { stamina: 500 });
+
+    // 负向：先打精英战役 135，不应累计 id17（原版 campaign 457 才是明月 3 星英雄难度）
+    const otherRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/anecdote/challenge',
+      headers: h.headers,
+      payload: { campaignId: ELITE_STAGE },
+    });
+    expect(otherRes.statusCode).toBe(200);
+    expect(AnecdoteChallengeResponseSchema.parse(otherRes.json()).won).toBe(true);
+    const actBefore = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actBefore.statusCode).toBe(200);
+    expect(actBefore.json().activityQuests.items.find((i: { id: number }) => i.id === 17).progress).toBe(0);
+
+    // 正向：457「英雄明月的挑战3星」通关 → id17 progress=1 可领
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/anecdote/challenge',
+      headers: h.headers,
+      payload: { campaignId: 457 },
+    });
+    expect(res.statusCode).toBe(200);
+    const challenge = AnecdoteChallengeResponseSchema.parse(res.json());
+    expect(challenge.won).toBe(true);
+    expect(challenge.mode).toBe('anecdote');
+    expect(challenge.progress.cleared).toBe(true);
+
+    const actRes = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actRes.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=17 need_clear_times=1 tips='挑战-明月3星英雄难度通关'
+    const item17 = actRes.json().activityQuests.items.find((i: { id: number }) => i.id === 17);
+    expect(item17.progress).toBe(1);
+    expect(item17.claimable).toBe(true);
+
+    const walletBefore = await readWallet(h.app, h.playerId);
+    const claimRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/17/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(claimRes.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=17 award_type=4 award_param=100000（铜钱）
+    const walletAfter = await readWallet(h.app, h.playerId);
+    expect(walletAfter.copper).toBe(walletBefore.copper + 100000);
+
+    const dupRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/17/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(dupRes.statusCode).toBe(409);
+    expect((await readWallet(h.app, h.playerId)).copper).toBe(walletAfter.copper);
+  });
+
   it('英雄外传次数：每次进攻都扣次数、已通关也消耗、次数耗尽拒绝、元宝购买与跨日重置', async () => {
     const h = await openHarness();
     await bumpPlayer(h.app, h.playerId, { stamina: 500, gold: 25 });

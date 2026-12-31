@@ -34,6 +34,7 @@ import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, SelectMenu } from '../../kit';
 import { makeRequestId, openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
+import { HeroTreasurePanel } from './HeroTreasurePanel';
 
 type TeamfightCity = Wp13TeamfightStateResponse['cities'][number];
 export type TeamfightBattle = NonNullable<Wp13TeamfightCommandResponse['battle']>;
@@ -175,6 +176,7 @@ export function Wp13CrossServerSection({
   } | null>(null);
   const [shopBalance, setShopBalance] = useState<number | null>(null);
   const [craftTargetId, setCraftTargetId] = useState('');
+  const [heroTreasureOpen, setHeroTreasureOpen] = useState(false);
   const [craftMatchType, setCraftMatchType] = useState<Wp13CraftSupportMatchType>(1);
   const [lastCraftSupport, setLastCraftSupport] =
     useState<Wp13CraftSupportResponse['support'] | null>(null);
@@ -337,7 +339,17 @@ export function Wp13CrossServerSection({
         <Wp13Stat label="团战 Buff" value={formatNumber(teamfight.buffCount)} hint={`${teamfight.buffers.length} 类展示`} />
         <Wp13Stat label="矿点 / 炮塔" value={`${teamfight.mines.length} / ${teamfight.turrets.length}`} />
         <Wp13Stat label="争霸赛周期" value={`${craft.times.length} 套`} hint={`${craft.bets.length} 个竞猜`} />
+        <div className="flex flex-col gap-1">
         <Wp13Stat label="英雄帖商店" value={formatNumber(craft.shopItemCount)} hint={`${craft.craftGeneralCount} 名争霸将`} />
+          <button
+            type="button"
+            data-testid="open-hero-treasure-btn"
+            onClick={() => setHeroTreasureOpen(true)}
+            className="min-h-[32px] rounded-md border border-gold-300/45 bg-ink-900/45 px-2 text-[11px] font-semibold text-gold-100 hover:border-gold-200/75"
+          >
+            进入珍宝阁
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -696,6 +708,9 @@ export function Wp13CrossServerSection({
             })}
           </div>
         </section>
+      ) : null}
+      {heroTreasureOpen ? (
+        <HeroTreasurePanel open={heroTreasureOpen} onClose={() => setHeroTreasureOpen(false)} />
       ) : null}
     </div>
   );

@@ -392,6 +392,66 @@ describe('Phase 7 WT-3 封魔/降魔：鼓舞 / 波次挑战 / 伤害累计领�
     });
     expect(overLimit.statusCode).toBe(409);
   });
+
+  it('PARITY-F02：仅通关普通白虎（seal_boss_2 波次1）累计活动任务 id10；其他封魔 Boss 不计数，领奖幂等', async () => {
+    const g = await createGuest();
+    await boostPlayerForTest(g.playerId, { gold: 1000, heroLevel: 200 });
+    await app.context.db.client.execute({
+      sql: 'UPDATE player_heroes SET star = 6 WHERE player_id = ?',
+      args: [g.playerId],
+    });
+
+    // 负向：seal_boss_1 波次 1 通关不累计 id10（原版 id10 为四象封魔-普通白虎）
+    const other = parseJson(
+      P7SealDevilChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/p7/pve-towers/seal-devil/challenge',
+        headers: g.headers,
+        payload: { bossId: 'seal_boss_1', waveIndex: 1 },
+      }),
+    );
+    expect(other.won).toBe(true);
+    const actBefore = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers });
+    expect(actBefore.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=10 tips='通关四象封魔-普通白虎' need_clear_times=1
+    expect(actBefore.json().activityQuests.items.find((i: { id: number }) => i.id === 10).progress).toBe(0);
+
+    // 正向：seal_boss_2 波次 1（NORMAL 白虎）通关 → id10 progress=1 可领
+    const whiteTiger = parseJson(
+      P7SealDevilChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/p7/pve-towers/seal-devil/challenge',
+        headers: g.headers,
+        payload: { bossId: 'seal_boss_2', waveIndex: 1 },
+      }),
+    );
+    expect(whiteTiger.won).toBe(true);
+    const actAfter = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers });
+    expect(actAfter.statusCode).toBe(200);
+    const item10 = actAfter.json().activityQuests.items.find((i: { id: number }) => i.id === 10);
+    expect(item10.progress).toBe(1);
+    expect(item10.claimable).toBe(true);
+    const claim10 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/10/claim',
+      headers: g.headers,
+      payload: {},
+    });
+    expect(claim10.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=10 award_type=38 award_param=200 soul_blue
+    expect(claim10.json().rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'soul_blue', currencyLabel: '蓝魂', amount: 200 },
+    ]);
+    const dup10 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/10/claim',
+      headers: g.headers,
+      payload: {},
+    });
+    expect(dup10.statusCode).toBe(409);
+  });
 });
 
 describe('Phase 7 WT-3 精英试炼副本：首通奖励 / 每日次数控制 / 体力校验', () => {

@@ -5,7 +5,7 @@
  * 战斗均通过 @js/shared 的确定性九宫格引擎生成完整 BattleReport。
  */
 import type { FastifyPluginAsync } from 'fastify';
-import { recordQuestEvent } from '../services/quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from '../services/quests.js';
 import {
   PVE_TOWERS_TAB_UNLOCKS,
   P7SealDevilChallengeRequestSchema,
@@ -160,6 +160,13 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
       );
       if (outcome.won) {
         await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 23, now });
+        // ref: 原版 activity_quest_templates id=10 tips='通关四象封魔-普通白虎'；seal_boss_2 波次 1 为普通白虎
+        if (outcome.bossId === 'seal_boss_2' && outcome.waveIndex === 1) {
+          await recordActivityQuestEvent(repos, ctx.tables, session.playerId, {
+            specialEvent: 'seal_normal_white_tiger',
+            now,
+          });
+        }
       }
       return outcome;
     });
@@ -291,6 +298,15 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
       const outcome = await fightSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, now, seed);
       if (outcome.won) {
         await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 23, now });
+        // ref: 原版 activity_quest_templates id=10 tips='通关四象封魔-普通白虎'；组队 seal_boss_2 step=1 为普通白虎
+        if (outcome.group.bossId === 'seal_boss_2' && outcome.group.step === 1) {
+          for (const member of outcome.group.members) {
+            await recordActivityQuestEvent(repos, ctx.tables, member.playerId, {
+              specialEvent: 'seal_normal_white_tiger',
+              now,
+            });
+          }
+        }
       }
       return outcome;
     });
@@ -318,9 +334,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const outcome = await challengeTrial(tx, repos, ctx.tables, session.playerId, body.trialId, now, seed);
-      if (outcome.won) {
-        await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 14, now });
-      }
+      // 名将试炼 activityId 14 改由 /trial/battle 记录（ui_buttons#44），精英试炼不再冒充
       return outcome;
     });
   });

@@ -3,6 +3,7 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import { adminApiRoutes } from './admin-vip.js';
+import { trialRoutes } from './trial.js';
 import { authRoutes } from './auth.js';
 import { campaignRoutes } from './campaign.js';
 import { capitalRoutes } from './capital.js';
@@ -62,6 +63,7 @@ import { wave7DianjiangtaiRoutes } from './dianjiangtai.js';
 import { wave7ClubGrouponRoutes } from './wave7-club-groupon.js';
 import { wave7AntiAddictionRoutes } from './wave7-anti-addiction.js';
 import { orangeFairyRoutes } from './orange-fairy.js';
+import { heroTreasureRoutes } from './hero-treasure.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -127,4 +129,6 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave7ClubGrouponRoutes);
   await app.register(wave7AntiAddictionRoutes);
   await app.register(orangeFairyRoutes);
+  await app.register(heroTreasureRoutes);
+  await app.register(trialRoutes);
 };

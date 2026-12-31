@@ -157,7 +157,7 @@
 
 - `craft_match` 在 `js-next` 的对应值（赛季轮次）与 `twomonth_time` 是否参与服务端校验。
 - 宝石槽位容量：wp10 已有 `gem_sockets/gem_slot_opens` 配置但无珍宝阁 `gem_slot_count()/gem_slot_max()` 口径，需产品确认「复用 wp10 槽位模型」「不设槽位拦截」或「新增统一宝石背包上限」。
-- 英雄帖是否已有产出路径（若没有，需产品决定补发/补产出）。
+- 英雄帖是否已有产出路径：已核对 `wp13` 跨服争霸 / 竞猜 / 神赐奖励、`treasure_types#56` 映射与现有 seed，仓内无内置 `hero_token` 产出行；本期按非目标不新增获取玩法，由 LiveOps 通过 `POST /api/v1/admin/grant` 发放 `{ type:'CURRENCY', currencyId:'hero_token', amount:n }` 补足（已记录于 `apps/server/src/services/hero-treasure.ts`）。
 - `quality` 与图标：`ChestRoomUI.cs:170` 使用 `ui_icon_baoshi{id%4+1}`，`js-next` 宝石图标可沿用 wp10 宝石资源映射。
 
 ---

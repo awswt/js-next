@@ -11,6 +11,7 @@ import {
   type OriginalTreasureRewardSpec,
 } from './wp12-content.js';
 import { parseWp10InstanceCurrencyId } from './wp10-instance-rewards.js';
+import type { Reward } from '../schemas/tables.schema.js';
 
 /* -------------------------------------------------------------------------- */
 /* 1. 原版宝藏类型 → 重制版奖励映射                                            */
@@ -195,6 +196,25 @@ export const WP7_TREASURE_SPECS: Readonly<Record<number, TreasureSpec>> = Object
 export type TreasureResolution =
   | { ok: true; grant: Wp7RewardGrant }
   | { ok: false; reason: string };
+
+/** 把统一宝藏映射产物 Wp7RewardGrant 转成协议层 Reward；试炼宝箱与强袭商店共用此唯一转换器。 */
+export function rewardGrantToReward(grant: Wp7RewardGrant): Reward {
+  switch (grant.kind) {
+    case 'COPPER':
+    case 'GOLD':
+    case 'SPIRIT':
+    case 'STAMINA':
+    case 'FRIENDSHIP':
+    case 'PLAYER_EXP':
+      return { type: grant.kind, amount: grant.amount };
+    case 'ITEM':
+      return { type: 'ITEM', itemId: grant.key, amount: grant.amount };
+    case 'CURRENCY':
+    case 'PRACTICE':
+    case 'DIVINE_SOUL':
+      return { type: 'CURRENCY', amount: grant.amount, currencyId: grant.key, currencyLabel: grant.label };
+  }
+}
 
 /** 把原版宝藏类型解析为重制版奖励；未映射模板类型明确返回失败原因。 */
 export function resolveTreasureReward(treasureType: number, amount: number, param0?: number): TreasureResolution {

@@ -102,6 +102,7 @@ export type ModalEntry =
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { id: string; type: 'heaven-expedition' }
   | { id: string; type: 'trial-maze' }
+  | { id: string; type: 'trial' }
   | { id: string; type: 'anecdote' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
@@ -144,6 +145,7 @@ export type ModalInput =
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { type: 'heaven-expedition' }
   | { type: 'trial-maze' }
+  | { type: 'trial' }
   | { type: 'anecdote' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }

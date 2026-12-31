@@ -1,5 +1,6 @@
 import {
   ActivityClaimResponseSchema,
+  ActivityQuestClaimResponseSchema,
   ActivityResponseSchema,
   MailActionResponseSchema,
   MailClaimAllResponseSchema,
@@ -15,6 +16,7 @@ import {
 } from '@js/shared';
 import type {
   ActivityClaimResponse,
+  ActivityQuestClaimResponse,
   ActivityResponse,
   MailActionResponse,
   MailClaimAllResponse,
@@ -49,6 +51,13 @@ export const questsApi = {
       method: 'POST',
       body: {},
       schema: ActivityClaimResponseSchema,
+    }),
+
+  claimActivityQuestTemplate: (id: number): Promise<ActivityQuestClaimResponse> =>
+    apiRequest(`/activity/quest-templates/${id}/claim`, {
+      method: 'POST',
+      body: {},
+      schema: ActivityQuestClaimResponseSchema,
     }),
 
   claimActivityChest: (rankId: number): Promise<ActivityClaimResponse> =>

@@ -45,6 +45,7 @@ import { appError, parseStoredJson } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState } from './player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from './rewards.js';
+import { recordActivityQuestEvent } from './quests.js';
 
 export const ANECDOTE_TABLE_FILE = 'anecdote-elite.json';
 const DAY_MS = 86_400_000;
@@ -809,6 +810,11 @@ export async function challengeAnecdote(
       if (recordRow) {
         record = toRecordView(recordRow, 1 + (await countBetterRecords(tx, recordRow)), playerId);
       }
+    }
+
+    // ref: 原版 campaign 457「英雄明月的挑战3星」对应 activity_quest_templates id=17 tips='挑战-明月3星英雄难度通关'
+    if (won && stage.id === 457) {
+      await recordActivityQuestEvent(repos, deps.tables, playerId, { specialEvent: 'mingyue_3star_clear', now });
     }
 
     const playerState = await settlePlayerState(repos, deps.tables, playerId, now);

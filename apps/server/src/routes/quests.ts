@@ -5,6 +5,9 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   ActivityChestParamsSchema,
   ActivityClaimParamsSchema,
+  ActivityQuestClaimParamsSchema,
+  type ActivityQuestClaimResponse,
+  type ActivityQuestsView,
   NewbieQuestClaimRequestSchema,
   QuestIdParamsSchema,
   TitleIdParamsSchema,
@@ -23,7 +26,9 @@ import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   claimActivityChest,
+  claimActivityQuestTemplate,
   claimActivityReward,
+  getActivityQuestsView,
   claimNewbieQuest,
   claimQuest,
   claimTitle,
@@ -68,6 +73,22 @@ export const questsRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return getActivity(repos, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.get('/activity/quest-templates', { preHandler: guard }, async (request): Promise<ActivityQuestsView> => {
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    return getActivityQuestsView(repos, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/activity/quest-templates/:id/claim', { preHandler: guard }, async (request): Promise<ActivityQuestClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(ActivityQuestClaimParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimActivityQuestTemplate(repos, ctx.tables, auth.playerId, params.id, now);
+    });
   });
 
   app.post('/activity/rewards/:id/claim', { preHandler: guard }, async (request): Promise<ActivityClaimResponse> => {

@@ -5,6 +5,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
   Wp13AssaultBattleRequestSchema,
+  Wp13AssaultShopBuyRequestSchema,
   Wp13AssaultClaimRequestSchema,
   Wp13AssaultFinishRequestSchema,
   Wp13AssaultPurchaseRequestSchema,
@@ -37,6 +38,7 @@ import {
   Wp13TeamfightSignRequestSchema,
   Wp13UpdateMemberRoleRequestSchema,
 } from '@js/shared';
+import { buyAssaultShopItem, getAssaultShopState } from '../services/wp13-assault-shop.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import {
@@ -331,6 +333,15 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   app.get('/wp13/assault/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     return getAssaultState(ctx, auth.playerId);
+  });
+  app.get('/wp13/assault/shop', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getAssaultShopState(ctx, auth.playerId, ctx.now());
+  });
+  app.post('/wp13/assault/shop/buy', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13AssaultShopBuyRequestSchema, request.body ?? {});
+    return buyAssaultShopItem(ctx, auth.playerId, body, ctx.now());
   });
   app.post('/wp13/assault/battle', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);

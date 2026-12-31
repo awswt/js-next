@@ -9,7 +9,7 @@
  * - SQL 占位符统一 `?`，由 Drizzle sql 模板按方言参数化。
  */
 import { randomUUID } from 'node:crypto';
-import { recordQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import { loadCraftBetSeed } from './wave7-craft-bet.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -1511,6 +1511,10 @@ export async function donateGuild(
     );
     // 活跃行为「同盟捐献」按次计（delta 固定 1，活动积分 = 次数 × cond_param）。
     await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 20, now });
+    if (body.resource === 'GOLD') {
+      // ref: 原版 GuildUI_3.cs 高级捐献为金钻档；activity_quest_templates id4/8/14 tips='同盟高级捐献'
+      await recordActivityQuestEvent(repos, ctx.tables, playerId, { specialEvent: 'guild_high_donate', now });
+    }
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const guild = await loadGuildSummary(tx, catalog, member.guildId);
     if (!guild) throw appError('INTERNAL_ERROR', '同盟状态刷新失败');

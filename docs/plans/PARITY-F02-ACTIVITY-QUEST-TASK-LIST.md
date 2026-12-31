@@ -182,3 +182,21 @@ activityQuests: {
 1. 先核对 `ActivityQuestManager`（`origin_query.py sem search ActivityQuestManager` + `Read` 单方法）与 21 条任务对应事件源，写进本单附录后再开工。
 2. 落 DB 迁移 + repo → 服务端 state/claim + 路由 → 前端列表 → 逐条埋点接通。
 3. 门禁：`packages/shared` / `apps/server` / `apps/client` 逐包 `typecheck` 与 `vitest run`（`--maxWorkers=10`），反锚定按 `docs/AGENTS.md` §5.7。
+
+---
+
+## 九、实施记录与已知缺口（2026-12-31）
+
+- 21 条模板字面值、奖励映射、进度视图、领奖幂等、批次全清 19/20/21 与 2d/4d/7d 窗口过期拒绝均已实现并通过 `apps/server/src/__tests__/parity-f02-activity-quest.test.ts`。
+- 进度埋点（均落在权威成功点，通过 `recordActivityQuestEvent` 写入 `p9_activity_quest_progress`）：
+  - id2 主城妖魔 → `wave6c-capital-monsters.ts clearCapitalMonster`（已清剿幂等分支不重复计数）；
+  - id4/8/14 同盟高级捐献 → `wp13-guild-nation.ts donateGuild` 的 `resource === 'GOLD'` 档；
+  - id10 四象封魔-普通白虎 → `routes/p7-pve-towers.ts` 单人 `seal_boss_2` 波次 1 与组队 `seal_boss_2` step 1（组队按成员逐个计数）；
+  - id11 强化两件装备至 40 级 → `routes/wp10-equipment-tech.ts` 附魔结果 `enhanceLevel === 40`（仅 39→40 计一次）；
+  - id12 神将录-明月联军 → `wp8-progression.ts acquireGeneralBook`（origId 22 明月守卫）；
+  - id15 地宫打通第一关 → `p7-dongtian-grave.ts challengeGrave`（index 0）与 `p7-grave-ops.ts battleGraveTroop`（首冢全清）；
+  - id16 木人等级突破第二层 → `wood-war.ts runSuccessfulWoodWarBattle`（通关后 `nextChallengeLevel` 层数 ≥ 2）；
+  - id17 挑战-明月 3 星英雄难度通关 → `anecdote-elite.ts challengeAnecdote`（campaign 457 取胜）；
+  - id18 寻游 25 级通关 → `trial-maze.ts applyTrialMazeAction`（type=1 level=25 的 FINISHED）。
+- **已知缺口：id9「击杀复仇魔王」暂未接线。** 原版 `DemonScript.cs` 的复仇魔王是家园复仇魔王玩法（`DemonAction` 需 level ≥ 25、5 冷却、每日 12:00-14:00，texts 75/124/20215，activitys#24），与主城妖魔（wave6c 小妖/老妖/魔王/变异魔王）不是同一玩法；js-next 当前没有家园复仇魔王实现。服务端已保留 `SPECIAL_EVENT_TEMPLATE_IDS.revenge_demon_kill`（template id 9）与 `recordActivityQuestEvent({ specialEvent: 'revenge_demon_kill' })` 入口，待该玩法落地后在击杀成功点接入。
+- 原 `recordActivityQuestFromQuestEvent` 中 `activityId 15 → id2` 已删除（原映射把岛屿妖兽 BEAST 事件误当主城妖魔），`activityId 20 → id4/8/14` 已删除（改由 GOLD 档精确埋点），仅保留 `activityId 13 → id6`。

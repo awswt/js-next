@@ -311,6 +311,10 @@ describe('T7-A2 §7/§9 木人机关服务端', () => {
     const h = await openHarness();
     await setPlayerLevel(h, 30);
     await deployHeroes(h, 300, 6);
+    const actBefore = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actBefore.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=16 tips='木人等级突破第二层' need_clear_times=1
+    expect(actBefore.json().activityQuests.items.find((i: { id: number }) => i.id === 16).progress).toBe(0);
     const { res, body } = await postChallenge(h);
     expect(res.statusCode).toBe(200);
     const out = body!;
@@ -338,9 +342,32 @@ describe('T7-A2 §7/§9 木人机关服务端', () => {
     expect(out.rewardStatus.player.rank).toBe(1);
     expect(out.rewardStatus.player.canTake).toBe(true);
     expect(out.rewardStatus.player.nextChallengeLevel).toBe(35);
+    // 正向：30→35 即进入第 2 层，活动任务 id16 进度 +1 可领
+    const actAfter = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actAfter.statusCode).toBe(200);
+    const item16 = actAfter.json().activityQuests.items.find((i: { id: number }) => i.id === 16);
+    expect(item16.progress).toBe(1);
+    expect(item16.claimable).toBe(true);
+    const claimRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/16/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(claimRes.statusCode).toBe(200);
+    const dupClaim = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/activity/quest-templates/16/claim',
+      headers: h.headers,
+      payload: {},
+    });
+    expect(dupClaim.statusCode).toBe(409);
     // 再次挑战从 35 级（第 2 层）开始
     const second = await postChallenge(h);
     expect(second.res.statusCode).toBe(200);
+    // 已达标后再次突破不重复累计（目标 1 封顶）
+    const actSecond = await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: h.headers });
+    expect(actSecond.json().activityQuests.items.find((i: { id: number }) => i.id === 16).progress).toBe(1);
     const infoAfter = await getInfo(h);
     expect(infoAfter.status.player.nextChallengeLevel).toBe(40);
     expect(infoAfter.lastReplaySummary?.hasReplay).toBe(true);

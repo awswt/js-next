@@ -111,7 +111,7 @@ import { SERVER_ROOT } from '../config/table-loader.js';
 import type { AppContext } from '../context.js';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { recordQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import {
   arenaRankings,
   chatMessages,
@@ -932,6 +932,12 @@ async function mutateRelation(
         .returning({ id: p9Wp14bFriendLinks.id });
       changed = deleted.length > 0;
     }
+    if (action === 'follow' && changed) {
+      await recordActivityQuestEvent(repos, ctx.tables, playerId, {
+        specialEvent: 'friend_add',
+        now,
+      });
+    }
     await ensureSocialProfile(tx, self, now, config);
     const flags = await readRelationFlags(tx, playerId, targetId);
     const targetProfile = await ensureSocialProfile(tx, target, now, config);
@@ -1083,6 +1089,12 @@ export async function sendFlower(
       updatedAt: now,
     };
     await recordQuestEvent(repos, ctx.tables, sender.id, { activityId: 11, now });
+    // 送花99朵（id=5/7/13）：按送花朵数累计，99 朵达成。
+    await recordActivityQuestEvent(repos, ctx.tables, sender.id, {
+      templateIds: [5, 7, 13],
+      delta: request.count,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, sender.id, now);
     const senderFresh = (await readPlayer(tx, sender.id)) ?? sender;
     await ensureSocialProfile(tx, senderFresh, now, config);

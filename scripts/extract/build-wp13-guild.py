@@ -270,9 +270,10 @@ def _sort_rows(
     return ordered
 
 
-# 原版 device 表已 ZigZag 解码，但 raw_assets/_decoded_tables.pkl 中这 8 张 nation 表的部分整数字段
-# 仍是编码态；提取时还原为 device 真值并先解码后排序，保证重跑脚本与 seed 字节级一致。
+# 原版 device 表已 ZigZag 解码，但 raw_assets/_decoded_tables.pkl 中这 8 张 nation 表与 hero_shops 的部分整数字段
+# 仍是编码态；提取时还原为 device 真值并先解码后排序，保证重跑脚本与 seed 一致。
 ZIGZAG_ENCODED_FIELDS: dict[str, tuple[str, ...]] = {
+    "hero_shops": ("param0", "param1"),
     "nation_card_templates": ("type",),
     "nation_city_templates": (
         "battle_score_add",
@@ -390,6 +391,9 @@ def build_payload(source: Path) -> dict[str, Any]:
                 "ownerNote": "WP13 数据归属，WP15 执行面板按只读契约消费",
             },
             "protocolOnly": PROTOCOL_ONLY,
+            "zigzagDecodedFields": {
+                name: list(fields) for name, fields in sorted(ZIGZAG_ENCODED_FIELDS.items())
+            },
         },
         "tables": payload_tables,
     }

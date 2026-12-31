@@ -247,6 +247,12 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(Array.isArray(battle1.battleReport.finalUnits)).toBe(true);
     expect(battle1.battleReport.finalUnits.length).toBeGreaterThan(0);
 
+    // 负向：未清完整座地宫（仅击败首支队伍）不累计活动任务 id15
+    const actMid = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(actMid.statusCode).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=15 tips='地宫打通第一关' need_clear_times=1
+    expect(actMid.json().activityQuests.items.find((i: { id: number }) => i.id === 15).progress).toBe(0);
+
     // 0x34D Surrender：放弃后同一战役不可继续战斗
     const sur = await post(guest, '/api/v1/p7/dongtian-grave/grave/surrender', { graveId: 'grave_1' });
     expect(sur.statusCode, sur.body).toBe(200);
@@ -299,6 +305,21 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(rewardKinds.has('COPPER:')).toBe(true);
     expect(rewardKinds.has('SPIRIT:')).toBe(true);
     expect(rewardKinds.has('ITEM:item_mat_xuantie')).toBe(true);
+
+    // 正向：grave_1 清完整座地宫后活动任务 id15 达成可领；重复领幂等
+    const actDone = await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers });
+    expect(actDone.statusCode).toBe(200);
+    const item15 = actDone.json().activityQuests.items.find((i: { id: number }) => i.id === 15);
+    expect(item15.progress).toBe(1);
+    expect(item15.claimable).toBe(true);
+    const claim15 = await post(guest, '/api/v1/activity/quest-templates/15/claim', {});
+    expect(claim15.statusCode, claim15.body).toBe(200);
+    // ref: js-origin device/activity_quest_templates.json id=15 award_type=45 award_param=200 gem_shard
+    expect(JSON.parse(claim15.body).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'gem_shard', currencyLabel: '宝石碎片', amount: 200 },
+    ]);
+    const dup15 = await post(guest, '/api/v1/activity/quest-templates/15/claim', {});
+    expect(dup15.statusCode).toBe(409);
 
     // 通关后地宫状态：grave_1 首通、pendingChests=1、grave_2 解锁
     const stRes = await app.inject({

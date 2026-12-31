@@ -28,6 +28,10 @@ import { ensureOnboardingSchema } from './p96-onboarding.schema.js';
 import { ensureOrangeFairySchema } from './orange-fairy.schema.js';
 import { ensureP7Schema } from './p7-artifact-gem.schema.js';
 import { ensureP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
+import { ensureParityF02Schema } from './parity-f02-activity-quest.schema.js';
+import { ensureTrialSchema } from './trial.schema.js';
+import { ensureAssaultShopSchema } from './wp13-assault-shop.schema.js';
+import { ensureHeroTreasureSchema } from './hero-treasure.schema.js';
 import { ensureWave7FormationCoreSchema } from './wave7-formation-core.schema.js';
 import { ensureWp9Schema } from './wp9-hero-systems.schema.js';
 import { canonicalizePersistedHeroSaves } from './hero-id-migration.js';
@@ -307,6 +311,10 @@ export async function migrateDatabase(handle: DatabaseHandle): Promise<void> {
     // Wave R3 S1-5：旧 P7 神器/宝石/符文路由已下线，但表仍由备份导出/恢复枚举（祖父兼容），新库保持幂等建表。
     await ensureP7Schema(handle);
     await ensureP7DongtianGraveTables(handle);
+    await ensureParityF02Schema(handle);
+    await ensureTrialSchema(handle);
+    await ensureAssaultShopSchema(handle);
+    await ensureHeroTreasureSchema(handle);
     await canonicalizePersistedHeroSaves(handle, { skipIfCompleted: true });
     return;
   }
@@ -317,5 +325,9 @@ export async function migrateDatabase(handle: DatabaseHandle): Promise<void> {
   await ensureWave7FormationCoreSchema(handle);
   await ensureP7Schema(handle);
   await ensureP7DongtianGraveTables(handle);
+  await ensureParityF02Schema(handle);
+  await ensureTrialSchema(handle);
+  await ensureAssaultShopSchema(handle);
+  await ensureHeroTreasureSchema(handle);
   await canonicalizePersistedHeroSaves(handle, { skipIfCompleted: true });
 }

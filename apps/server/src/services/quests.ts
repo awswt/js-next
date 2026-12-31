@@ -4,6 +4,7 @@
  * Every mutation runs inside the caller's DB transaction. Reward payouts go
  * through the shared reward ledger with a deterministic idempotency key.
  */
+import { sql } from 'drizzle-orm';
 import {
   ACTIVITY_CHEST_SCORE_CAP,
   RewardListSchema,
@@ -18,6 +19,8 @@ import {
   utcWeekKey,
   type ActivityChestView,
   type ActivityClaimResponse,
+  type ActivityQuestItemView,
+  type ActivityQuestsView,
   type ActivityQuestTemplateView,
   type ActivityResponse,
   type ActivityRewardTrackView,
@@ -32,7 +35,6 @@ import {
   type NewbieQuestRow,
   type NewbieQuestTypeRow,
   type QuestRefreshTypeRow,
-  type QuestRewardRow,
   type QuestTableRow,
   type QuestView,
   type QuestsParityFile,
@@ -78,7 +80,6 @@ interface QuestIndex {
   questTypesById: Map<number, QuestsParityFile['questTypes'][number]>;
   conditionTypesById: Map<number, QuestsParityFile['questConditionTypes'][number]>;
   refreshTypesById: Map<number, QuestRefreshTypeRow>;
-  rewardsByQuest: Map<string, QuestRewardRow[]>;
   newbieById: Map<string, NewbieQuestRow>;
   newbieTypesByTypeId: Map<number, NewbieQuestTypeRow>;
   activityById: Map<number, ActivityRow>;
@@ -106,7 +107,6 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     questTypesById: new Map(parity.questTypes.map((row) => [row.id, row])),
     conditionTypesById: new Map(parity.questConditionTypes.map((row) => [row.id, row])),
     refreshTypesById,
-    rewardsByQuest: new Map(),
     newbieById: new Map(parity.newbieQuests.map((row) => [String(row.idnewbie_quest), row])),
     // device 表已 ZigZag 解码：newbie_quest_type 直接使用 1..14，不再做 /2 或 *2 映射。
     newbieTypesByTypeId: new Map(
@@ -119,12 +119,6 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
     ),
     achievementsById: new Map(parity.achievements.map((row) => [row.idachievement, row])),
   };
-  for (const reward of parity.questRewards) {
-    const key = String(reward.idquest);
-    const rows = index.rewardsByQuest.get(key);
-    if (rows) rows.push(reward);
-    else index.rewardsByQuest.set(key, [reward]);
-  }
   questIndexCache.set(tables, index);
   return index;
 }
@@ -702,6 +696,354 @@ export async function claimNewbieQuest(
   };
 }
 
+
+/* ---------------- PARITY-F02: activity_quest_templates (21) ---------------- */
+
+export interface ActivityQuestProgressInfo {
+  templateId: number;
+  count: number;
+}
+
+export interface ActivityQuestClaimInfo {
+  templateId: number;
+  claimedAt: number;
+}
+
+const ACTIVITY_QUEST_DESC_TEXT: Readonly<Record<number, string>> = Object.freeze({
+  1: '聊天频道或好友界面点击“添加关注”，可加为好友。',
+  2: '在主城击杀小妖、老妖等任意主城三头怪。',
+  3: '打开星灵界面，激活星灵中的青龙阶心宿7层。',
+  4: '加入同盟后，打开同盟捐献界面，进行一次高级捐献。',
+  5: '点击任一地方出现的人名对其进行赠送鲜花的操作。',
+  6: '参加一次每晚19:55举行的“比武大会”活动。',
+  7: '点击任一地方出现的人名对其进行赠送鲜花的操作。',
+  8: '加入同盟后，打开同盟捐献界面，进行一次高级捐献。',
+  9: '在主城击杀一头每天中午12点中央刷新的复仇魔王。',
+  10: '击杀一次同盟活动四象封魔中的“普通白虎”。',
+  11: '打开装备界面，进行装备和武器的升级。',
+  12: '打开神将录，进行对明月联军的挑战。',
+  13: '点击任一地方出现的人名对其进行赠送鲜花的操作。',
+  14: '加入同盟后，打开同盟捐献界面，进行一次高级捐献。',
+  15: '地宫中挑战通关一关后可获取对应紫品宝石或护符。',
+  16: '打开木人界面，进行木人挑战至高级层。',
+  17: '打开挑战界面，进行明月三星难度的挑战。',
+  18: '打开寻游界面，进行25级寻游关卡迷宫的挑战。',
+});
+
+const ACTIVITY_QUEST_DAY_OFFSET_SECONDS: Readonly<Record<number, number>> = Object.freeze({
+  1: 172800,
+  2: 345600,
+  3: 604800,
+});
+
+function effectiveActivityQuestTarget(templateId: number, needClearTimes: number): number {
+  // ref: device/activity_quest_templates.json id=5/7/13 tips='送花99朵' (need_clear_times=1 但需满 99 朵)
+  if (templateId === 5 || templateId === 7 || templateId === 13) return 99;
+  return needClearTimes;
+}
+
+export function mapActivityQuestReward(rewardType: number, awardParam: number): Reward | null {
+  const amount = Math.max(1, Math.floor(awardParam));
+  return resolveOriginalTreasureReward(rewardType, amount);
+}
+
+function activityQuestDeadlineMs(baseMs: number, dayIndex: number): number {
+  const secOffset = ACTIVITY_QUEST_DAY_OFFSET_SECONDS[dayIndex] ?? 172800;
+  return baseMs + secOffset * 1000;
+}
+
+/** ref: Global.cs:1149-1160 get_Last_RefreshTime 与 wave7-common.ts currentBusinessDayStartMs (UTC+8 05:00 日切)。 */
+function activityQuestRefreshBaseMs(createdAt: number): number {
+  const offset = 8 * 3_600_000;
+  const pseudo = Math.floor(createdAt) + offset;
+  const dayMs = 86_400_000;
+  const shiftMs = 5 * 3_600_000;
+  const shiftedDayStart = Math.floor((pseudo - shiftMs) / dayMs) * dayMs + shiftMs;
+  return shiftedDayStart - offset;
+}
+
+function numField(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+type ActivityQuestRawExec = {
+  execute?: (query: ReturnType<typeof sql.raw>) => Promise<{ rows?: unknown[] }>;
+  run?: (query: ReturnType<typeof sql.raw>) => Promise<{ rows?: unknown[] }>;
+};
+
+async function queryActivityQuestRaw(
+  exec: unknown,
+  text: string,
+  params: readonly unknown[] = [],
+): Promise<Record<string, unknown>[]> {
+  const chunks = text.split('?');
+  let query = sql.raw(chunks[0] ?? '');
+  for (let index = 0; index < params.length; index += 1) {
+    query = sql`${query}${params[index] ?? null}${sql.raw(chunks[index + 1] ?? '')}`;
+  }
+  const rawExec = exec as ActivityQuestRawExec;
+  const result =
+    typeof rawExec.execute === 'function' ? await rawExec.execute(query) : await rawExec.run!(query);
+  return (result?.rows ?? []) as Record<string, unknown>[];
+}
+
+function buildActivityQuestsViewFromRows(
+  templates: QuestsParityFile['activityQuestTemplates'],
+  playerCreatedAt: number,
+  now: number,
+  progressRows: readonly ActivityQuestProgressInfo[],
+  claimRows: readonly ActivityQuestClaimInfo[],
+): ActivityQuestsView {
+  const baseMs = activityQuestRefreshBaseMs(playerCreatedAt);
+  const countMap = new Map(progressRows.map((r) => [r.templateId, r.count]));
+  const claimedSet = new Set(claimRows.map((r) => r.templateId));
+
+  const progressById = new Map<number, number>();
+  const finishedById = new Map<number, boolean>();
+  for (const row of templates) {
+    const target = effectiveActivityQuestTarget(row.id, row.need_clear_times);
+    const progress = Math.max(0, Math.min(target, Math.floor(countMap.get(row.id) ?? 0)));
+    progressById.set(row.id, progress);
+    finishedById.set(row.id, progress >= target);
+  }
+
+  const items: ActivityQuestItemView[] = templates
+    .slice()
+    .sort((a, b) => a.id - b.id)
+    .map((row) => {
+      const dayIndex = (row.questday_index === 2 || row.questday_index === 3 ? row.questday_index : 1) as 1 | 2 | 3;
+      const deadlineAt = activityQuestDeadlineMs(baseMs, dayIndex);
+      const expired = now >= deadlineAt;
+      const target = effectiveActivityQuestTarget(row.id, row.need_clear_times);
+      const progress = progressById.get(row.id) ?? 0;
+      const claimed = claimedSet.has(row.id);
+      const finished =
+        row.id === 19 || row.id === 20 || row.id === 21
+          ? templates
+              .filter((t) => t.questday_index === row.questday_index && t.id !== 19 && t.id !== 20 && t.id !== 21)
+              .every((t) => finishedById.get(t.id) === true)
+          : progress >= target;
+      const reward = mapActivityQuestReward(row.award_type, row.award_param) ?? { type: 'COPPER' as const, amount: 1 };
+      const batchBonus = row.id === 19 || row.id === 20 || row.id === 21;
+      return {
+        id: row.id,
+        dayIndex,
+        needClearTimes: row.need_clear_times,
+        target,
+        progress: Math.min(target, progress),
+        tips: row.tips,
+        descText: row.desc ? (ACTIVITY_QUEST_DESC_TEXT[row.id] ?? '') : '',
+        reward,
+        batchBonus,
+        finished,
+        claimed,
+        claimable: !claimed && !expired && finished,
+      };
+    });
+
+  const batches = ([1, 2, 3] as const).map((dayIndex) => {
+    const deadlineAt = activityQuestDeadlineMs(baseMs, dayIndex);
+    const remainingSeconds = Math.max(0, Math.floor((deadlineAt - now) / 1000));
+    const normalItems = items.filter((i) => i.dayIndex === dayIndex && i.id !== 19 && i.id !== 20 && i.id !== 21);
+    const settledCount = normalItems.filter((i) => i.finished).length;
+    const requiredCount = normalItems.length;
+    const allDone = normalItems.length > 0 && normalItems.every((i) => i.finished);
+    const settleId = dayIndex === 1 ? 19 : dayIndex === 2 ? 20 : 21;
+    const settleItem = items.find((i) => i.id === settleId);
+    const expired = now >= deadlineAt;
+    return {
+      dayIndex,
+      deadlineAt,
+      remainingSeconds,
+      settledCount,
+      requiredCount,
+      claimableSettleId: allDone && !expired && !settleItem?.claimed ? settleId : null,
+    };
+  });
+
+  const activeDay = now < batches[0]!.deadlineAt ? 1 : now < batches[1]!.deadlineAt ? 2 : 3;
+  return {
+    dayIndex: activeDay,
+    periodKey: `register:${Math.floor(playerCreatedAt / 1000)}`,
+    batches,
+    items,
+  };
+}
+
+async function readActivityQuestState(
+  repos: Repositories,
+  playerId: string,
+  now: number,
+): Promise<{ createdAt: number; progress: ActivityQuestProgressInfo[]; claims: ActivityQuestClaimInfo[] }> {
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const [pRows, cRows] = await Promise.all([
+    queryActivityQuestRaw(repos.exec, 'SELECT template_id, count FROM p9_activity_quest_progress WHERE player_id = ?', [playerId]),
+    queryActivityQuestRaw(repos.exec, 'SELECT template_id, claimed_at FROM p9_activity_quest_claims WHERE player_id = ?', [playerId]),
+  ]);
+  return {
+    createdAt: player.createdAt,
+    progress: pRows.map((r) => ({ templateId: numField(r.template_id), count: numField(r.count) })),
+    claims: cRows.map((r) => ({ templateId: numField(r.template_id), claimedAt: numField(r.claimed_at) })),
+  };
+}
+
+export async function getActivityQuestsView(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+): Promise<ActivityQuestsView> {
+  const templates = getQuestIndex(tables).parity.activityQuestTemplates;
+  const state = await readActivityQuestState(repos, playerId, now);
+  return buildActivityQuestsViewFromRows(templates, state.createdAt, now, state.progress, state.claims);
+}
+
+export async function claimActivityQuestTemplate(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  templateId: number,
+  now: number,
+): Promise<{
+  operate: 'OK';
+  templateId: number;
+  claimedId: number;
+  rewards: Reward[];
+  activityQuests: ActivityQuestsView;
+  playerState: PlayerStateResponse;
+}> {
+  const templates = getQuestIndex(tables).parity.activityQuestTemplates;
+  const def = templates.find((t) => t.id === templateId);
+  if (!def) throw appError('NOT_FOUND', '活跃任务模板不存在: ' + templateId, { templateId });
+  // 事务内先锁玩家行串行化同账号并发领奖
+  await repos.players.findByIdForUpdate(playerId);
+  const viewBefore = await getActivityQuestsView(repos, tables, playerId, now);
+  const item = viewBefore.items.find((i) => i.id === templateId);
+  if (!item) throw appError('NOT_FOUND', '活跃任务模板不存在: ' + templateId, { templateId });
+  if (item.claimed) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该活跃任务奖励已领取', { templateId });
+  }
+  if (!item.claimable || now >= viewBefore.batches[item.dayIndex - 1]!.deadlineAt) {
+    throw appError('PREREQUISITE_NOT_MET', item.finished ? '该批活跃任务已超过领取期限' : '活跃任务尚未达成', { templateId, progress: item.progress, needClearTimes: item.needClearTimes });
+  }
+
+  await queryActivityQuestRaw(
+    repos.exec,
+    'INSERT INTO p9_activity_quest_claims (player_id, template_id, claimed_at) VALUES (?, ?, ?) ON CONFLICT (player_id, template_id) DO NOTHING',
+    [playerId, templateId, now],
+  );
+  const afterClaimRows = await queryActivityQuestRaw(
+    repos.exec,
+    'SELECT claimed_at FROM p9_activity_quest_claims WHERE player_id = ? AND template_id = ?',
+    [playerId, templateId],
+  );
+  if (numField(afterClaimRows[0]?.claimed_at) !== now) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该活跃任务奖励已领取', { templateId });
+  }
+
+  const reward = item.reward;
+  const rewards: Reward[] = reward ? [reward] : [];
+  if (rewards.length > 0) {
+    await applyRewardsWithLedger(repos, tables, playerId, rewards, now, {
+      sourceType: 'ACTIVITY_QUEST',
+      sourceId: String(templateId),
+      idempotencyKey: `activity-quest:${playerId}:${templateId}`,
+    });
+  }
+  const afterView = await getActivityQuestsView(repos, tables, playerId, now);
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  return {
+    operate: 'OK',
+    templateId,
+    claimedId: templateId,
+    rewards,
+    activityQuests: afterView,
+    playerState,
+  };
+}
+
+export type ActivityQuestSpecialEvent =
+  | 'friend_add'
+  | 'revenge_demon_kill'
+  | 'spirit_qinglong_5'
+  | 'guild_high_donate'
+  | 'seal_normal_white_tiger'
+  | 'equip_to_40'
+  | 'mingyue_army_clear'
+  | 'mingyue_3star_clear'
+  | 'maze_25_clear'
+  | 'dummy_floor2';
+
+const SPECIAL_EVENT_TEMPLATE_IDS: Readonly<Record<ActivityQuestSpecialEvent, readonly number[]>> = Object.freeze({
+  friend_add: [1],
+  revenge_demon_kill: [9],
+  spirit_qinglong_5: [3],
+  guild_high_donate: [4, 8, 14],
+  seal_normal_white_tiger: [10],
+  equip_to_40: [11],
+  mingyue_army_clear: [12],
+  mingyue_3star_clear: [17],
+  maze_25_clear: [18],
+  dummy_floor2: [16],
+});
+
+export async function recordActivityQuestEvent(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  input: {
+    templateIds?: readonly number[];
+    specialEvent?: ActivityQuestSpecialEvent;
+    delta?: number;
+    now: number;
+    targetBatchDayIndex?: 1 | 2 | 3;
+  },
+): Promise<void> {
+  const ids = input.templateIds ?? (input.specialEvent ? SPECIAL_EVENT_TEMPLATE_IDS[input.specialEvent] : []);
+  if (ids.length === 0) return;
+  const player = await repos.players.findById(playerId);
+  if (!player) return;
+  const baseMs = activityQuestRefreshBaseMs(player.createdAt);
+  const templates = tables.questsParity.activityQuestTemplates;
+  const delta = Math.max(1, Math.floor(input.delta ?? 1));
+  for (const templateId of ids) {
+    const def = templates.find((t) => t.id === templateId);
+    if (!def || def.id === 19 || def.id === 20 || def.id === 21) continue;
+    if (input.targetBatchDayIndex !== undefined && def.questday_index !== input.targetBatchDayIndex) continue;
+    const deadline = activityQuestDeadlineMs(baseMs, def.questday_index);
+    if (input.now >= deadline) continue;
+    const target = effectiveActivityQuestTarget(def.id, def.need_clear_times);
+    const currentRows = await queryActivityQuestRaw(
+      repos.exec,
+      'SELECT count FROM p9_activity_quest_progress WHERE player_id = ? AND template_id = ?',
+      [playerId, templateId],
+    );
+    const nextCount = Math.min(target, numField(currentRows[0]?.count) + delta);
+    await queryActivityQuestRaw(
+      repos.exec,
+      'INSERT INTO p9_activity_quest_progress (player_id, template_id, count, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, template_id) DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at',
+      [playerId, templateId, nextCount, input.now],
+    );
+  }
+}
+
+async function recordActivityQuestFromQuestEvent(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  input: QuestEventInput,
+): Promise<void> {
+  const activityIds = input.activityId !== undefined ? [input.activityId] : [];
+  const hasActivity = (id: number) => activityIds.includes(id);
+  const opts = { now: input.now, delta: input.delta };
+  // 每日活跃同源埋点（ref: device/activitys.json）：13 参加比武大会
+  // id2 主城妖魔改由 wave6c clearCapitalMonster 精确埋点（BEAST 为岛屿妖兽事件，不代表主城妖魔）；
+  // id4/8/14 同盟高级捐献改由 wp13 donateGuild 在 GOLD 档精确埋点（不能任意档位触发）。
+  if (hasActivity(13)) await recordActivityQuestEvent(repos, tables, playerId, { ...opts, templateIds: [6] });
+}
+
 function buildActivityResponse(
   tables: LoadedTables,
   index: QuestIndex,
@@ -710,6 +1052,7 @@ function buildActivityResponse(
   weeklyEvents: readonly PlayerActivityEventRow[],
   claims: readonly PlayerActivityClaimRow[],
   now: number,
+  activityQuests?: ActivityQuestsView,
 ): ActivityResponse {
   const levelRate = activityLevelRate(player.level, index.parity.activityRewardRates);
   const dailyByActivity = new Map(dailyEvents.map((row) => [row.activityId, row.count]));
@@ -800,6 +1143,7 @@ function buildActivityResponse(
     rewardTracks,
     chests,
     questTemplates,
+    ...(activityQuests ? { activityQuests } : {}),
     claimableCount:
       rewardTracks.filter((track) => track.claimable).length +
       chests.filter((chest) => chest.claimable).length,
@@ -835,6 +1179,7 @@ export async function getActivity(
 ): Promise<ActivityResponse> {
   const index = getQuestIndex(tables);
   const input = await readActivityInputs(repos, tables, playerId, now);
+  const activityQuests = await getActivityQuestsView(repos, tables, playerId, now);
   return buildActivityResponse(
     tables,
     index,
@@ -843,6 +1188,7 @@ export async function getActivity(
     input.weeklyEvents,
     input.claims,
     now,
+    activityQuests,
   );
 }
 
@@ -939,6 +1285,8 @@ export async function recordQuestEvent(
       await repos.newbieQuests.upsertProgress(playerId, String(def.idnewbie_quest), next, now);
     }
   }
+
+  await recordActivityQuestFromQuestEvent(repos, tables, playerId, input);
 }
 
 export async function claimActivityReward(
