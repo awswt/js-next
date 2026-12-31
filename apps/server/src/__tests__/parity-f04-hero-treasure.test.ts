@@ -102,10 +102,10 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     // ref: hero_shops id=1..3（js-origin device/hero_shops.json 原始行）
     expect(body.items[0]).toMatchObject({
       id: 1, quality: 5, cost: 1, openTime: 3, gemType: 7, gemTemplate: 43,
-      treasureType: 54, param0: 7, param1: 43,
+      treasureType: 54, param0: 7, param1: 43, rewardLabel: '煌彩太一宝石', // ref: Gem.cs:26 gem_type#7 煌彩 + gem_socket#0 太一 + 宝石
       purchased: false, unlocked: false, state: 'LOCKED_CRAFT',
     });
-    expect(body.items[1]).toMatchObject({ id: 2, param0: 263, param1: 43, openTime: 4, twomonthTime: 1371225600, cost: 1, quality: 5 });
+    expect(body.items[1]).toMatchObject({ id: 2, param0: 263, param1: 43, openTime: 4, twomonthTime: 1371225600, cost: 1, quality: 5, rewardLabel: '煌彩两仪宝石' });
     expect(body.items[2]).toMatchObject({ id: 3, param0: 519, param1: 43, openTime: 5, twomonthTime: 1373817600, cost: 1, quality: 5 });
     expect(body.items[99]).toMatchObject({ id: 100, openTime: 102, cost: 1, treasureType: 54, quality: 5 });
     expect(body.heroToken).toBe(0);
@@ -222,6 +222,8 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     expect(gems).toHaveLength(1);
     // ref: hero_shops#1 param1=43, quality=5（Gem.cs:108-130 模板品质）
     expect(Number(gems[0]!.template_id)).toBe(43);
+    expect(gems[0]!.name).toBe('煌彩太一宝石'); // ref: Gem.cs:26 param0=7 低字节7=煌彩、高字节0=太一
+    expect(body.rewards[0]).toMatchObject({ type: 'CURRENCY', currencyLabel: '煌彩太一宝石', amount: 1 });
     expect(Number(gems[0]!.quality)).toBe(5);
     expect(gems[0]!.equipped_amulet_id).toBeNull();
 

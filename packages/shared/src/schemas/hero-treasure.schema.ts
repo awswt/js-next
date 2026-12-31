@@ -14,6 +14,21 @@ export type HeroTreasureItemState = z.infer<typeof HeroTreasureItemStateSchema>;
 export const HeroTreasureBuyRequestSchema = z.object({ id: z.number().int().min(1).max(100) }).strict();
 export type HeroTreasureBuyRequest = z.infer<typeof HeroTreasureBuyRequestSchema>;
 
+/** 珍宝阁 seed 原始行（wp13-guild-nation.json hero_shops，device 固定 100 行）。 */
+export const HeroShopSeedRowSchema = z
+  .object({
+    id: z.number().int().min(1).max(100),
+    quality: z.number().int().positive(),
+    treasure_type: z.literal(54),
+    param0: z.number().int().nonnegative(),
+    param1: z.number().int().positive(),
+    open_time: z.number().int().positive(),
+    twomonth_time: z.number().int().positive().optional(),
+    cost: z.literal(1),
+  })
+  .passthrough();
+export const HeroShopsSeedSchema = z.array(HeroShopSeedRowSchema).length(100);
+
 export const HeroTreasureItemSchema = z.object({
   id: z.number().int(),
   quality: z.number().int(),

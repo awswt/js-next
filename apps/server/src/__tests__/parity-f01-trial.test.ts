@@ -171,6 +171,8 @@ describe('PARITY-F01 名将试炼：初始状态与解锁', () => {
     expect(state.serverOpen!.day).toBe(1);
     expect(state.serverOpen!.exp).toBe(100000);
     expect(state.serverOpen!.claimable).toBe(false);
+    expect(state.serverOpen!.qualified).toBe(false);
+    expect(state.serverOpen!.claimed).toBe(false);
     // ref: TrialUI.cs:135-168 重进保留状态（同一玩家再次读取一致）
     const again = await getState(h);
     expect(again).toEqual(state);
@@ -464,6 +466,8 @@ describe('PARITY-F01 名将试炼：5 档经验宝箱与开服嘉奖', () => {
     expect(ready.chestGot).toBe(5);
     expect(ready.serverOpen?.day).toBe(1);
     expect(ready.serverOpen?.claimable).toBe(true);
+    expect(ready.serverOpen?.qualified).toBe(true);
+    expect(ready.serverOpen?.claimed).toBe(false);
 
     // 同 requestId 重放返回首次结果，不再发奖
     const replay = await h.app.inject({
@@ -501,7 +505,10 @@ describe('PARITY-F01 名将试炼：5 档经验宝箱与开服嘉奖', () => {
     const afterClaim = await queryRows<{ level: number; exp: number }>(h.app, 'SELECT level, exp FROM players WHERE id = ?', [h.auth.playerId]);
     expect(Number(afterClaim[0]!.level)).toBe(finalReward.level);
     expect(Number(afterClaim[0]!.exp)).toBe(finalReward.exp);
-    expect((await getState(h)).serverOpen?.claimable).toBe(false);
+    const afterClaimState = await getState(h);
+    expect(afterClaimState.serverOpen?.claimable).toBe(false);
+    expect(afterClaimState.serverOpen?.qualified).toBe(true);
+    expect(afterClaimState.serverOpen?.claimed).toBe(true);
     const claimReplay = await h.app.inject({
       method: 'POST',
       url: '/api/v1/trial/server-open/claim',

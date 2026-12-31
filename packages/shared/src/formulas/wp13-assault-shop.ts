@@ -4,7 +4,7 @@ export interface AssaultShopSourceRow {
   treasure_type?: number;
   param0?: number;
   param1?: number;
-  cost_assault_score: number;
+  cost_assault_score?: number;
   req_level?: number;
   quality?: number;
   purchase_limit?: number;

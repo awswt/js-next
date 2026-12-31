@@ -209,7 +209,15 @@ export const TrialStateResponseSchema = z.object({
   boss: z.object({ id: z.number().int(), killed: z.boolean(), cd: z.number().int(), loseTimes: z.number().int() }).nullable(),
   slots: z.array(TrialSlotViewSchema),
   bonus: TrialBonusPreviewSchema,
-  serverOpen: z.object({ day: z.number().int(), exp: z.number().int(), claimable: z.boolean() }).nullable(),
+  serverOpen: z
+    .object({
+      day: z.number().int(),
+      exp: z.number().int(),
+      claimable: z.boolean(),
+      qualified: z.boolean().optional(),
+      claimed: z.boolean().optional(),
+    })
+    .nullable(),
 });
 export type TrialStateResponse = z.infer<typeof TrialStateResponseSchema>;
 

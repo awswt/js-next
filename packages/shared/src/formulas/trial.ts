@@ -175,6 +175,21 @@ export interface ServerOpenTrialAwardRow {
   exp: number;
 }
 
+/**
+ * 试炼敌军按剩余兵力折算进场血量（texts 428「战斗后兵力保留不会回复」）。
+ * 满编上限保持基准满编血量，当前血量按 remaining/full 比例计算，禁止反过来放大血量上限。
+ */
+export function resolveTrialEnemyUnitHp(
+  baseMaxHp: number,
+  fullSoldiers: number,
+  remainingSoldiers: number,
+): { maxHp: number; hp: number } {
+  const full = Math.max(1, Math.floor(fullSoldiers));
+  const remaining = Math.max(1, Math.min(full, Math.floor(remainingSoldiers)));
+  const maxHp = Math.max(1, Math.round(baseMaxHp));
+  return { maxHp, hp: Math.max(1, Math.round((maxHp * remaining) / full)) };
+}
+
 /** 开服试炼嘉奖：匹配 day 返回 exp，缺失返回 null（TrialUI.cs:494/592）。 */
 export function resolveServerOpenTrialExp(
   rows: readonly ServerOpenTrialAwardRow[],

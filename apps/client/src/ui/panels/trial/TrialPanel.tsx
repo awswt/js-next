@@ -1,6 +1,6 @@
 /**
  * PARITY-F01 名将试炼面板 + 主界面泊位入口。
- * - TrialPanel：全屏浮层内容（ModalHost type='trial' 挂载），数据全部来自权威服务端 /trial/* 接口。
+ * - TrialPanel：ModalHost type='trial' 标准弹窗内容，数据全部来自权威服务端 /trial/* 接口。
  * - TrialDockButton / TrialDockButtonView：主界面玩法泊位按钮，未达解锁等级禁用并给出中文提示。
  * - handleTrialDockClick：纯函数入口守卫（真实按钮 onClick 复用），便于无 DOM 单测真实入口链路。
  */
@@ -168,7 +168,7 @@ export function TrialPanelView({
                 领取开服嘉奖
               </button>
             ) : (
-              <span>已领取</span>
+              <span>{state.serverOpen.claimed || state.serverOpen.qualified === undefined ? '已领取' : state.serverOpen.qualified ? '待领取' : '未达成'}</span>
             )}
           </span>
         ) : null}
@@ -304,6 +304,7 @@ export function TrialPanel() {
   const refreshState = useCallback(async () => {
     const next = await trialApi.getState();
     setState(next);
+    void usePlayerStore.getState().fetchState({ silent: true });
     return next;
   }, []);
 

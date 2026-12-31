@@ -1,6 +1,26 @@
 import { z } from 'zod';
 import { RewardSchema } from './tables.schema.js';
 
+/** 原始 seed 行（缺省列按 0 归一，见 normalizeAssaultShopRow）；device 表固定 4653 行。 */
+export const Wp13AssaultShopSeedRowSchema = z
+  .object({
+    id: z.number().int().min(0).optional(),
+    idassault_shop: z.number().int().positive(),
+    treasure_type: z.number().int().min(0).optional(),
+    param0: z.number().int().optional(),
+    param1: z.number().int().optional(),
+    cost_assault_score: z.number().int().min(0).optional(),
+    req_level: z.number().int().min(0).optional(),
+    quality: z.number().int().min(0).optional(),
+    purchase_limit: z.number().int().min(0).optional(),
+  })
+  .passthrough();
+export const Wp13AssaultShopSeedArraySchema = z.array(Wp13AssaultShopSeedRowSchema).length(4653);
+export const Wp13AssaultShopItemsSeedSchema = z.union([
+  Wp13AssaultShopSeedArraySchema,
+  z.object({ rows: Wp13AssaultShopSeedArraySchema }).passthrough(),
+]);
+
 export const Wp13AssaultShopItemViewSchema = z.object({
   id: z.number().int().min(0),
   treasureType: z.number().int().min(0),

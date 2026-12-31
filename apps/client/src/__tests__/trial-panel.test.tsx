@@ -37,7 +37,7 @@ function makeState(patch: Partial<TrialStateResponse> = {}): TrialStateResponse 
       { campaignId: 218, categoryId: 5, idcampaign: 218, idcategory: 5, name: '66~75', icon: '218', exp: 500, unlocked: false, cleared: false },
     ],
     bonus: { level: 1, exp: 20, enchantpick: '3~7', money: '100*l+3600~200*l+7200', gold: '5~15', stone: '0~0' },
-    serverOpen: { day: 1, exp: 100000, claimable: false },
+    serverOpen: { day: 1, exp: 100000, claimable: false, qualified: false, claimed: false },
     ...patch,
   };
 }
@@ -117,8 +117,9 @@ describe('PARITY-F01 名将试炼面板', () => {
     expect(html).toContain('银采石镐 3~7');
     expect(html).toContain('钱币 100*l+3600~200*l+7200');
     expect(html).toContain('金币 5~15');
-    // ref: server_open_trial_awards day 1 → 100000
+    // ref: server_open_trial_awards day 1 → 100000；未完成 5 层前显示未达成而非误报已领取
     expect(html).toContain('第1天 100000 经验');
+    expect(html).toContain('未达成');
     // ref: TrialUI.cs:135-168 未解锁槽按钮禁用、已解锁槽可点
     const slot0Tag = tagOf(html, 'trial-slot-0');
     const slot1Tag = tagOf(html, 'trial-slot-1');
@@ -177,7 +178,7 @@ describe('PARITY-F01 名将试炼面板', () => {
   it('第 5 层通关后显示 BOSS 面板（冷却/已击杀禁用），开服嘉奖资格可独立领取', () => {
     // ref: TrialUI.cs:225-247 cur_level > 5 显示 BOSS 面板
     const ready = renderPanel({
-      state: makeState({ curLevel: 6, chestGot: 5, serverOpen: { day: 1, exp: 100000, claimable: true } }),
+      state: makeState({ curLevel: 6, chestGot: 5, serverOpen: { day: 1, exp: 100000, claimable: true, qualified: true, claimed: false } }),
     });
     expect(ready).toContain('data-testid="trial-boss-panel"');
     expect(hasDisabledAttr(tagOf(ready, 'trial-boss-button'))).toBe(false);
@@ -228,10 +229,11 @@ describe('PARITY-F01 名将试炼主界面真实入口（GameplayMenuDock → ui
     const stream = await renderToReadableStream(createElement(ModalHost));
     await stream.allReady;
     const html = await new Response(stream).text();
-    // ref: ModalHost 全屏外壳 aria-label=名将试炼 + 面板 data-testid=trial-panel
+    // ref: 名将试炼使用 MODAL_SIZE + 标准玻璃卡片弹窗外壳，不透明全屏壳会让面板漂浮在 HUD 上
     expect(html).toContain('aria-label="名将试炼"');
     expect(html).toContain('aria-label="关闭名将试炼"');
     expect(html).toContain('data-testid="trial-panel"');
+    expect(html).toContain('glass-card-strong');
   });
 
   it('GameplayMenuDock 渲染名将试炼泊位按钮：Lv.9 禁用、Lv.10 可用（外层主界面容器可达）', () => {

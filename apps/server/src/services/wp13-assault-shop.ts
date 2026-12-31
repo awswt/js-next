@@ -3,6 +3,7 @@ import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   Wp13AssaultShopBuyResponseSchema,
+  Wp13AssaultShopItemsSeedSchema,
   arenaSeasonKey,
   buildAssaultShopItemViews,
   canonicalizeHeroGid,
@@ -50,8 +51,8 @@ async function loadShopRows(ctx: AppContext): Promise<AssaultShopSourceRow[]> {
   let cached = seedRowsCache.get(chosen);
   if (!cached) {
     cached = readFile(chosen, 'utf8').then((raw) => {
-      const parsed = JSON.parse(raw) as { rows?: AssaultShopSourceRow[] } | AssaultShopSourceRow[];
-      return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
+      const parsed = Wp13AssaultShopItemsSeedSchema.parse(JSON.parse(raw) as unknown);
+      return Array.isArray(parsed) ? parsed : parsed.rows;
     });
     seedRowsCache.set(chosen, cached);
   }

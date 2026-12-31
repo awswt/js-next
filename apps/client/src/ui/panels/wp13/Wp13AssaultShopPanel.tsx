@@ -3,6 +3,7 @@ import { ShoppingBag, Sparkles } from 'lucide-react';
 import type { Wp13AssaultShopStateResponse, Wp13AssaultShopItemView } from '@js/shared';
 import { formatNumber, formatReward } from '../../../lib/format';
 import { wp13Api } from '../../../net/wp13-api';
+import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
 import { makeRequestId } from '../wp15/Wp15Shared';
@@ -65,6 +66,8 @@ export function Wp13AssaultShopPanel({ initialData }: { initialData?: Wp13Assaul
       });
       // 购买后以服务端最新状态为准重拉，统一刷新积分、已购次数、售罄与等级锁定。
       await load();
+      // 发奖会新增武将/货币；同步玩家快照，避免 HUD/武将列表残留旧值。
+      void usePlayerStore.getState().fetchState({ silent: true });
     } catch (err) {
       pushToast({
         tone: 'error',
@@ -123,7 +126,8 @@ export function Wp13AssaultShopPanel({ initialData }: { initialData?: Wp13Assaul
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {(activeGroup?.items ?? []).map((item) => {
-          const disabled = busyId !== null || item.soldOut || item.levelLocked || data.assaultScore < item.costAssaultScore * buyCount;
+          const limitBlocks = item.remaining !== null && item.remaining < buyCount;
+          const disabled = busyId !== null || item.soldOut || item.levelLocked || limitBlocks || data.assaultScore < item.costAssaultScore * buyCount;
           return (
             <div key={item.id} className={WP13_SUBCARD + ' flex flex-col gap-2'} data-testid={'assault-shop-item-' + item.id}>
               <div className="flex items-center justify-between text-xs text-mist-300">
@@ -134,6 +138,7 @@ export function Wp13AssaultShopPanel({ initialData }: { initialData?: Wp13Assaul
               <div className="text-xs text-mist-400">
                 {item.levelLocked ? <span className="text-cinnabar-400">需要等级 {item.reqLevel}</span> : '等级要求 ' + item.reqLevel}
                 {' · '}单价 {formatNumber(item.costAssaultScore)}
+                {buyCount > 1 ? ' · 总价 ' + formatNumber(item.costAssaultScore * buyCount) : ''}
               </div>
               <SealButton
                 variant="primary"
@@ -142,7 +147,7 @@ export function Wp13AssaultShopPanel({ initialData }: { initialData?: Wp13Assaul
                 data-testid={'assault-shop-buy-' + item.id}
                 onClick={() => void onBuy(item)}
               >
-                {item.soldOut ? '已售罄' : item.levelLocked ? '等级不足' : '兑换×' + buyCount}
+                {item.soldOut ? '已售罄' : item.levelLocked ? '等级不足' : limitBlocks ? '限购不足' : '兑换×' + buyCount}
               </SealButton>
             </div>
           );

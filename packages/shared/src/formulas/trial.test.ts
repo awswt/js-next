@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { evalTrialFormula, resolveServerOpenTrialExp, resolveTrialBonus, trialServerOpenRefreshDay } from './trial.js';
+import { evalTrialFormula, resolveServerOpenTrialExp, resolveTrialBonus, resolveTrialEnemyUnitHp, trialServerOpenRefreshDay } from './trial.js';
 
 const seed = JSON.parse(readFileSync(path.resolve(process.cwd(), '../../data/tables/seed/trial.json'), 'utf8')) as { bonusLevels: Parameters<typeof resolveTrialBonus>[0][]; serverOpenAwards: { day: number; exp: number }[] };
 
@@ -34,6 +34,13 @@ describe('trial formula', () => {
     expect(rMoney).toMatchObject({ exp: 20, money: 3700, enchantpick: 0, gold: 0 }); // ref: money_amount=100*l+3600 at l=1
     const rGold = resolveTrialBonus(row, (() => { let i = 0; return () => [0.999, 0][i++] ?? 0; })());
     expect(rGold).toMatchObject({ exp: 20, gold: 5, enchantpick: 0 }); // ref: fruit_amount='5'..fruit_amount_max='15'
+  });
+
+  it('scales damaged trial enemy HP by remaining soldiers without inflating maxHp', () => {
+    expect(resolveTrialEnemyUnitHp(1000, 200, 200)).toEqual({ maxHp: 1000, hp: 1000 }); // 满编
+    expect(resolveTrialEnemyUnitHp(1000, 200, 100)).toEqual({ maxHp: 1000, hp: 500 }); // 半编=半血，上限仍为 1000
+    expect(resolveTrialEnemyUnitHp(1000, 200, 1)).toEqual({ maxHp: 1000, hp: 5 }); // 残兵至少保留 1 点比例血量
+    expect(resolveTrialEnemyUnitHp(1000, 0, 10)).toEqual({ maxHp: 1000, hp: 1000 }); // 缺损兵下限保护
   });
 
   it('resolves server open trial exp literals and 05:00 day count', () => {

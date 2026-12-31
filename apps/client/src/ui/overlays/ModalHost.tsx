@@ -187,7 +187,6 @@ const FULLSCREEN_TYPES: ReadonlyArray<HostModalEntry['type']> = [
   'wp13',
   'premium-quests',
   'orange-fairy',
-  'trial',
   'god-list',
   'world-map',
   'convoy',

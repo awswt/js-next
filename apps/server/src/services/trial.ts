@@ -22,6 +22,7 @@ import {
   evalTrialFormula,
   resolveServerOpenTrialExp,
   resolveTrialBonus,
+  resolveTrialEnemyUnitHp,
   resolveTreasureReward,
   rewardGrantToReward,
   simulateBattle,
@@ -358,6 +359,8 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
     );
     const bonusLevel = Math.min(TRIAL_CHEST_COUNT, p.curLevel);
     const bossId = p.bossId || 125; // ref: campaigns 125 晋级挑战 (task list §4.1 campaigns[2])
+    const qualified = p.serverOpenAwardDays.includes(openDay);
+    const claimed = Boolean(claimRows[0]);
     return {
       curLevel: p.curLevel,
       trialRank: p.trialRank,
@@ -372,7 +375,9 @@ export async function getTrialState(deps: TrialServiceDeps, playerId: string, no
           ? {
               day: openDay,
               exp,
-              claimable: p.serverOpenAwardDays.includes(openDay) && !claimRows[0],
+              claimable: qualified && !claimed,
+              qualified,
+              claimed,
             }
           : null,
     };
@@ -548,11 +553,10 @@ async function runBattleForStage(
   for (let i = 0; i < enemiesSpec.length; i++) {
     const spec = enemiesSpec[i]!;
     const u = aliveUnits[i]!;
-    // 以满编兵力对应的血量上限 fullHp 计算兵力残存量对应的剩余血量
-    const fullHp = Math.round((u.maxHp * spec.full) / spec.prev);
-    u.maxHp = fullHp;
-    const hp = Math.max(1, Math.round(fullHp * (spec.prev / spec.full)));
-    u.initialHp = hp;
+    // 满编兵力对应基准血量上限；残兵按 remaining/full 折算进场血量，不能反向放大 maxHp。
+    const scaled = resolveTrialEnemyUnitHp(u.maxHp, spec.full, spec.prev);
+    u.maxHp = scaled.maxHp;
+    u.initialHp = scaled.hp;
     soldierScaleById.set(u.id, { location: spec.location, full: spec.full, prev: spec.prev });
   }
   const battleReport = simulateBattle({

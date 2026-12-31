@@ -7,6 +7,7 @@ import {
   HERO_TREASURE_GEM_SLOT_BASE_MAX,
   HERO_TREASURE_HERO_TOKEN,
   HERO_TREASURE_TREASURE_TYPE,
+  HeroShopsSeedSchema,
   decodeHeroTreasureShopRow,
   heroTreasureServerOpenDays,
   resolveHeroTreasureAvailability,
@@ -55,46 +56,78 @@ function num(row: RawRow | undefined, key: string, fallback = 0): number {
 }
 
 const shopRowsCache = new Map<string, Promise<readonly HeroTreasureShopRow[]>>();
-const gemNameCache = new Map<string, Promise<ReadonlyMap<number, string>>>();
+const gemNameCache = new Map<string, Promise<GemNameMeta>>();
+
+interface GemNameMeta {
+  typeNames: ReadonlyMap<number, string>;
+  socketNames: ReadonlyMap<number, string>;
+  templateNames: ReadonlyMap<number, string>;
+}
 
 function loadHeroShopRows(tablesDir: string): Promise<readonly HeroTreasureShopRow[]> {
   const key = path.resolve(tablesDir, 'wp13-guild-nation.json');
   let cached = shopRowsCache.get(key);
   if (!cached) {
     cached = (async () => {
-      const raw = JSON.parse(await readFile(key, 'utf8')) as { tables?: { hero_shops?: Record<string, unknown>[] } };
-      const decoded = (raw.tables?.hero_shops ?? []).map(decodeHeroTreasureShopRow).sort((a, b) => a.id - b.id);
-      return decoded.length === HERO_TREASURE_EXPECTED_COUNT ? decoded : decoded.slice(0, HERO_TREASURE_EXPECTED_COUNT);
+      const raw = JSON.parse(await readFile(key, 'utf8')) as { tables?: { hero_shops?: unknown } };
+      const decoded = HeroShopsSeedSchema.parse(raw.tables?.hero_shops)
+        .map(decodeHeroTreasureShopRow)
+        .sort((a, b) => a.id - b.id);
+      if (decoded.length !== HERO_TREASURE_EXPECTED_COUNT) {
+        throw new Error(`hero_shops 行数异常: ${decoded.length}`);
+      }
+      return decoded;
     })();
     shopRowsCache.set(key, cached);
   }
   return cached;
 }
 
-function loadGemNames(tablesDir: string): Promise<ReadonlyMap<number, string>> {
+function loadGemNames(tablesDir: string): Promise<GemNameMeta> {
   const key = path.resolve(tablesDir, 'wp10-equipment-tech.json');
   let cached = gemNameCache.get(key);
   if (!cached) {
     cached = (async () => {
       const raw = JSON.parse(await readFile(key, 'utf8')) as {
         tables?: {
+          gem_types?: Array<{ id: number; name?: string }>;
+          gem_sockets?: Array<{ socket?: number; name?: string }>;
           gem_templates?: Array<{ id: number; idproperty1?: number }>;
           gem_propertys?: Array<{ id: number; name?: string }>;
         };
       };
       const props = new Map((raw.tables?.gem_propertys ?? []).map((p) => [p.id, p.name ?? '']));
-      const out = new Map<number, string>();
+      const templateNames = new Map<number, string>();
       for (const t of raw.tables?.gem_templates ?? []) {
         const prop = t.idproperty1 ? props.get(t.idproperty1) : '';
-        out.set(t.id, prop ? `${prop}宝石` : `宝石 ${t.id}`);
+        templateNames.set(t.id, prop ? `${prop}宝石` : `宝石 ${t.id}`);
       }
-      return out;
+      const socketNames = new Map((raw.tables?.gem_sockets ?? []).map((s) => [s.socket ?? 0, s.name ?? '']));
+      if (!socketNames.has(0)) socketNames.set(0, '太一'); // ref: gem_sockets.json 缺省 socket=0 行名称为太一
+      return {
+        typeNames: new Map((raw.tables?.gem_types ?? []).map((t) => [t.id, t.name ?? ''])),
+        socketNames,
+        templateNames,
+      };
     })();
     gemNameCache.set(key, cached);
   }
   return cached;
 }
 
+/** ref: Gem.cs:26 gem.name = gem_type.name + gem_socket.name + '宝石'；param0 低字节=gem_type、高字节=socket_type。 */
+function heroTreasureGemLabel(row: { param0: number; param1: number }, names: GemNameMeta): string {
+  const typeName = names.typeNames.get(row.param0 & 0xff);
+  const socketName = names.socketNames.get((row.param0 >>> 8) & 0xff);
+  if (typeName && socketName) return `${typeName}${socketName}宝石`;
+  return names.templateNames.get(row.param1) ?? `宝石 ${row.param1}`;
+}
+
+/**
+ * 英雄帖（hero_token）产出说明（PARITY-F04 §4.3.4 / §七）：
+ * 当前 wp13 跨服争霸 / 竞猜 / 神赐奖励与 seed 均无内置 hero_token 产出，本模块只负责消费；
+ * 由 LiveOps 通过 POST /api/v1/admin/grant 发放 { type:'CURRENCY', currencyId:'hero_token', amount:n } 补足。
+ */
 interface PlayerSnapshot {
   heroToken: number;
   gemSlotUsed: number;
@@ -143,7 +176,7 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
   };
 }
 
-function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, rewardNames: ReadonlyMap<number, string>): HeroTreasureState {
+function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, gemNames: GemNameMeta): HeroTreasureState {
   const items: HeroTreasureItem[] = rows.map((row) => {
     const avail = resolveHeroTreasureAvailability(row, {
       craftMatch: snap.craftMatch,
@@ -174,7 +207,7 @@ function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, 
       purchased,
       affordable,
       slotAvailable,
-      rewardLabel: rewardNames.get(row.param1) ?? `宝石 ${row.param1}`,
+      rewardLabel: heroTreasureGemLabel(row, gemNames),
       state,
     };
   });
@@ -191,11 +224,11 @@ export async function getHeroTreasureState(ctx: AppContext, playerId: string): P
   await ensureHeroTreasureSchema(ctx.db);
   await ensureWp10Schema(ctx.db);
   await ensureCraftRuntimeSchema(ctx.db);
-  const [rows, rewardNames] = await Promise.all([loadHeroShopRows(ctx.tables.dir), loadGemNames(ctx.tables.dir)]);
+  const [rows, gemNames] = await Promise.all([loadHeroShopRows(ctx.tables.dir), loadGemNames(ctx.tables.dir)]);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const snap = await readSnapshot(tx, ctx, repos, playerId);
-    return buildState(rows, snap, rewardNames);
+    return buildState(rows, snap, gemNames);
   });
 }
 
@@ -211,7 +244,7 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
   await ensureHeroTreasureSchema(ctx.db);
   await ensureWp10Schema(ctx.db);
   await ensureCraftRuntimeSchema(ctx.db);
-  const [rows, rewardNames] = await Promise.all([loadHeroShopRows(ctx.tables.dir), loadGemNames(ctx.tables.dir)]);
+  const [rows, gemNames] = await Promise.all([loadHeroShopRows(ctx.tables.dir), loadGemNames(ctx.tables.dir)]);
   const row = rows.find((r) => r.id === input.id);
   if (!row || row.treasureType !== HERO_TREASURE_TREASURE_TYPE) throw appError('VALIDATION_ERROR', '商品不存在');
 
@@ -243,7 +276,7 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
       id: randomUUID(),
       playerId,
       templateId: row.param1,
-      name: rewardNames.get(row.param1) ?? `宝石 ${row.param1}`,
+      name: heroTreasureGemLabel(row, gemNames),
       quality: row.quality,
       level: 1,
       exp: 0,
@@ -260,6 +293,6 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
     );
     const nextSnap = await readSnapshot(tx, ctx, repos, playerId);
     const rewards: Reward[] = [{ type: 'CURRENCY', currencyId: 'instance:gem', currencyLabel: gemRow.name, amount: 1 }];
-    return { operate: 'OK', id: row.id, cost: decision.cost, rewards, state: buildState(rows, nextSnap, rewardNames) };
+    return { operate: 'OK', id: row.id, cost: decision.cost, rewards, state: buildState(rows, nextSnap, gemNames) };
   });
 }
