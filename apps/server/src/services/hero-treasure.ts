@@ -12,7 +12,9 @@ import {
   heroTreasureServerOpenDays,
   resolveHeroTreasureAvailability,
   resolveHeroTreasureBuy,
+  resolveHeroTreasureGemLabel,
   type HeroTreasureBuyRequest,
+  type HeroTreasureGemNameMeta,
   type HeroTreasureItem,
   type HeroTreasureShopRow,
   type HeroTreasureState,
@@ -56,13 +58,7 @@ function num(row: RawRow | undefined, key: string, fallback = 0): number {
 }
 
 const shopRowsCache = new Map<string, Promise<readonly HeroTreasureShopRow[]>>();
-const gemNameCache = new Map<string, Promise<GemNameMeta>>();
-
-interface GemNameMeta {
-  typeNames: ReadonlyMap<number, string>;
-  socketNames: ReadonlyMap<number, string>;
-  templateNames: ReadonlyMap<number, string>;
-}
+const gemNameCache = new Map<string, Promise<HeroTreasureGemNameMeta>>();
 
 function loadHeroShopRows(tablesDir: string): Promise<readonly HeroTreasureShopRow[]> {
   const key = path.resolve(tablesDir, 'wp13-guild-nation.json');
@@ -77,13 +73,16 @@ function loadHeroShopRows(tablesDir: string): Promise<readonly HeroTreasureShopR
         throw new Error(`hero_shops 行数异常: ${decoded.length}`);
       }
       return decoded;
-    })();
+    })().catch((err) => {
+      shopRowsCache.delete(key);
+      throw err;
+    });
     shopRowsCache.set(key, cached);
   }
   return cached;
 }
 
-function loadGemNames(tablesDir: string): Promise<GemNameMeta> {
+function loadGemNames(tablesDir: string): Promise<HeroTreasureGemNameMeta> {
   const key = path.resolve(tablesDir, 'wp10-equipment-tech.json');
   let cached = gemNameCache.get(key);
   if (!cached) {
@@ -109,18 +108,13 @@ function loadGemNames(tablesDir: string): Promise<GemNameMeta> {
         socketNames,
         templateNames,
       };
-    })();
+    })().catch((err) => {
+      gemNameCache.delete(key);
+      throw err;
+    });
     gemNameCache.set(key, cached);
   }
   return cached;
-}
-
-/** ref: Gem.cs:26 gem.name = gem_type.name + gem_socket.name + '宝石'；param0 低字节=gem_type、高字节=socket_type。 */
-function heroTreasureGemLabel(row: { param0: number; param1: number }, names: GemNameMeta): string {
-  const typeName = names.typeNames.get(row.param0 & 0xff);
-  const socketName = names.socketNames.get((row.param0 >>> 8) & 0xff);
-  if (typeName && socketName) return `${typeName}${socketName}宝石`;
-  return names.templateNames.get(row.param1) ?? `宝石 ${row.param1}`;
 }
 
 /**
@@ -176,7 +170,7 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
   };
 }
 
-function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, gemNames: GemNameMeta): HeroTreasureState {
+function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, gemNames: HeroTreasureGemNameMeta): HeroTreasureState {
   const items: HeroTreasureItem[] = rows.map((row) => {
     const avail = resolveHeroTreasureAvailability(row, {
       craftMatch: snap.craftMatch,
@@ -207,7 +201,7 @@ function buildState(rows: readonly HeroTreasureShopRow[], snap: PlayerSnapshot, 
       purchased,
       affordable,
       slotAvailable,
-      rewardLabel: heroTreasureGemLabel(row, gemNames),
+      rewardLabel: resolveHeroTreasureGemLabel(row, gemNames),
       state,
     };
   });
@@ -225,11 +219,13 @@ export async function getHeroTreasureState(ctx: AppContext, playerId: string): P
   await ensureWp10Schema(ctx.db);
   await ensureCraftRuntimeSchema(ctx.db);
   const [rows, gemNames] = await Promise.all([loadHeroShopRows(ctx.tables.dir), loadGemNames(ctx.tables.dir)]);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepositories(tx);
-    const snap = await readSnapshot(tx, ctx, repos, playerId);
-    return buildState(rows, snap, gemNames);
-  });
+  // GET 只读投影：直接走 ctx.db.db 纯读，不开事务、不锁玩家行、不写任何表。
+  const exec = ctx.db.db;
+  const repos = createRepositories(exec);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const snap = await readSnapshot(exec, ctx, repos, playerId);
+  return buildState(rows, snap, gemNames);
 }
 
 export interface HeroTreasureBuyResponse {
@@ -250,7 +246,18 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
 
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    await repos.players.findByIdForUpdate(playerId);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (input.requestId) {
+      const prior = await dbQuery(
+        tx,
+        'SELECT response_json FROM p9_wp13_hero_treasure_requests WHERE player_id = ? AND request_id = ?',
+        [playerId, input.requestId],
+      );
+      if (prior[0]?.response_json) {
+        return JSON.parse(String(prior[0].response_json)) as HeroTreasureBuyResponse;
+      }
+    }
     const snap = await readSnapshot(tx, ctx, repos, playerId);
     const purchased = snap.purchasedIds.has(row.id);
     const avail = resolveHeroTreasureAvailability(row, {
@@ -276,7 +283,7 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
       id: randomUUID(),
       playerId,
       templateId: row.param1,
-      name: heroTreasureGemLabel(row, gemNames),
+      name: resolveHeroTreasureGemLabel(row, gemNames),
       quality: row.quality,
       level: 1,
       exp: 0,
@@ -293,6 +300,22 @@ export async function buyHeroTreasure(ctx: AppContext, playerId: string, input: 
     );
     const nextSnap = await readSnapshot(tx, ctx, repos, playerId);
     const rewards: Reward[] = [{ type: 'CURRENCY', currencyId: 'instance:gem', currencyLabel: gemRow.name, amount: 1 }];
-    return { operate: 'OK', id: row.id, cost: decision.cost, rewards, state: buildState(rows, nextSnap, gemNames) };
+    const response: HeroTreasureBuyResponse = {
+      operate: 'OK',
+      id: row.id,
+      cost: decision.cost,
+      rewards,
+      state: buildState(rows, nextSnap, gemNames),
+    };
+    if (input.requestId) {
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_hero_treasure_requests (player_id, request_id, response_json, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (player_id, request_id) DO NOTHING`,
+        [playerId, input.requestId, JSON.stringify(response), nowMs],
+      );
+    }
+    return response;
   });
 }

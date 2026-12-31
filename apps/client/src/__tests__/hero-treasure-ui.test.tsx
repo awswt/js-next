@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeroTreasureState } from '@js/shared';
 import { HeroTreasurePanel } from '../ui/panels/wp13/HeroTreasurePanel';
+import { usePlayerStore } from '../stores/player-store';
 
 const mocks = vi.hoisted(() => ({
   state: vi.fn(),
@@ -14,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../net/hero-treasure-api', () => ({
   heroTreasureApi: { state: mocks.state, buy: mocks.buy },
+}));
+vi.mock('../ui/panels/wp15/Wp15Shared', () => ({
+  makeRequestId: (prefix = 'wp7') => `${prefix}-test`,
 }));
 
 function makeState(overrides: Partial<HeroTreasureState> = {}): HeroTreasureState {
@@ -74,8 +78,9 @@ describe('HeroTreasurePanel 真实渲染交互', () => {
     expect(container.querySelector('[data-testid="hero-treasure-item-2"]')?.getAttribute('data-state')).toBe('LOCKED_CRAFT');
   });
 
-  it('点击兑换调用 buy(1) 并刷新为已购、扣减英雄帖；失败展示服务端文案', async () => {
+  it('点击兑换调用 buy(1, requestId) 并刷新为已购、扣减英雄帖与全局玩家快照；失败展示服务端文案', async () => {
     mocks.state.mockResolvedValueOnce(makeState());
+    const fetchSpy = vi.spyOn(usePlayerStore.getState(), 'fetchState').mockResolvedValue(true);
     const afterBuy = makeState({
       heroToken: 1,
       items: [
@@ -91,9 +96,12 @@ describe('HeroTreasurePanel 真实渲染交互', () => {
     const btn1 = container.querySelector('[data-testid="hero-treasure-item-1"] button') as HTMLButtonElement;
     await act(async () => {
       btn1.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(mocks.buy).toHaveBeenCalledWith(1);
+    expect(mocks.buy).toHaveBeenCalledWith(1, 'hero_treasure_buy-test');
     expect(mocks.buy).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledWith({ silent: true }));
+    fetchSpy.mockRestore();
     expect(container.querySelector('[data-testid="hero-treasure-token-count"]')?.textContent).toBe('1'); // ref: 购买后 2-1=1
     expect((container.querySelector('[data-testid="hero-treasure-item-1"] button') as HTMLButtonElement).disabled).toBe(true);
     expect(container.querySelector('[data-testid="hero-treasure-notice"]')?.textContent).toContain('五行归元宝石'); // ref: rewards.currencyLabel

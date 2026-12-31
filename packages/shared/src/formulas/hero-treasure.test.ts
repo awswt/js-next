@@ -3,10 +3,10 @@ import {
   HERO_TREASURE_EXPECTED_COUNT,
   decodeHeroTreasureShopRow,
   heroTreasureGetDays,
-  heroTreasureReward,
   heroTreasureServerOpenDays,
   resolveHeroTreasureAvailability,
   resolveHeroTreasureBuy,
+  resolveHeroTreasureGemLabel,
 } from './hero-treasure.js';
 
 describe('hero-treasure 共享公式', () => {
@@ -49,6 +49,13 @@ describe('hero-treasure 共享公式', () => {
     expect(resolveHeroTreasureBuy(row, { heroToken: 2, gemSlotUsed: 16, gemSlotMax: 16, purchased: false })).toMatchObject({ ok: false, errorCode: 'CONFLICT', messageId: 21068 });
     expect(resolveHeroTreasureBuy(row, { heroToken: 2, gemSlotUsed: 1, gemSlotMax: 16, purchased: true })).toMatchObject({ ok: false, errorCode: 'CONFLICT' });
     expect(resolveHeroTreasureBuy(row, { heroToken: 1, gemSlotUsed: 15, gemSlotMax: 16, purchased: false })).toEqual({ ok: true, cost: 1 });
-    expect(heroTreasureReward(row)).toEqual({ type: 'CURRENCY', currencyId: 'instance:gem', currencyLabel: '宝石', amount: 1 });
+    const gemNames = {
+      typeNames: new Map([[7, '煌彩']]),
+      socketNames: new Map([[0, '太一'], [1, '两仪']]),
+      templateNames: new Map([[43, '攻击宝石']]),
+    };
+    expect(resolveHeroTreasureGemLabel({ param0: 7, param1: 43 }, gemNames)).toBe('煌彩太一宝石');
+    expect(resolveHeroTreasureGemLabel({ param0: 263, param1: 43 }, gemNames)).toBe('煌彩两仪宝石');
+    expect(resolveHeroTreasureGemLabel({ param0: 999, param1: 43 }, gemNames)).toBe('攻击宝石');
   });
 });

@@ -50,10 +50,15 @@ async function loadShopRows(ctx: AppContext): Promise<AssaultShopSourceRow[]> {
   }
   let cached = seedRowsCache.get(chosen);
   if (!cached) {
-    cached = readFile(chosen, 'utf8').then((raw) => {
-      const parsed = Wp13AssaultShopItemsSeedSchema.parse(JSON.parse(raw) as unknown);
-      return Array.isArray(parsed) ? parsed : parsed.rows;
-    });
+    cached = readFile(chosen, 'utf8')
+      .then((raw) => {
+        const parsed = Wp13AssaultShopItemsSeedSchema.parse(JSON.parse(raw) as unknown);
+        return Array.isArray(parsed) ? parsed : parsed.rows;
+      })
+      .catch((err) => {
+        seedRowsCache.delete(chosen);
+        throw err;
+      });
     seedRowsCache.set(chosen, cached);
   }
   return cached;
@@ -98,10 +103,15 @@ function windowEndsAt(nowMs: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0);
 }
 
-function previewReward(row: { treasureType: number; param0: number; param1: number }): Reward {
+function heroLabel(ctx: AppContext, templateId: number): string {
+  const gid = canonicalizeHeroGid(templateId);
+  return ctx.tables.heroesById.get(`hero_gen_${gid}`)?.name ?? `武将${templateId}`;
+}
+
+function previewReward(ctx: AppContext, row: { treasureType: number; param0: number; param1: number }): Reward {
   if (row.treasureType === 0) {
     const gid = canonicalizeHeroGid(row.param0);
-    return { type: 'CURRENCY', amount: row.param1, currencyId: `hero:hero_gen_${gid}`, currencyLabel: `武将${gid}` };
+    return { type: 'CURRENCY', amount: row.param1, currencyId: `hero:hero_gen_${gid}`, currencyLabel: heroLabel(ctx, row.param0) };
   }
   const resolved = resolveTreasureReward(row.treasureType, Math.max(1, row.param1), row.param0 || undefined);
   if (resolved.ok) return rewardGrantToReward(resolved.grant);
@@ -163,6 +173,34 @@ async function syncShopWallet(
   return { cumulativeScore: profile.score, shopScore: nextShop, windowKey };
 }
 
+/** GET 只读投影：与 syncShopWallet 同口径计算积分钱包，但不建行、不落库、不锁玩家行。 */
+async function readShopWallet(
+  exec: DbExecutor,
+  playerId: string,
+  seasonKey: string,
+  groupId: number,
+): Promise<{ cumulativeScore: number; shopScore: number; windowKey: string }> {
+  const scoreRows = await q(
+    exec,
+    'SELECT score FROM p9_wp13_assault_profiles WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  const cumulativeScore = Math.max(0, Math.floor(num(scoreRows[0], 'score', 0)));
+  const existing = await q(
+    exec,
+    'SELECT shop_score, period_score FROM p9_wp13_assault_shop_state WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  const windowKey = `${seasonKey}:g${groupId}`;
+  if (existing.length === 0) {
+    return { cumulativeScore, shopScore: cumulativeScore, windowKey };
+  }
+  const prevPeriod = Math.max(0, Math.floor(num(existing[0], 'period_score', 0)));
+  const prevShop = Math.max(0, Math.floor(num(existing[0], 'shop_score', 0)));
+  const delta = Math.max(0, cumulativeScore - prevPeriod);
+  return { cumulativeScore, shopScore: prevShop + delta, windowKey };
+}
+
 export async function getAssaultShopState(
   ctx: AppContext,
   playerId: string,
@@ -173,36 +211,35 @@ export async function getAssaultShopState(
   const rows = await loadShopRows(ctx);
   const groupId = resolveCurrentAssaultShopId(rows, options.assaultShopId);
   const seasonKey = arenaSeasonKey(now);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepositories(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const wallet = await syncShopWallet(tx, playerId, seasonKey, groupId, now);
-    const purch = await q(
-      tx,
-      `SELECT item_row_id, buy_count FROM p9_wp13_assault_shop_purchases
-       WHERE player_id = ? AND window_key = ? AND group_id = ?`,
-      [playerId, wallet.windowKey, groupId],
-    );
-    const boughtMap = new Map<number, number>();
-    for (const r of purch) boughtMap.set(Math.floor(num(r, 'item_row_id')), Math.max(0, Math.floor(num(r, 'buy_count'))));
-    const rawGroups = buildAssaultShopItemViews(rows, {
-      assaultShopId: groupId,
-      currentLevel: player.level,
-      currentScore: wallet.shopScore,
-      boughtById: boughtMap,
-    });
-    return {
-      windowKey: wallet.windowKey,
-      windowEndsAt: windowEndsAt(now),
-      assaultScore: wallet.shopScore,
-      score: wallet.cumulativeScore,
-      groups: rawGroups.map((g) => ({
-        quality: g.quality,
-        items: g.items.map((it) => ({ ...it, rewardPreview: previewReward(it) })),
-      })),
-    };
+  const exec = ctx.db.db;
+  const repos = createRepositories(exec);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const wallet = await readShopWallet(exec, playerId, seasonKey, groupId);
+  const purch = await q(
+    exec,
+    `SELECT item_row_id, buy_count FROM p9_wp13_assault_shop_purchases
+     WHERE player_id = ? AND window_key = ? AND group_id = ?`,
+    [playerId, wallet.windowKey, groupId],
+  );
+  const boughtMap = new Map<number, number>();
+  for (const r of purch) boughtMap.set(Math.floor(num(r, 'item_row_id')), Math.max(0, Math.floor(num(r, 'buy_count'))));
+  const rawGroups = buildAssaultShopItemViews(rows, {
+    assaultShopId: groupId,
+    currentLevel: player.level,
+    currentScore: wallet.shopScore,
+    boughtById: boughtMap,
   });
+  return {
+    windowKey: wallet.windowKey,
+    windowEndsAt: windowEndsAt(now),
+    assaultScore: wallet.shopScore,
+    score: wallet.cumulativeScore,
+    groups: rawGroups.map((g) => ({
+      quality: g.quality,
+      items: g.items.map((it) => ({ ...it, rewardPreview: previewReward(ctx, it) })),
+    })),
+  };
 }
 
 export async function buyAssaultShopItem(
@@ -252,6 +289,14 @@ export async function buyAssaultShopItem(
       throw new AppError('PREREQUISITE_NOT_MET', check.message, 403);
     }
 
+    // 先校验奖励映射可解析，再扣积分/记限购，避免校验失败前已落库产生脏扣分。
+    const totalAmount = check.item.param1 * body.count;
+    if (check.item.treasureType !== 0) {
+      const probe = resolveTreasureReward(check.item.treasureType, totalAmount, check.item.param0 || undefined);
+      if (!probe.ok) throw appError('SHOP_ITEM_UNAVAILABLE', probe.reason);
+    }
+    const label = check.item.treasureType === 0 ? heroLabel(ctx, check.item.param0) : '';
+
     const nextShopScore = wallet.shopScore - check.totalCost;
     await q(
       tx,
@@ -270,9 +315,7 @@ export async function buyAssaultShopItem(
     );
 
     const rewards: Reward[] = [];
-    const totalAmount = check.item.param1 * body.count;
     if (check.item.treasureType === 0) {
-      const label = `强袭武将 ${check.item.param0}`;
       const granted = await grantPremiumGeneralAward(repos, ctx.tables, playerId, {
         templateId: check.item.param0,
         label,

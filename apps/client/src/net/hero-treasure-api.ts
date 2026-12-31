@@ -22,14 +22,14 @@ export const heroTreasureApi = {
   state(signal?: AbortSignal): Promise<HeroTreasureState> {
     return apiRequest('/wp13/hero-treasure/state', { method: 'GET', schema: HeroTreasureStateSchema, signal });
   },
-  buy(id: number): Promise<HeroTreasureBuyResponse> {
+  buy(id: number, requestId?: string): Promise<HeroTreasureBuyResponse> {
     return apiRequest('/wp13/hero-treasure/buy', {
       method: 'POST',
-      body: { id },
+      body: requestId ? { id, requestId } : { id },
       schema: HeroTreasureBuyResponseSchema,
     });
   },
 };
 
 export const heroTreasureState = () => heroTreasureApi.state();
-export const buyHeroTreasure = (id: number) => heroTreasureApi.buy(id);
+export const buyHeroTreasure = (id: number, requestId?: string) => heroTreasureApi.buy(id, requestId);

@@ -175,6 +175,18 @@ export interface ServerOpenTrialAwardRow {
   exp: number;
 }
 
+/** BOSS 试炼胜利后试炼段位提升量（客户端不可见 trial_rank 计算来源，按每次晋级 1 级，inferred 待抓包确认）。 */
+export const TRIAL_BOSS_RANK_PROMOTION = 1;
+
+/**
+ * 单次试炼战斗胜利 / BOSS 试炼胜利的经验结算公式。
+ * ref: services/trial.ts 试炼战斗经验 = floor(trial_battle_bonuss.exp / 10)（l = 当前层，上限 5）。
+ */
+export function resolveTrialClearExp(levelVar: number): number {
+  const l = Math.max(1, Math.min(5, Math.floor(levelVar)));
+  return Math.max(1, Math.round(Math.floor(evalTrialFormula('4*l*5*l', l)) / 10));
+}
+
 /**
  * 试炼敌军按剩余兵力折算进场血量（texts 428「战斗后兵力保留不会回复」）。
  * 满编上限保持基准满编血量，当前血量按 remaining/full 比例计算，禁止反过来放大血量上限。

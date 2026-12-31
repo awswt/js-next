@@ -286,6 +286,10 @@ export const TrialBossBattleResponseSchema = z.object({
   iswin: z.boolean(),
   report: BattleReportSchema,
   cooldown: z.number().int(),
+  /** BOSS 胜利后晋级后的试炼段位（trial_rank）。 */
+  trialRank: z.number().int().min(0),
+  /** BOSS 胜利发放的试炼奖励（失败为空数组）。 */
+  rewards: RewardListSchema,
 });
 export type TrialBossBattleResponse = z.infer<typeof TrialBossBattleResponseSchema>;
 

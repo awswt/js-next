@@ -7,7 +7,7 @@
  * - 原版 C# TrialUI.cs / TrialCampaign.cs（行号见各断言紧邻 // ref:）
  * - docs/plans/PARITY-F01-TRIAL-TASK-LIST.md §六 验收硬断言
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
   AuthResponseSchema,
@@ -21,6 +21,8 @@ import {
   applyPlayerExpGain,
 } from '@js/shared';
 import { buildApp } from '../app.js';
+import { createDatabase, migrateDatabase } from '../db/client.js';
+import { claimTrialChest, getTrialCampaign, getTrialState } from '../services/trial.js';
 
 const TEST_SECRET = 'parity-f01-trial-e2e-secret-0123456789abcdef';
 const BASE_NOW = Date.UTC(2026, 11, 30, 2, 0, 0);
@@ -58,11 +60,23 @@ afterEach(async () => {
   apps.clear();
 });
 
+const TEST_DAY_KEY = new Date(BASE_NOW - 21 * 3_600_000).toISOString().slice(0, 10);
+
 async function execSql(
   app: FastifyInstance,
   sql: string,
   args: Array<string | number | null> = [],
 ): Promise<void> {
+  // GET /trial/state 已改为只读投影不再隐式建档案行；测试直接 UPDATE 档案前先确保行存在（与正常写路径首写建行一致）。
+  if (sql.startsWith('UPDATE p9_trial_profiles')) {
+    const playerId = String(args[args.length - 1] ?? '');
+    if (playerId) {
+      await app.context.db.client.execute({
+        sql: 'INSERT INTO p9_trial_profiles (player_id, refresh_date_key, updated_at) VALUES (?, ?, ?) ON CONFLICT (player_id) DO NOTHING',
+        args: [playerId, TEST_DAY_KEY, BASE_NOW],
+      });
+    }
+  }
   await app.context.db.client.execute({ sql, args });
 }
 
@@ -737,7 +751,7 @@ describe('PARITY-F01 名将试炼：快速通关（VIP 门槛/元宝/大体力/�
 });
 
 describe('PARITY-F01 名将试炼：BOSS 试炼', () => {
-  it('未完成五层或段位高于主公等级 5 级时拒绝；击杀后当日不可再战，同请求可重放', async () => {
+  it('未完成五层或段位高于主公等级 5 级时拒绝；击杀后当日不可再战、晋级并发放试炼经验，同请求可重放', async () => {
     const h = await openHarness();
     await strongHeroes(h.app, h.auth.playerId);
     await getState(h);
@@ -770,8 +784,14 @@ describe('PARITY-F01 名将试炼：BOSS 试炼', () => {
       payload: { requestId: 'boss-win' },
     });
     expect(first.statusCode).toBe(200);
-    expect(TrialBossBattleResponseSchema.parse(first.json()).iswin).toBe(true);
-    expect((await getState(h)).boss?.killed).toBe(true);
+    const firstBody = TrialBossBattleResponseSchema.parse(first.json());
+    expect(firstBody.iswin).toBe(true);
+    // BOSS 胜利：试炼段位 +1（inferred 每次晋级 1 级），并发放试炼胜利经验（4*l*5*l/10，l=5 → 50）
+    expect(firstBody.trialRank).toBe(1);
+    expect(firstBody.rewards).toEqual([{ type: 'PLAYER_EXP', amount: 50 }]);
+    const afterWin = await getState(h);
+    expect(afterWin.boss?.killed).toBe(true);
+    expect(afterWin.trialRank).toBe(1);
     const replay = await h.app.inject({
       method: 'POST',
       url: '/api/v1/trial/boss-battle',
@@ -780,6 +800,7 @@ describe('PARITY-F01 名将试炼：BOSS 试炼', () => {
     });
     expect(replay.statusCode).toBe(200);
     expect(replay.json()).toEqual(first.json());
+    expect((await getState(h)).trialRank).toBe(1);
     const again = await h.app.inject({
       method: 'POST',
       url: '/api/v1/trial/boss-battle',
@@ -788,6 +809,106 @@ describe('PARITY-F01 名将试炼：BOSS 试炼', () => {
     });
     expect(again.statusCode).toBe(409);
     expect(errorCode(again.json())).toBe('CONFLICT');
+  });
+});
+
+describe('PARITY-F01 名将试炼：手动跨层与只读投影回归', () => {
+  it('纯手动连续通关 1→5 层：每层清完恢复试炼体力 4，不因体力耗尽卡死', async () => {
+    const h = await openHarness();
+    await strongHeroes(h.app, h.auth.playerId);
+    // 不调用 trialRapid、不改表补体力：仅靠每日 4 点 + 升层恢复完成 5 层共 15 场战斗。
+    for (let layer = 1; layer <= 5; layer += 1) {
+      const before = await getState(h);
+      expect(before.curLevel).toBe(layer);
+      expect(before.stamina).toBe(4);
+      const slot = before.slots[layer - 1]!;
+      const view = await getCampaign(h, slot.campaignId, slot.categoryId);
+      for (const troop of view.troops) {
+        const res = await h.app.inject({
+          method: 'POST',
+          url: '/api/v1/trial/battle',
+          headers: h.headers,
+          payload: {
+            campaignId: slot.campaignId,
+            categoryId: slot.categoryId,
+            idtroop: troop.idtroop,
+            requestId: `manual-${layer}-${troop.idtroop}`,
+          },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(TrialBattleResponseSchema.parse(res.json()).iswin).toBe(true);
+      }
+      const after = await getState(h);
+      expect(after.curLevel).toBe(layer + 1);
+      expect(after.stamina).toBe(4);
+    }
+    const done = await getState(h);
+    expect(done.curLevel).toBe(6);
+    expect(done.boss?.killed).toBe(false);
+  });
+
+  it('GET state / campaign 为无锁只读投影：不开启写事务、不落库档案与敌军状态', async () => {
+    const h = await openHarness();
+    const deps = { db: h.app.context.db, tables: h.app.context.tables, serverOpenTime: h.app.context.serverOpenTime };
+    const txSpy = vi.spyOn(h.app.context.db, 'withTransaction');
+    const state = await getTrialState(deps, h.auth.playerId, BASE_NOW);
+    const slot = state.slots[0]!;
+    const view = await getTrialCampaign(deps, h.auth.playerId, slot.campaignId, slot.categoryId, BASE_NOW);
+    expect(view.troops).toHaveLength(3);
+    expect(txSpy).not.toHaveBeenCalled();
+    txSpy.mockRestore();
+    // HTTP 路由同样不写档案/敌军表（无锁验证在上方服务层直接调用完成，避免把 auth 中间件事务误计为业务锁）
+    await getState(h);
+    const profiles = await queryRows<{ c: number }>(h.app, 'SELECT COUNT(*) AS c FROM p9_trial_profiles WHERE player_id = ?', [h.auth.playerId]);
+    expect(Number(profiles[0]?.c)).toBe(0);
+    const enemies = await queryRows<{ c: number }>(h.app, 'SELECT COUNT(*) AS c FROM p9_trial_enemy_state WHERE player_id = ?', [h.auth.playerId]);
+    expect(Number(enemies[0]?.c)).toBe(0);
+  });
+
+  it('手通后存在未领历史宝箱（chest_got < cur_level - 1）时快速通关拒绝，不扣金币/体力/写流水', async () => {
+    const h = await openHarness();
+    await strongHeroes(h.app, h.auth.playerId);
+    await getState(h);
+    await execSql(h.app, 'UPDATE players SET gold = 1000, vip_level = 4, stamina = 500 WHERE id = ?', [h.auth.playerId]);
+    await execSql(h.app, 'UPDATE p9_trial_profiles SET cur_level = 2, chest_got = 0, stamina = 4 WHERE player_id = ?', [h.auth.playerId]);
+    const res = await h.app.inject({ method: 'POST', url: '/api/v1/trial/rapid', headers: h.headers, payload: { requestId: 'rapid-gap' } });
+    expect(res.statusCode).toBe(400);
+    expect(errorCode(res.json())).toBe('PREREQUISITE_NOT_MET');
+    const rows = await queryRows<{ gold: number; stamina: number }>(h.app, 'SELECT gold, stamina FROM players WHERE id = ?', [h.auth.playerId]);
+    expect(Number(rows[0]?.gold)).toBe(1000);
+    expect(Number(rows[0]?.stamina)).toBe(500);
+    const ledger = await queryRows<{ c: number }>(h.app, 'SELECT COUNT(*) AS c FROM player_consume_ledger WHERE player_id = ?', [h.auth.playerId]);
+    expect(Number(ledger[0]?.c)).toBe(0);
+    const state = await getState(h);
+    expect(state.curLevel).toBe(2);
+    expect(state.chestGot).toBe(0);
+  });
+
+  it('claimTrialChest 对不存在玩家返回 NOT_FOUND 且不建档案行', async () => {
+    const h = await openHarness();
+    const deps = { db: h.app.context.db, tables: h.app.context.tables, serverOpenTime: h.app.context.serverOpenTime };
+    await expect(claimTrialChest(deps, 'ghost-player', 42, BASE_NOW, 'req-ghost')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const rows = await queryRows<{ c: number }>(h.app, 'SELECT COUNT(*) AS c FROM p9_trial_profiles WHERE player_id = ?', ['ghost-player']);
+    expect(Number(rows[0]?.c)).toBe(0);
+  });
+
+  it('新库仅执行 migrateDatabase 即创建 4 张 p9_trial_* 表（SQLite 与 PG 分支同源登记）', async () => {
+    const handle = await createDatabase({ dialect: 'sqlite', url: ':memory:' });
+    try {
+      await migrateDatabase(handle);
+      const res = await handle.client.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'p9_trial_%' ORDER BY name",
+      );
+      const names = (res.rows as unknown as Array<{ name: string }>).map((r) => String(r.name));
+      expect(names).toEqual([
+        'p9_trial_enemy_state',
+        'p9_trial_profiles',
+        'p9_trial_requests',
+        'p9_trial_server_open_claims',
+      ]);
+    } finally {
+      await handle.close();
+    }
   });
 });
 

@@ -154,20 +154,24 @@ describe('PARITY-F01 名将试炼面板', () => {
     expect(hasDisabledAttr(rapidBtn)).toBe(true);
   });
 
-  it('当前层未通关时领箱禁用；VIP<4 快速通关禁用，VIP4 且当前层可通关时启用', () => {
+  it('当前层未通关时领箱禁用；VIP<4 快速通关禁用，VIP4 且历史宝箱已领/当前层可通关时启用', () => {
     // ref: TrialUI.cs:396 仅 chest_got < cur_level - 1 可领箱
     const lockedChest = renderPanel({ state: makeState({ curLevel: 1, chestGot: 0 }), vipLevel: 4 });
     expect(hasDisabledAttr(tagOf(lockedChest, 'trial-chest-button'))).toBe(true);
     expect(hasDisabledAttr(tagOf(lockedChest, 'trial-rapid-button'))).toBe(false);
+    // 快速通关同时结算当前层宝箱并推进层数：chestGot < curLevel - 1 时需先领历史宝箱，避免档位与层数错位
+    const gapChest = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 4 });
+    expect(hasDisabledAttr(tagOf(gapChest, 'trial-chest-button'))).toBe(false);
+    expect(hasDisabledAttr(tagOf(gapChest, 'trial-rapid-button'))).toBe(true);
     // ref: TrialUI.cs:140-165 VIPLEVEL < 4 不显示快速通关
     const lowVip = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 3 });
     expect(hasDisabledAttr(tagOf(lowVip, 'trial-chest-button'))).toBe(false);
     expect(hasDisabledAttr(tagOf(lowVip, 'trial-rapid-button'))).toBe(true);
     // ref: TrialUI.cs:149-158 VIP4 扣 40 元宝、VIP5 免费
-    const vip4 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 4 });
+    const vip4 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 1 }), vipLevel: 4 });
     expect(vip4).toContain('40 元宝');
     expect(hasDisabledAttr(tagOf(vip4, 'trial-rapid-button'))).toBe(false);
-    const vip5 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 0 }), vipLevel: 5 });
+    const vip5 = renderPanel({ state: makeState({ curLevel: 2, chestGot: 1 }), vipLevel: 5 });
     expect(vip5).toContain('快速通关（免费）');
     expect(hasDisabledAttr(tagOf(vip5, 'trial-rapid-button'))).toBe(false);
     const claimed = renderPanel({ state: makeState({ curLevel: 2, chestGot: 2 }), vipLevel: 5 });

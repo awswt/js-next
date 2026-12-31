@@ -11,7 +11,12 @@ export const HERO_TREASURE_ITEM_STATES = [
 export const HeroTreasureItemStateSchema = z.enum(HERO_TREASURE_ITEM_STATES);
 export type HeroTreasureItemState = z.infer<typeof HeroTreasureItemStateSchema>;
 
-export const HeroTreasureBuyRequestSchema = z.object({ id: z.number().int().min(1).max(100) }).strict();
+export const HeroTreasureBuyRequestSchema = z
+  .object({
+    id: z.number().int().min(1).max(100),
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
 export type HeroTreasureBuyRequest = z.infer<typeof HeroTreasureBuyRequestSchema>;
 
 /** 珍宝阁 seed 原始行（wp13-guild-nation.json hero_shops，device 固定 100 行）。 */

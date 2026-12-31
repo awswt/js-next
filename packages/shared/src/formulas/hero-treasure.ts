@@ -163,14 +163,22 @@ export function resolveHeroTreasureBuy(row: HeroTreasureShopRow, input: HeroTrea
   return { ok: true, cost };
 }
 
-export interface HeroTreasureReward {
-  type: 'CURRENCY';
-  currencyId: 'instance:gem';
-  currencyLabel: string;
-  amount: number;
+export interface HeroTreasureGemNameMeta {
+  readonly typeNames: ReadonlyMap<number, string>;
+  readonly socketNames: ReadonlyMap<number, string>;
+  readonly templateNames: ReadonlyMap<number, string>;
 }
 
-/** treasure_type=54（special_gem 特殊宝石），param1 为固定宝石模板 id，发放 1 件实例。 */
-export function heroTreasureReward(row: HeroTreasureShopRow): HeroTreasureReward {
-  return { type: 'CURRENCY', currencyId: 'instance:gem', currencyLabel: '宝石', amount: 1 };
+/**
+ * 特殊宝石展示名：ref Gem.cs:26 `gem.name = gem_type.name + gem_socket.name + '宝石'`。
+ * param0 低字节为 gem_type、高字节为 socket_type；缺失时回退 gem_templates[param1] 对应属性名。
+ */
+export function resolveHeroTreasureGemLabel(
+  row: { param0: number; param1: number },
+  names: HeroTreasureGemNameMeta,
+): string {
+  const typeName = names.typeNames.get(row.param0 & 0xff);
+  const socketName = names.socketNames.get((row.param0 >>> 8) & 0xff);
+  if (typeName && socketName) return `${typeName}${socketName}宝石`;
+  return names.templateNames.get(row.param1) ?? `宝石 ${row.param1}`;
 }

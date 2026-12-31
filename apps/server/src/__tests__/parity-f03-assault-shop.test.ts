@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { AuthResponseSchema, Wp13AssaultShopStateResponseSchema, Wp13AssaultShopBuyResponseSchema } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -196,5 +196,43 @@ describe('PARITY F-03 强袭商店', () => {
     expect([409, 400]).toContain(codes[1]);
     const st2 = await app.inject({ method: 'GET', url: '/api/v1/wp13/assault/shop', headers: g2.headers });
     expect(st2.json().assaultScore).toBe(50000);
+  });
+
+  it('GET 商店为无锁只读投影：不开启写事务、不落库档案/商店状态，返回积分 0 默认态', async () => {
+    const app = await createApp({ value: NOW }); apps.push(app);
+    const g = await guest(app);
+    await setLevel(app, g.playerId, 10);
+    const txSpy = vi.spyOn(app.context.db, 'withTransaction');
+    const body = Wp13AssaultShopStateResponseSchema.parse(await getAssaultShopState(app.context, g.playerId, NOW));
+    expect(body.assaultScore).toBe(0);
+    expect(body.score).toBe(0);
+    expect(txSpy).not.toHaveBeenCalled();
+    txSpy.mockRestore();
+    const res = await app.inject({ method: 'GET', url: '/api/v1/wp13/assault/shop', headers: g.headers });
+    expect(res.statusCode).toBe(200);
+    Wp13AssaultShopStateResponseSchema.parse(res.json());
+    const prof = await rows(app, 'SELECT COUNT(*) AS c FROM p9_wp13_assault_profiles WHERE player_id = ?', [g.playerId]);
+    expect(Number(prof[0]?.c)).toBe(0);
+    const shopState = await rows(app, 'SELECT COUNT(*) AS c FROM p9_wp13_assault_shop_state WHERE player_id = ?', [g.playerId]);
+    expect(Number(shopState[0]?.c)).toBe(0);
+  });
+
+  it('购买武将卡商品 id=2（treasure_type=0 param0=3003）按 heroesById 解析真实名称「孙尚香」', async () => {
+    const app = await createApp({ value: NOW }); apps.push(app);
+    const g = await guest(app);
+    await setLevel(app, g.playerId, 10);
+    await seedProfile(app, g.playerId, 200000);
+    const res = await buy(app, g.headers, { itemId: 2, count: 1, requestId: 'hero-1' });
+    expect(res.statusCode).toBe(200);
+    const parsed = Wp13AssaultShopBuyResponseSchema.parse(res.json());
+    expect(parsed.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'hero:hero_gen_3003', currencyLabel: '孙尚香', amount: 1 },
+    ]);
+    // GET 奖励预览同步使用真实武将名
+    const state = Wp13AssaultShopStateResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/wp13/assault/shop', headers: g.headers })).json(),
+    );
+    const item2 = state.groups.flatMap((gr) => gr.items).find((it) => it.id === 2);
+    expect(item2?.rewardPreview).toMatchObject({ currencyLabel: '孙尚香' });
   });
 });

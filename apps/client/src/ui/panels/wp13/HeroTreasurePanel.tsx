@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import type { HeroTreasureItem, HeroTreasureState } from '@js/shared';
 import { SealButton } from '../../kit';
 import { heroTreasureApi } from '../../../net/hero-treasure-api';
+import { usePlayerStore } from '../../../stores/player-store';
+import { makeRequestId } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, WP13_SUBCARD } from './wp13-ui';
 
 export interface HeroTreasurePanelProps {
@@ -56,10 +58,12 @@ export function HeroTreasurePanel({ open = true, onClose }: HeroTreasurePanelPro
     setError(null);
     setNotice(null);
     try {
-      const res = await heroTreasureApi.buy(item.id);
+      const res = await heroTreasureApi.buy(item.id, makeRequestId('hero_treasure_buy'));
       setState(res.state);
       const label = res.rewards.map((r) => `${r.currencyLabel ?? item.rewardLabel}×${r.amount ?? 1}`).join('、');
       setNotice(`兑换成功：${label || item.rewardLabel}`);
+      // 兑换扣减英雄帖并新增宝石实例：同步全局玩家快照，避免 HUD/背包残留旧值。
+      await usePlayerStore.getState().fetchState({ silent: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : '兑换失败，请稍后重试');
     } finally {

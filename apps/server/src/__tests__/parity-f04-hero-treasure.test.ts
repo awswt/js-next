@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
 import { getCraftState } from '../services/wp13-guild-nation.js';
+import { getHeroTreasureState, buyHeroTreasure } from '../services/hero-treasure.js';
 
 const TEST_SECRET = 'parity-f04-hero-treasure-secret-0123456789abcdef';
 // 开服时间：2013-05-01 00:00:00 UTC（Getdays=6月30天+7月31天=61天）
@@ -117,6 +118,28 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     const alias = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure', headers });
     expect(alias.statusCode).toBe(200);
     expect(alias.json().items).toHaveLength(100);
+  });
+
+  it('GET state 为无锁只读投影：服务层不开写事务、不写购买/请求/宝石表；不存在玩家返回 NOT_FOUND', async () => {
+    const { app, headers, playerId } = await makeApp();
+    const txSpy = vi.spyOn(app.context.db, 'withTransaction');
+    const state = await getHeroTreasureState(app.context, playerId);
+    expect(state.items).toHaveLength(100);
+    expect(txSpy).not.toHaveBeenCalled();
+    txSpy.mockRestore();
+    const res = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
+    expect(res.statusCode).toBe(200);
+    const countOf = async (table: string) => {
+      const out = await app.context.db.client.execute({
+        sql: `SELECT COUNT(*) AS c FROM ${table} WHERE player_id = ?`,
+        args: [playerId],
+      });
+      return Number((out.rows[0] as Record<string, unknown> | undefined)?.c);
+    };
+    expect(await countOf('p9_wp13_hero_treasure_purchases')).toBe(0);
+    expect(await countOf('p9_wp13_hero_treasure_requests')).toBe(0);
+    expect(await countOf('p9_wp10_player_gems')).toBe(0);
+    await expect(getHeroTreasureState(app.context, 'ghost-player')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('craft_match 未达 open_time 拒绝（PREREQUISITE_NOT_MET）且不扣英雄帖', async () => {
@@ -252,6 +275,30 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     expect(codes).toEqual([200, 409]);
     expect(await getHeroToken(app, playerId)).toBe(4);
     expect(await listGems(app, playerId)).toHaveLength(1);
+  });
+
+  it('requestId 幂等重放返回同一响应且不重复扣英雄帖/发宝石；非法 playerId 显式 NOT_FOUND', async () => {
+    const nowMs = SERVER_OPEN_SEC * 1000 + 100 * DAY_MS;
+    const { app, headers, playerId } = await makeApp({ nowMs });
+    await setCraftMatch(app, 10, nowMs);
+    await setHeroToken(app, playerId, 3, nowMs);
+    const payload = { id: 1, requestId: 'ht-req-1' };
+    const first = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload });
+    expect(first.statusCode).toBe(200);
+    const replay = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload });
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json()).toEqual(first.json());
+    expect(await getHeroToken(app, playerId)).toBe(2);
+    expect(await listGems(app, playerId)).toHaveLength(1);
+    const reqRows = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM p9_wp13_hero_treasure_requests WHERE player_id = ? AND request_id = ?',
+      args: [playerId, 'ht-req-1'],
+    });
+    expect(Number((reqRows.rows[0] as Record<string, unknown> | undefined)?.c)).toBe(1);
+    // 不同 requestId 重复购买同一商品仍按已购拒绝
+    const other = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload: { id: 1, requestId: 'ht-req-2' } });
+    expect(other.statusCode).toBe(409);
+    await expect(buyHeroTreasure(app.context, 'ghost-player', { id: 1, requestId: 'ht-ghost' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('id 越界（0 / 101）返回参数校验错误', async () => {

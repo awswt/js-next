@@ -17,6 +17,8 @@ import {
   type TrialStateResponse,
 } from '@js/shared';
 import { trialApi } from '../../../net/trial-api';
+import { makeRequestId } from '../../../net/wp7-shop-api';
+import { formatRewards } from '../../../lib/format';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { FOCUS_RING } from '../../lib/styles';
@@ -142,7 +144,7 @@ export function TrialPanelView({
   const rapidAvailable =
     !chestFull &&
     state.curLevel <= TRIAL_CHEST_COUNT &&
-    state.chestGot < state.curLevel &&
+    state.chestGot === state.curLevel - 1 &&
     vipLevel >= TRIAL_RAPID_VIP_MIN_LEVEL;
   const firstPendingTroop = campaign?.troops.findIndex((troop) => !troop.finished) ?? -1;
   return (
@@ -347,7 +349,7 @@ export function TrialPanel() {
 
   const onBattle = useCallback((campaignId: number, categoryId: number, idtroop: number) => {
     void run(async () => {
-      const result = await trialApi.battle({ campaignId, categoryId, idtroop });
+      const result = await trialApi.battle({ campaignId, categoryId, idtroop, requestId: makeRequestId('trial_battle') });
       setMessage(result.iswin ? `挑战胜利，获得经验 ${result.exp}` : '挑战失败，敌军剩余兵力已保留');
       await refreshState();
       setCampaign(await trialApi.getCampaign(campaignId, categoryId));
@@ -356,7 +358,7 @@ export function TrialPanel() {
 
   const onChest = useCallback(() => {
     void run(async () => {
-      const result = await trialApi.chest();
+      const result = await trialApi.chest(makeRequestId('trial_chest'));
       setMessage(`领取经验宝箱 ${result.chestGot}/${TRIAL_CHEST_COUNT}，经验 +${result.exp}`);
       await refreshState();
     });
@@ -364,7 +366,7 @@ export function TrialPanel() {
 
   const onRapid = useCallback(() => {
     void run(async () => {
-      const result = await trialApi.rapid();
+      const result = await trialApi.rapid(makeRequestId('trial_rapid'));
       setMessage(`快速通关完成，当前第 ${Math.min(TRIAL_MAX_LEVEL, (state?.curLevel ?? 1) + 1)} 层，经验 +${result.exp}`);
       setCampaign(null);
       await refreshState();
@@ -373,8 +375,12 @@ export function TrialPanel() {
 
   const onBoss = useCallback(() => {
     void run(async () => {
-      const result = await trialApi.bossBattle();
-      setMessage(result.iswin ? 'BOSS 试炼胜利，获得试炼奖励' : 'BOSS 试炼失败，请等待冷却结束再挑战');
+      const result = await trialApi.bossBattle(makeRequestId('trial_boss'));
+      setMessage(
+        result.iswin
+          ? `BOSS 试炼胜利，试炼段位提升至 ${result.trialRank}，获得 ${formatRewards(result.rewards)}`
+          : 'BOSS 试炼失败，请等待冷却结束再挑战',
+      );
       setCampaign(null);
       await refreshState();
     });
@@ -382,7 +388,7 @@ export function TrialPanel() {
 
   const onClaimServerOpen = useCallback(() => {
     void run(async () => {
-      const result = await trialApi.claimServerOpen();
+      const result = await trialApi.claimServerOpen(makeRequestId('trial_server_open'));
       setMessage(`领取开服试炼嘉奖第 ${result.day} 天，经验 +${result.exp}`);
       await refreshState();
     });
