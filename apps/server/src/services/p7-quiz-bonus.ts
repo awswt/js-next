@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
 import {
+  QUIZ_ROUND_SIZE,
   QUIZ_TAKE_ALL_COST,
   QUIZ_TAKE_ALL_MIN_VIP,
   QUIZ_TAKE_ALL_TIP,
@@ -102,43 +103,94 @@ function payoutToRewards(
   return { payout, rewards };
 }
 
-/** 抽题时创建新一轮科举会话记录（必须在写入事务或序列化写队列中执行）。 */
-export async function createQuizSessionRound(
-  ctx: AppContext,
+/** 在事务内创建新一轮科举正式结算会话（调用方须已锁玩家行串行化）。 */
+export async function createQuizSessionRoundInTx(
+  tx: DbExecutor,
   playerId: string,
+  dateKey: string,
   totalQuestions: number,
   now: number,
-): Promise<string> {
+): Promise<P9QuizSessionRow> {
   const roundId = `qround_${randomUUID()}`;
-  const dateKey = utcDateString(now);
-  await ctx.db.withTransaction(async (tx) => {
-    await tx.insert(p9QuizSession).values({
-      id: `qses_${randomUUID()}`,
-      playerId,
-      dateKey,
-      roundId,
-      totalQuestions,
-      answeredCount: 0,
-      correctCount: 0,
-      scoreRank: null,
-      bonusState: 'in_progress',
-      bonusPick: null,
-      bonusRate: null,
-      claimedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
-  return roundId;
+  const row: P9QuizSessionRow = {
+    id: `qses_${randomUUID()}`,
+    playerId,
+    dateKey,
+    roundId,
+    totalQuestions,
+    answeredCount: 0,
+    correctCount: 0,
+    scoreRank: null,
+    bonusState: 'in_progress',
+    bonusPick: null,
+    bonusRate: null,
+    claimedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await tx.insert(p9QuizSession).values(row);
+  return row;
 }
 
-/** 若客户端显式传入 roundId，在消耗每日题额前校验该会话存在且处于可作答态。 */
-export async function assertQuizRoundAnswerable(
-  ctx: AppContext,
+/**
+ * 在事务内查询开局时需优先复用的会话（调用方须已锁玩家行）：
+ * - pending（不限 dateKey，防止跨 UTC 零点后跳过待领宝箱）
+ * - 当日 in_progress（换题复用原轮次，严禁重置进度洗分）
+ * - 当日 claimed（每日最多 1 轮正式结算，不可再开第二轮领奖）
+ */
+export async function findQuizRoundStateInTx(
+  tx: DbExecutor,
+  playerId: string,
+  dateKey: string,
+): Promise<{
+  pending: P9QuizSessionRow | null;
+  inProgress: P9QuizSessionRow | null;
+  claimedToday: P9QuizSessionRow | null;
+}> {
+  const pendingRows = await tx
+    .select()
+    .from(p9QuizSession)
+    .where(and(eq(p9QuizSession.playerId, playerId), eq(p9QuizSession.bonusState, 'pending')))
+    .orderBy(desc(p9QuizSession.updatedAt))
+    .limit(1);
+  const inProgressRows = await tx
+    .select()
+    .from(p9QuizSession)
+    .where(
+      and(
+        eq(p9QuizSession.playerId, playerId),
+        eq(p9QuizSession.dateKey, dateKey),
+        eq(p9QuizSession.bonusState, 'in_progress'),
+      ),
+    )
+    .orderBy(desc(p9QuizSession.updatedAt))
+    .limit(1);
+  const claimedRows = await tx
+    .select()
+    .from(p9QuizSession)
+    .where(
+      and(
+        eq(p9QuizSession.playerId, playerId),
+        eq(p9QuizSession.dateKey, dateKey),
+        eq(p9QuizSession.bonusState, 'claimed'),
+      ),
+    )
+    .orderBy(desc(p9QuizSession.updatedAt))
+    .limit(1);
+  return {
+    pending: pendingRows[0] ?? null,
+    inProgress: inProgressRows[0] ?? null,
+    claimedToday: claimedRows[0] ?? null,
+  };
+}
+
+/** 在答题事务内校验显式传入的 roundId 是否存在且处于可作答态（调用方须已锁玩家行）。 */
+export async function assertQuizRoundAnswerableInTx(
+  tx: DbExecutor,
   playerId: string,
   roundId: string,
 ): Promise<void> {
-  const rows = await ctx.db.db
+  const rows = await tx
     .select({
       roundId: p9QuizSession.roundId,
       bonusState: p9QuizSession.bonusState,
@@ -153,7 +205,7 @@ export async function assertQuizRoundAnswerable(
     throw appError('NOT_FOUND', `科举轮次不存在：${roundId}`);
   }
   if (session.bonusState !== 'in_progress' || session.answeredCount >= session.totalQuestions) {
-    throw appError('CONFLICT', '本轮答题已结束，请先领取结算宝箱或重新抽题');
+    throw appError('CONFLICT', '本轮答题已结束，请先领取结算宝箱或开启练习');
   }
 }
 
@@ -227,7 +279,7 @@ export async function advanceQuizSessionInTx(
   const scoreRank = finished ? resolveQuizScoreRank(nextCorrect, session.totalQuestions) : null;
   const bonusState: QuizBonusLifecycle = finished ? 'pending' : 'in_progress';
 
-  await tx
+  const updated = await tx
     .update(p9QuizSession)
     .set({
       answeredCount: nextAnswered,
@@ -236,7 +288,17 @@ export async function advanceQuizSessionInTx(
       bonusState,
       updatedAt: now,
     })
-    .where(and(eq(p9QuizSession.id, session.id), eq(p9QuizSession.bonusState, 'in_progress')));
+    .where(
+      and(
+        eq(p9QuizSession.id, session.id),
+        eq(p9QuizSession.bonusState, 'in_progress'),
+        eq(p9QuizSession.answeredCount, session.answeredCount),
+      ),
+    )
+    .returning({ id: p9QuizSession.id });
+  if (updated.length === 0) {
+    throw appError('CONFLICT', '本轮答题状态已变更，请重试');
+  }
 
   return {
     roundId: session.roundId,
@@ -272,6 +334,19 @@ export async function getQuizStateReadOnly(
   const vipLevel = Number(playerRows[0]?.vipLevel ?? 0);
   const canTakeAll = vipLevel >= QUIZ_TAKE_ALL_MIN_VIP;
 
+  const claimedTodayRows = await ctx.db.db
+    .select({ id: p9QuizSession.id })
+    .from(p9QuizSession)
+    .where(
+      and(
+        eq(p9QuizSession.playerId, playerId),
+        eq(p9QuizSession.dateKey, dateKey),
+        eq(p9QuizSession.bonusState, 'claimed'),
+      ),
+    )
+    .limit(1);
+  const dailyBonusClaimed = claimedTodayRows.length > 0;
+
   let session: P9QuizSessionRow | undefined;
   if (explicitRoundId) {
     const found = await ctx.db.db
@@ -281,23 +356,33 @@ export async function getQuizStateReadOnly(
       .limit(1);
     session = found[0];
   } else {
-    // 优先级：待领结算宝箱 > 当日进行中 > 当日最近已领
-    for (const targetState of ['pending', 'in_progress', 'claimed'] as const) {
-      const found = await ctx.db.db
-        .select()
-        .from(p9QuizSession)
-        .where(
-          and(
-            eq(p9QuizSession.playerId, playerId),
-            eq(p9QuizSession.dateKey, dateKey),
-            eq(p9QuizSession.bonusState, targetState),
-          ),
-        )
-        .orderBy(desc(p9QuizSession.updatedAt))
-        .limit(1);
-      if (found[0]) {
-        session = found[0];
-        break;
+    // 优先级：任意日期的待领结算宝箱（防止跨 UTC 零点被隐藏） > 当日进行中 > 当日最近已领
+    const pendingFound = await ctx.db.db
+      .select()
+      .from(p9QuizSession)
+      .where(and(eq(p9QuizSession.playerId, playerId), eq(p9QuizSession.bonusState, 'pending')))
+      .orderBy(desc(p9QuizSession.updatedAt))
+      .limit(1);
+    session = pendingFound[0];
+
+    if (!session) {
+      for (const targetState of ['in_progress', 'claimed'] as const) {
+        const found = await ctx.db.db
+          .select()
+          .from(p9QuizSession)
+          .where(
+            and(
+              eq(p9QuizSession.playerId, playerId),
+              eq(p9QuizSession.dateKey, dateKey),
+              eq(p9QuizSession.bonusState, targetState),
+            ),
+          )
+          .orderBy(desc(p9QuizSession.updatedAt))
+          .limit(1);
+        if (found[0]) {
+          session = found[0];
+          break;
+        }
       }
     }
   }
@@ -320,6 +405,8 @@ export async function getQuizStateReadOnly(
       takeAllCost: QUIZ_TAKE_ALL_COST,
       takeAllMinVip: QUIZ_TAKE_ALL_MIN_VIP,
       takeAllTip: QUIZ_TAKE_ALL_TIP,
+      dailyBonusClaimed,
+      roundSize: QUIZ_ROUND_SIZE,
     };
   }
 
@@ -345,6 +432,8 @@ export async function getQuizStateReadOnly(
     takeAllCost: QUIZ_TAKE_ALL_COST,
     takeAllMinVip: QUIZ_TAKE_ALL_MIN_VIP,
     takeAllTip: QUIZ_TAKE_ALL_TIP,
+    dailyBonusClaimed,
+    roundSize: QUIZ_ROUND_SIZE,
   };
 }
 
@@ -461,6 +550,8 @@ export async function claimQuizBonus(
         now,
       );
       if (chargeStatus === 'duplicate') {
+        // 正常重复领奖已在前序分支走幂等 HTTP 200 alreadyClaimed=true；
+        // 此处仅在极端账本键冲突时抛 409 触发整事务回滚，严禁吞掉异常误发奖。
         throw appError('QUIZ_BONUS_ALREADY_CLAIMED', '本轮宝箱奖励已领取，请勿重复操作');
       }
     }

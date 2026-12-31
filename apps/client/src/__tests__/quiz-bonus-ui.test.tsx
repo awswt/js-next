@@ -81,6 +81,9 @@ describe('QuizBonusSettlement 科举结算 UI（/game-ui-ux）', () => {
     expect(chest2).toBeTruthy();
     expect(container.querySelector('[data-testid="quiz-claim-all"]')).toBeNull();
     expect(container.querySelector('[data-testid="quiz-takeall-locked"]')?.textContent).toContain('VIP3');
+    // P1-3：待领结算态不得展示可跳过的「再抽一轮」按钮
+    expect(container.querySelector('[data-testid="quiz-reload-btn"]')).toBeNull();
+    expect(container.querySelector('[data-testid="quiz-pending-reload-hint"]')?.textContent).toContain('先领取');
 
     // 打开结算时自动聚焦首个可用动作按钮（单次领取）
     const singleBtn = container.querySelector('[data-testid="quiz-claim-single"]') as HTMLButtonElement;
@@ -151,6 +154,8 @@ describe('QuizBonusSettlement 科举结算 UI（/game-ui-ux）', () => {
             bonusClaimed: true,
             bonusPick: 1,
             bonusRate: 1,
+            takeAllCost: 80,
+            dailyBonusClaimed: true,
           })}
           bankTotal={500}
           busy={null}
@@ -168,7 +173,9 @@ describe('QuizBonusSettlement 科举结算 UI（/game-ui-ux）', () => {
     const banner = container.querySelector('[data-testid="quiz-bonus-claimed-banner"]');
     expect(banner?.textContent).toContain('150,000');
     expect(banner?.textContent).toContain('60');
+    expect(banner?.textContent).toContain('消耗 80 元宝');
     const reloadBtn = container.querySelector('[data-testid="quiz-reload-btn"]') as HTMLButtonElement;
+    expect(reloadBtn.textContent).toContain('练习抽题');
     expect(document.activeElement).toBe(reloadBtn);
   });
 });

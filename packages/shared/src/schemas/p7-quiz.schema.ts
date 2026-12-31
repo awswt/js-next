@@ -50,6 +50,31 @@ export type QuizBonusRewardItem = z.infer<typeof QuizBonusRewardItemSchema>;
 export const QuizBonusLifecycleSchema = z.enum(['idle', 'in_progress', 'pending', 'claimed']);
 export type QuizBonusLifecycle = z.infer<typeof QuizBonusLifecycleSchema>;
 
+export const QuizRoundStatusSchema = z.enum([
+  'in_progress',
+  'pending',
+  'daily_bonus_claimed',
+  'insufficient_daily_quota',
+]);
+export type QuizRoundStatus = z.infer<typeof QuizRoundStatusSchema>;
+
+export const QuizRoundResponseSchema = z.object({
+  totalBank: z.number().int().min(0),
+  roundId: z.string().min(1).nullable(),
+  roundStatus: QuizRoundStatusSchema,
+  roundSize: z.number().int().positive(),
+  totalQuestions: z.number().int().min(0),
+  answeredCount: z.number().int().min(0),
+  correctCount: z.number().int().min(0),
+  dailyAnswered: z.number().int().min(0),
+  dailyLimit: z.number().int().positive(),
+  dailyBonusClaimed: z.boolean(),
+  insufficientForRound: z.boolean(),
+  reusedRound: z.boolean(),
+  questions: z.array(QuizQuestionItemSchema),
+});
+export type QuizRoundResponse = z.infer<typeof QuizRoundResponseSchema>;
+
 export const QuizAnswerRequestSchema = z.object({
   questionId: z.string().min(1).max(64),
   aid: z.number().int().min(1).max(8),
@@ -94,6 +119,8 @@ export const QuizStateResponseSchema = z.object({
   takeAllCost: z.number().int().positive(),
   takeAllMinVip: z.number().int().positive(),
   takeAllTip: z.string().min(1),
+  dailyBonusClaimed: z.boolean().optional(),
+  roundSize: z.number().int().positive().optional(),
 });
 export type QuizStateResponse = z.infer<typeof QuizStateResponseSchema>;
 

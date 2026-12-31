@@ -69,7 +69,6 @@ export function QuizBonusSettlement({
   const singleClaimBtnRef = useRef<HTMLButtonElement | null>(null);
   const reloadBtnRef = useRef<HTMLButtonElement | null>(null);
   const chestRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null]);
-  const prevClaimedRef = useRef<boolean>(state.bonusClaimed);
 
   useEffect(() => {
     if (state.bonusPick === 0 || state.bonusPick === 1 || state.bonusPick === 2) {
@@ -81,10 +80,9 @@ export function QuizBonusSettlement({
   useEffect(() => {
     if (state.bonusPending) {
       singleClaimBtnRef.current?.focus();
-    } else if (state.bonusClaimed || !prevClaimedRef.current) {
+    } else {
       reloadBtnRef.current?.focus();
     }
-    prevClaimedRef.current = state.bonusClaimed;
   }, [state.roundId, state.bonusPending, state.bonusClaimed]);
 
   const accuracyPct =
@@ -220,7 +218,11 @@ export function QuizBonusSettlement({
           >
             <CheckCircle2 size={16} className="shrink-0 text-jade-200" aria-hidden="true" />
             <span>
-              本轮已领取（{state.bonusRate === 1 ? '全部领取 · 消耗 50 元宝' : '单次领取'}）：
+              本轮已领取（
+              {state.bonusRate === 1
+                ? `全部领取 · 消耗 ${state.takeAllCost} 元宝`
+                : '单次领取'}
+              ）：
               {formatRewardLine(actualClaimedList)}
             </span>
           </div>
@@ -291,19 +293,30 @@ export function QuizBonusSettlement({
             </p>
           ) : null}
 
-          <div className="flex justify-center">
-            <SealButton
-              ref={reloadBtnRef}
-              variant={state.bonusPending ? 'ghost' : 'primary'}
-              data-testid="quiz-reload-btn"
-              loading={reloading}
-              disabled={claiming || reloading}
-              onClick={onReload}
-              className="min-w-[180px] px-4"
+          {state.bonusPending ? (
+            <p
+              data-testid="quiz-pending-reload-hint"
+              className="text-center text-[12px] text-gold-200/90"
             >
-              再抽一轮 · {bankTotal} 题库
-            </SealButton>
-          </div>
+              请先领取本轮结算宝箱后再开启下一组题目
+            </p>
+          ) : (
+            <div className="flex justify-center">
+              <SealButton
+                ref={reloadBtnRef}
+                variant="primary"
+                data-testid="quiz-reload-btn"
+                loading={reloading}
+                disabled={claiming || reloading}
+                onClick={onReload}
+                className="min-w-[180px] px-4"
+              >
+                {state.dailyBonusClaimed
+                  ? `练习抽题 · ${bankTotal} 题库`
+                  : `再抽一轮 · ${bankTotal} 题库`}
+              </SealButton>
+            </div>
+          )}
         </div>
       </div>
     </section>

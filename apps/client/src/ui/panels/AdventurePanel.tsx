@@ -13,11 +13,12 @@ import {
   QUIZ_TAKE_ALL_TIP,
   QuizAnswerResponseSchema,
   QuizBonusResponseSchema,
-  QuizQuestionsResponseSchema,
+  QuizRoundResponseSchema,
   QuizStateResponseSchema,
   type MazeMoveResponse,
   type QuizBonusRewardItem,
   type QuizQuestionItem,
+  type QuizRoundResponse,
   type QuizStateResponse,
 } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
@@ -864,6 +865,7 @@ export function AdventurePanel({
     rewardSpirit: number;
   } | null>(null);
   const [quizSessionState, setQuizSessionState] = useState<QuizStateResponse | null>(null);
+  const [quizRoundNote, setQuizRoundNote] = useState<string | null>(null);
   const [quizClaimedBonus, setQuizClaimedBonus] = useState<QuizBonusRewardItem[] | null>(null);
   const [quizBonusError, setQuizBonusError] = useState<string | null>(null);
   const [dongtianState, setDongtianState] = useState<P7DongtianGraveState | null>(null);
@@ -893,20 +895,47 @@ export function AdventurePanel({
             setQuizList([]);
             setQuizIdx(0);
             setQuizFeedback(null);
+            setQuizRoundNote(null);
             setQuizClaimedBonus(null);
             setQuizBonusError(null);
             return;
           }
-          const data = await apiRequest('/p7/quiz/questions?count=10', {
-            schema: QuizQuestionsResponseSchema,
+          const data = await apiRequest('/p7/quiz/round', {
+            method: 'POST',
+            body: {},
+            schema: QuizRoundResponseSchema,
           });
           setQuizBankTotal(data.totalBank);
-          setQuizRoundId(data.roundId ?? null);
+          if (data.roundStatus === 'pending' && data.roundId) {
+            const pendingState = await apiRequest(
+              `/p7/quiz/state?roundId=${encodeURIComponent(data.roundId)}`,
+              { schema: QuizStateResponseSchema },
+            );
+            setQuizSessionState(pendingState);
+            setQuizRoundId(data.roundId);
+            setQuizList([]);
+            setQuizIdx(0);
+            setQuizFeedback(null);
+            setQuizRoundNote(null);
+            setQuizClaimedBonus(null);
+            setQuizBonusError(null);
+            return;
+          }
+          setQuizRoundId(data.roundId);
           setQuizList(data.questions);
           setQuizIdx(0);
           setQuizFeedback(null);
           setQuizClaimedBonus(null);
           setQuizBonusError(null);
+          setQuizRoundNote(
+            data.roundStatus === 'daily_bonus_claimed'
+              ? '今日结算宝箱已领取，以下为练习题（仅发单题铜钱/灵晶）'
+              : data.roundStatus === 'insufficient_daily_quota'
+                ? `今日剩余题额不足 ${data.roundSize} 题，暂不开启新结算轮次（以下为练习题）`
+                : data.reusedRound && data.answeredCount > 0
+                  ? `已续接本轮进度（${data.answeredCount}/${data.totalQuestions}，不重置已答与正确数）`
+                  : null,
+          );
         } catch {
           setLoadErrors((previous) => ({ ...previous, quiz: true }));
         }
@@ -1402,19 +1431,47 @@ export function AdventurePanel({
               </div>
             )
           ) : (() => {
+            const applyQuizRound = async (data: QuizRoundResponse) => {
+              setQuizBankTotal(data.totalBank);
+              setQuizFeedback(null);
+              setQuizClaimedBonus(null);
+              setQuizBonusError(null);
+              if (data.roundStatus === 'pending' && data.roundId) {
+                const pendingState = await apiRequest(
+                  `/p7/quiz/state?roundId=${encodeURIComponent(data.roundId)}`,
+                  { schema: QuizStateResponseSchema },
+                );
+                setQuizSessionState(pendingState);
+                setQuizRoundId(data.roundId);
+                setQuizList([]);
+                setQuizIdx(0);
+                setQuizRoundNote(null);
+                return;
+              }
+              setQuizRoundId(data.roundId);
+              setQuizList(data.questions);
+              setQuizIdx(0);
+              if (!data.reusedRound) {
+                setQuizSessionState(null);
+              }
+              setQuizRoundNote(
+                data.roundStatus === 'daily_bonus_claimed'
+                  ? '今日结算宝箱已领取，以下为练习题（仅发单题铜钱/灵晶）'
+                  : data.roundStatus === 'insufficient_daily_quota'
+                    ? `今日剩余题额不足 ${data.roundSize} 题，暂不开启新结算轮次（以下为练习题）`
+                    : data.reusedRound && data.answeredCount > 0
+                      ? `已换题并续接本轮进度（${data.answeredCount}/${data.totalQuestions}，不重置已答与正确数）`
+                      : null,
+              );
+            };
             const reloadQuiz = () =>
               run('quiz:reload', async () => {
-                const data = await apiRequest('/p7/quiz/questions?count=10', {
-                  schema: QuizQuestionsResponseSchema,
+                const data = await apiRequest('/p7/quiz/round', {
+                  method: 'POST',
+                  body: {},
+                  schema: QuizRoundResponseSchema,
                 });
-                setQuizBankTotal(data.totalBank);
-                setQuizRoundId(data.roundId ?? null);
-                setQuizList(data.questions);
-                setQuizIdx(0);
-                setQuizFeedback(null);
-                setQuizSessionState(null);
-                setQuizClaimedBonus(null);
-                setQuizBonusError(null);
+                await applyQuizRound(data);
               });
             const syncQuizState = async (roundId: string | null) => {
               const query = roundId ? `?roundId=${encodeURIComponent(roundId)}` : '';
@@ -1430,15 +1487,42 @@ export function AdventurePanel({
             const submitAnswer = (aid: number) =>
               run(`quiz:${currentQuiz?.id}`, async () => {
                 if (!currentQuiz) return;
-                const response = await apiRequest('/p7/quiz/answer', {
-                  method: 'POST',
-                  body: {
-                    questionId: currentQuiz.id,
-                    aid,
-                    ...(quizRoundId ? { roundId: quizRoundId } : {}),
-                  },
-                  schema: QuizAnswerResponseSchema,
-                });
+                let response;
+                try {
+                  response = await apiRequest('/p7/quiz/answer', {
+                    method: 'POST',
+                    body: {
+                      questionId: currentQuiz.id,
+                      aid,
+                      ...(quizRoundId ? { roundId: quizRoundId } : {}),
+                    },
+                    schema: QuizAnswerResponseSchema,
+                  });
+                } catch (err) {
+                  if (
+                    err instanceof ApiClientError &&
+                    err.status === 409 &&
+                    err.message.includes('已作答')
+                  ) {
+                    useUiStore.getState().pushToast({
+                      tone: 'info',
+                      title: '该题今日已作答，已自动跳过',
+                    });
+                    setQuizFeedback(null);
+                    if (quizIdx + 1 < quizList.length) {
+                      setQuizIdx((index) => index + 1);
+                    } else {
+                      const data = await apiRequest('/p7/quiz/round', {
+                        method: 'POST',
+                        body: {},
+                        schema: QuizRoundResponseSchema,
+                      });
+                      await applyQuizRound(data);
+                    }
+                    return;
+                  }
+                  throw err;
+                }
                 const resolvedRoundId = response.roundId ?? quizRoundId;
                 if (resolvedRoundId) {
                   setQuizRoundId(resolvedRoundId);
@@ -1589,6 +1673,14 @@ export function AdventurePanel({
                     {currentQuiz.rewardSpirit}
                   </span>
                 </div>
+                {quizRoundNote ? (
+                  <p
+                    data-testid="quiz-round-note"
+                    className="mt-2 rounded-[10px] border border-gold-300/25 bg-amber-950/35 px-3 py-1.5 text-[12px] text-gold-100"
+                  >
+                    {quizRoundNote}
+                  </p>
+                ) : null}
                 <div className="mt-4 py-5 text-[16px] leading-7 text-mist-100">
                   {currentQuiz.question}
                 </div>
@@ -1643,7 +1735,11 @@ export function AdventurePanel({
                           setQuizIdx((index) => index + 1);
                         }}
                       >
-                        下一题
+                        {quizIdx === quizList.length - 1
+                          ? quizRoundId
+                            ? '查看结算'
+                            : '完成本组'
+                          : '下一题'}
                       </SealButton>
                     </div>
                   </div>

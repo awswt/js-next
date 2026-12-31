@@ -14,6 +14,9 @@ export const QUIZ_TAKE_ALL_MIN_VIP = 3;
 export const QUIZ_TAKE_ALL_TIP = '答题领取全部宝箱';
 export const QUIZ_TREASURE_TYPE_MONEY = 4;
 export const QUIZ_TREASURE_TYPE_REPUTATION = 18;
+export const QUIZ_ROUND_SIZE = 10;
+export const QUIZ_DAILY_LIMIT = 20;
+export const QUIZ_DAILY_BONUS_ROUND_LIMIT = 1;
 
 /** 根据本轮正确题数与总题数映射固定档位下限名次（1 / 4 / 11）。 */
 export function resolveQuizScoreRank(correctCount: number, totalQuestions: number): number {
