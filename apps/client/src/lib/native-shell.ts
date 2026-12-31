@@ -4,6 +4,11 @@ import { App } from '@capacitor/app';
 import { useCampaignStore } from '../stores/campaign-store';
 import { useSpectateStore } from '../stores/spectate-store';
 import { useUiStore } from '../stores/ui-store';
+import { useFormationCoreModalStore } from '../ui/wave7/FormationCoreModalHost';
+import { useSimpleShopModalStore } from '../ui/wave7/SimpleShopModalHost';
+import { useWave7HubModalStore } from '../ui/wave7/wave7-hub-modal-store';
+import { useWave7aUiStore } from '../ui/wave7/wave7a-ui-store';
+import { useWave7cOverlayStore } from '../ui/wave7/wave7c-overlay-store';
 
 /** 主城双击退出的确认窗口（毫秒） */
 export const EXIT_CONFIRM_WINDOW_MS = 2000;
@@ -46,6 +51,40 @@ export function initNativeShell(): () => void {
 
   const onBackButton = (): void => {
     const ui = useUiStore.getState();
+
+    // 0) Wave 7 顶层弹窗（z-[120]）优先关闭：洛书阵核 / 小秘书点将台俱乐部 / 好友详情 / 通用商店 / 冷却木人冥想。
+    const fc = useFormationCoreModalStore.getState();
+    if (fc.open) {
+      lastBackAt = 0;
+      fc.closeModal();
+      return;
+    }
+    const hub = useWave7HubModalStore.getState();
+    if (hub.kind !== null) {
+      lastBackAt = 0;
+      hub.close();
+      return;
+    }
+    const shop = useSimpleShopModalStore.getState();
+    if (shop.open) {
+      lastBackAt = 0;
+      shop.close();
+      return;
+    }
+    const inspect = useWave7cOverlayStore.getState();
+    if (inspect.inspectTarget !== null) {
+      lastBackAt = 0;
+      inspect.closeInspect();
+      return;
+    }
+    const w7a = useWave7aUiStore.getState();
+    if (w7a.woodWarOpen || w7a.meditationManualOpen || w7a.cooldownPanelOpen) {
+      lastBackAt = 0;
+      if (w7a.woodWarOpen) w7a.closeWoodWar();
+      else if (w7a.meditationManualOpen) w7a.closeMeditationManual();
+      else w7a.closeCooldownPanel();
+      return;
+    }
 
     // 1) 顶层 HUD 悬浮抽屉（z-[80]）优先收起，保证返回顺序与视觉层级一致。
     if (ui.worldChatOpen) {

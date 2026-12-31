@@ -27,7 +27,7 @@ export function WoodWarReplayChainBarView({
   return (
     <div
       data-testid="wood-war-replay-chain"
-      className="fixed top-4 left-1/2 z-[130] flex w-[92%] max-w-[620px] -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-300/45 bg-ink-950/92 px-3 py-2 shadow-2xl backdrop-blur-md"
+      className="pointer-events-auto fixed top-4 left-1/2 z-[130] flex w-[92%] max-w-[620px] -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-300/45 bg-ink-950/92 px-3 py-2 shadow-2xl backdrop-blur-md"
     >
       <span className="text-[13px] font-semibold text-gold-100" data-testid="wood-war-replay-progress">
         木人连斩回放：第 {index + 1} / {total} 段（第{layer}层）

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { FOCUS_RING } from '../lib/styles';
 
@@ -21,10 +22,27 @@ export function Wave7Dialog({
   footer,
   wide = false,
 }: Wave7DialogProps) {
-  return (
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
+
+  const dialog = (
     <div
       data-testid={testId}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+      className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -57,4 +75,10 @@ export function Wave7Dialog({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    const mountTarget = document.getElementById('game-landscape-stage');
+    if (mountTarget) return createPortal(dialog, mountTarget);
+  }
+  return dialog;
 }

@@ -166,7 +166,7 @@ export function CooldownStatusPillView({
       data-testid="cooldown-status-pill"
       onClick={onOpen}
       aria-label={`冷却中 ${active.length} 项，最近剩余 ${formatCooldownClock(minRemain)}`}
-      className={`fixed right-3 top-24 z-[60] inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cinnabar-400/50 bg-ink-950/85 px-3 py-2 text-[12px] font-semibold text-cinnabar-100 shadow-lg backdrop-blur-sm ${FOCUS_RING}`}
+      className={`pointer-events-auto fixed right-3 top-24 z-[60] inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cinnabar-400/50 bg-ink-950/85 px-3 py-2 text-[12px] font-semibold text-cinnabar-100 shadow-lg backdrop-blur-sm ${FOCUS_RING}`}
     >
       <Clock size={14} aria-hidden="true" />
       <span>冷却 {active.length} 项</span>

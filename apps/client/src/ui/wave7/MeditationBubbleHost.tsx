@@ -353,7 +353,7 @@ export function MeditationBubbleView({
   onMinimize,
 }: MeditationBubbleViewProps) {
   return (
-    <div className="fixed right-3 bottom-24 z-[50] flex items-start gap-2">
+    <div className="pointer-events-auto fixed right-3 bottom-24 z-[50] flex items-start gap-2">
       <button
         type="button"
         data-testid="meditation-bubble"

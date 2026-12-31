@@ -35,7 +35,9 @@ export function isTrialUnlocked(playerLevel: number): boolean {
 
 export function handleTrialDockClick(unlocked: boolean): boolean {
   if (!unlocked) return false;
-  useUiStore.getState().openModal({ type: 'trial' });
+  const ui = useUiStore.getState();
+  ui.setGameplayMenuOpen(false);
+  ui.openModal({ type: 'trial' });
   return true;
 }
 

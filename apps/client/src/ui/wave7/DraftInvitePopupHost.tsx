@@ -82,7 +82,7 @@ export function DraftInvitePopupHost() {
       role="dialog"
       aria-modal="true"
       aria-label="校场夺帅邀请"
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4"
+      className="pointer-events-auto fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4"
     >
       <div className="w-full max-w-[360px] rounded-2xl border border-gold-300/40 bg-ink-900 p-5 text-mist-100 shadow-2xl">
         <h3 className="mb-2 font-display text-[16px] font-semibold text-gold-200">校场夺帅邀请</h3>

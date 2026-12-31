@@ -10,6 +10,7 @@
  * ref: data/tables/seed/wave7-anti-addiction.json rules.clientHeartbeatIntervalSec=20
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   AntiAddictionHeartbeatResponse,
   AntiAddictionStatusResponse,
@@ -208,7 +209,7 @@ export function AntiAddictionView({ state, onDismissReminder, onLockAction }: An
   const advice = status.adviceLines.filter((line) => line.trim().length > 0);
 
   if (status.locked) {
-    return (
+    const lockOverlay = (
       <div
         data-testid="anti-addiction-lock-overlay"
         role="alertdialog"
@@ -255,6 +256,11 @@ export function AntiAddictionView({ state, onDismissReminder, onLockAction }: An
         </div>
       </div>
     );
+    if (typeof document !== 'undefined') {
+      const stage = document.getElementById('game-landscape-stage');
+      if (stage) return createPortal(lockOverlay, stage);
+    }
+    return lockOverlay;
   }
 
   const remindText = state.remindText?.trim() ?? '';

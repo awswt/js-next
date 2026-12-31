@@ -21,6 +21,7 @@ vi.mock('@capacitor/app', () => ({
 
 import { EXIT_CONFIRM_TEXT, initNativeShell } from '../lib/native-shell';
 import { useUiStore } from '../stores/ui-store';
+import { useFormationCoreModalStore } from '../ui/wave7/FormationCoreModalHost';
 
 describe('Android 原生返回键与资源说明弹层', () => {
   let dispose: (() => void) | undefined;
@@ -66,5 +67,17 @@ describe('Android 原生返回键与资源说明弹层', () => {
 
     onBack?.();
     expect(nativeMock.exitApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('洛书阵核等 Wave7 顶层弹窗打开时，物理返回键先关闭弹窗而不触发退出提示', () => {
+    useUiStore.setState({ resourcePopover: null });
+    useFormationCoreModalStore.getState().openModal();
+    const onBack = nativeMock.handlers.get('backButton');
+
+    onBack?.();
+
+    expect(useFormationCoreModalStore.getState().open).toBe(false);
+    expect(useUiStore.getState().toasts).toHaveLength(0);
+    expect(nativeMock.exitApp).not.toHaveBeenCalled();
   });
 });

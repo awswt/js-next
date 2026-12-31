@@ -12,7 +12,11 @@ function DraftDuelDockButton() {
     <button
       type="button"
       data-testid="wave7d-dock-draft-duel"
-      onClick={() => useUiStore.getState().openModal({ type: 'wp15-social', initialTab: 'preset' })}
+      onClick={() => {
+        const ui = useUiStore.getState();
+        ui.setGameplayMenuOpen(false);
+        ui.openModal({ type: 'wp15-social', initialTab: 'preset' });
+      }}
       className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-3 text-[13px] font-semibold text-emerald-100 ${FOCUS_RING}`}
     >
       校场夺帅
@@ -33,7 +37,10 @@ export function Wave7dDockButtons() {
         <button
           type="button"
           data-testid="wave7d-dock-ladder-shop"
-          onClick={() => useSimpleShopModalStore.getState().openShop(2)}
+          onClick={() => {
+            useUiStore.getState().setGameplayMenuOpen(false);
+            useSimpleShopModalStore.getState().openShop(2);
+          }}
           className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-gold-300/30 bg-gold-500/10 px-3 text-[13px] font-semibold text-gold-100 ${FOCUS_RING}`}
         >
           天梯密店
@@ -41,7 +48,10 @@ export function Wave7dDockButtons() {
         <button
           type="button"
           data-testid="wave7d-dock-bet-shop"
-          onClick={() => useSimpleShopModalStore.getState().openShop(1)}
+          onClick={() => {
+            useUiStore.getState().setGameplayMenuOpen(false);
+            useSimpleShopModalStore.getState().openShop(1);
+          }}
           className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-sky-300/30 bg-sky-500/10 px-3 text-[13px] font-semibold text-sky-100 ${FOCUS_RING}`}
         >
           竞猜押注商店

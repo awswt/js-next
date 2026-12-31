@@ -27,6 +27,7 @@ import {
   useFormationCoreModalStore,
 } from '../ui/wave7/FormationCoreModalHost';
 import type { Wave7FormationCoreApi } from '../net/wave7-formation-core-api';
+import { useUiStore } from '../stores/ui-store';
 
 /* ------------------------------- 测试夹具 ------------------------------- */
 
@@ -522,5 +523,21 @@ describe('Wave 7B · T7-B1 洛书·阵核拼图 UI', () => {
     expect(html).toContain('主公 Lv.1 解锁');
     expect(handleFormationCoreDockClick(false)).toBe(false);
     expect(useFormationCoreModalStore.getState().open).toBe(false);
+  });
+
+  it('20. 浮层开启后必须带 pointer-events-auto 脱离 HudRoot 穿透屏蔽、联动收起玩法抽屉且关闭按钮可直接关闭', () => {
+    useUiStore.getState().setGameplayMenuOpen(true);
+    expect(handleFormationCoreDockClick(true)).toBe(true);
+    expect(useUiStore.getState().gameplayMenuOpen).toBe(false);
+
+    Object.assign(useFormationCoreModalStore.getInitialState(), useFormationCoreModalStore.getState());
+    const hostHtml = renderToStaticMarkup(<FormationCoreModalHost />);
+    const dialogTag = tagOf(hostHtml, 'formation-core-dialog');
+    expect(dialogTag).toContain('pointer-events-auto');
+    expect(hostHtml).toContain('data-testid="formation-core-dialog-close"');
+
+    useFormationCoreModalStore.getState().closeModal();
+    Object.assign(useFormationCoreModalStore.getInitialState(), useFormationCoreModalStore.getState());
+    expect(renderToStaticMarkup(<FormationCoreModalHost />)).toBe('');
   });
 });

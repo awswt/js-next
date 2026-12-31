@@ -11,6 +11,7 @@ import { Wave7Dialog } from './Wave7Dialog';
 import { FormationCorePanel } from './FormationCorePanel';
 import { FeatureGate, useGameplayFeatureGate } from '../kit/FeatureGate';
 import { FOCUS_RING } from '../lib/styles';
+import { useUiStore } from '../../stores/ui-store';
 
 export interface FormationCoreModalState {
   open: boolean;
@@ -32,6 +33,7 @@ export const useFormationCoreModalStore = create<FormationCoreModalState>((set) 
  */
 export function handleFormationCoreDockClick(unlocked: boolean): boolean {
   if (!unlocked) return false;
+  useUiStore.getState().setGameplayMenuOpen(false);
   useFormationCoreModalStore.getState().setOpen(true);
   return true;
 }
