@@ -288,7 +288,6 @@ export const Wp11PveGameConfigSchema = z
         campaignCount: NonNegativeInt,
       }),
     ),
-    baguaActivities: z.array(z.object({ id: NonNegativeInt, type: NonNegativeInt })),
     trialBattleBonuss: z.array(
       z.object({ level: NonNegativeInt, expExpr: z.string(), moneyExpr: z.string(), moneyMaxExpr: z.string() }),
     ),
