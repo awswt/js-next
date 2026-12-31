@@ -121,12 +121,12 @@
 | TD-SRV-043 | B-P1-2 赵云线 `id=9`（31 号法宝） | 奖励/门禁 | 原版 `PremiumUI.cs:6078-6090,6656-6670` 为 `quest69 == 5 && VIP >= 7` 独立领子龙法宝；当前主线 `totalSteps=5` 契约未接独立入口，待产品确认入口形态。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:44` | `OPEN`：产品确认独立入口后接入并补 VIP/进度门槛正反用例。 |
 | TD-SRV-044 | C-P1-3 `quests.id=46` `condition_type=53` | 门禁/口径 | 现行按 2026-12-30 产品口径判竞技场前 10 名；原版 `rank_templates#10` 为声望爵位第 10 阶。已备案为产品口径差异。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:46` | `ACCEPTED`：若恢复原版需同步服务端判定与单测。 |
 | TD-SRV-045 | Q-04 幻境其余 3 页签 | 玩法/门禁 | 外传幻境（37 部）、节日幻境（63 部，与 F-10 联动）、活动幻境（1 部）已拍板暂不排期。 | `docs/REMAINING-PARITY-AND-BACKLOG.md:45` | `DEFERRED`：恢复排期时按原版数据接入服务端开放/发奖门禁。 |
-| TD-SRV-046 | F-08 剩余 21 张未消费表分诊 | 数据 | 36 张未消费表中 15 张已由 F-03/F-05/F-06 认领；剩余 21 张尚未逐表判定接入/清理（明细见下表）。 | `docs/plans/PARITY-F08-WP13-UNUSED-TABLES-TASK-LIST.md:8,58-115` | `OPEN`：逐表按“旧客户端 UI+协议证据→接入；无证据→待核对/清理”处置；`craft_shop_items` 并入 F-04。 |
-| TD-SRV-047 | F-07 八卦双倍配置清理 | 数据/玩法 | 已拍板选 A 清理 `bagua_activitys` 未消费配置；`day` 全为 0 导致原版双倍日实际不生效。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；专项审计报告 §F-07 | `PENDING_IMPL`：删除/停用未消费配置并同步 schema/测试。 |
-| TD-SRV-048 | F-09 区域化下线 | 玩法/门禁 | 已拍板 D-F09-1 区域化下线（含越南相关配置）；代码与配置未清理。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md` | `PENDING_IMPL`：下线入口与服务端配置，补回归测试。 |
-| TD-SRV-049 | F-10 节日关卡/幻境归档 | 数据/玩法 | 已拍板 A 归档节日活动关卡与节日幻境（63 部）；服务端数据/门禁未归档。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md` | `PENDING_IMPL`：归档配置与入口并同步 schema/测试。 |
-| TD-SRV-050 | F-11 战役掉落表 | 数据 | 已拍板 A 不接入 `campaign_troop_drops`(5,314) / `campaign_drops`(2,060)；未做清理/标注。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；专项审计报告 §F-11 | `PENDING_IMPL`：按不接入口径清理或标注并防误用。 |
-| TD-SRV-051 | F-12 答题结算 S1 最小落地 | 奖励/玩法 | 已拍板 S1：本地分数映射名次（满分→1~3、70-99%→4~10、其余→11~1000）、同档取下限、VIP>=3 全领=该档×3、三箱同奖 pick 仅审计、每题奖励保留叠加且幂等；服务端结算尚未实现。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；`docs/plans/PARITY-F12-QUIZ-SETTLEMENT-TASK-LIST.md` | `PENDING_IMPL`：按拍板补服务端结算与幂等/边界测试。 |
+| TD-SRV-046 | F-08 剩余 21 张未消费表分诊 | 数据 | 36 张未消费表（15 张已认领 + 21 张待分诊）已完成全量只读分诊：EQUIVALENT 16（8,095 行）/ ADOPT 3（97 行）/ DEFER 17（595 行）/ CLEANUP 0（详见 `F08-WP13-UNUSED-TABLES-TRIAGE.md`）。 | `docs/plans/F08-WP13-UNUSED-TABLES-TRIAGE.md`；`docs/plans/PARITY-F08-WP13-UNUSED-TABLES-TASK-LIST.md` | `CLOSED`（P2 收口）：3 张 ADOPT 已另开 `PARITY-F08a/b/c` 任务单后续实现；`craft_shop_items` 并入 F-04 评估；注意 `build-wp13-guild.py` 中 6 张表未解码 ZigZag 副本待启用前核对。 |
+| TD-SRV-047 | F-07 八卦双倍配置清理 | 数据/玩法 | 已按 D-F07-1 清理 `bagua_activitys`（9 行）及 `config.baguaActivities` 并同步 schema/测试。 | `scripts/extract/build-wp11-pve.py`；`data/tables/seed/wp11-pve.json`（提交 `619b070`） | `CLOSED`（P2 收口）：60→58 表（-86 行），全仓 0 残留引用。 |
+| TD-SRV-048 | F-09 区域化下线 | 玩法/门禁 | 已按 D-F09-1 登记区域化下线（含越南相关配置）；经全仓检索无独立开关/越南配置残留。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`（提交 `3cc99bf`） | `CLOSED`（P2 收口）：维持下线登记，无需改码。 |
+| TD-SRV-049 | F-10 节日关卡/幻境归档 | 数据/玩法 | 已按 D-F10 归档清理 `campaign_festivals`（77 行），节日幻境（63 部）暂不排期。 | `scripts/extract/build-wp11-pve.py`；`data/tables/seed/wp11-pve.json`（提交 `619b070`） | `CLOSED`（P2 收口）：全仓 0 残留引用。 |
+| TD-SRV-050 | F-11 战役掉落表 | 数据 | 已扫描 72 个 seed 确认无未消费 `campaign_troop_drops` / `campaign_drops` 副本；保留 `build-orange-fairy.py` / `build-anecdote-elite.py` 在用提取脚本。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`（提交 `619b070`） | `CLOSED`（P2 收口）：无误删风险，保持现状。 |
+| TD-SRV-051 | F-12 答题结算 S1 最小落地 | 奖励/玩法 | 已完成 S1 前后端落地（`p9_quiz_session` 双栈迁移、三档映射、单领幂等、VIP≥3 全领扣 50 金币发 3×），并完成两轮审计修复（`POST /p7/quiz/round` 显式开局锁 10 题且每日 1 轮正式结算、`GET /p7/quiz/questions` 纯只读且排除当日已答题、`POST /p7/quiz/answer` 单事务先锁玩家行、跨日 `pending` 可见、待领态禁重抽；补修 `ensureQuizDailyTable` `WeakMap + serializeWrite` 防 PG16 冷并发建表 `23505`、`AdventurePanel` 练习清旧会话/零题配额文案/待领态隐藏换一组/领奖后同步 `dailyBonusClaimed`）。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；`docs/plans/PARITY-F12-QUIZ-BONUS-TASK-LIST.md`；`apps/server/src/routes/p7-quiz.ts`；`apps/client/src/ui/panels/AdventurePanel.tsx` | `CLOSED`（P2 收口，2026-12-31）：PG16 实库 `0030` 迁移、PG16 冷/热并发全链路探针、双栈单测与二次复审均已通过。 |
 | TD-SRV-052 | F-05/F-06 写接口缺请求级幂等 | 资源账本/门禁 | 驰援 `refresh`/`quests/buy`/`one-click`/`refight`/`shop/buy`/`exchange` 与国战 `fame/start`/`fame/draw`/`phantoms/summon` 均未接收 `requestId` 幂等键；有状态门槛的接口可依赖唯一约束防重（fame 活动局、召唤冷却、一键全通），但超时重试可能重复消耗免费次数/金币或重复兑换（不限购商店与信物兑换无业务幂等键）。 | `apps/server/src/routes/wp13-guild-nation.ts`（新增 POST 路由）；`apps/server/src/services/wp13-guild-nation.ts`；`apps/server/src/services/wp13-nation-subsystems.ts` | `OPEN`：按 P0 试炼的 `p9_trial_requests` 方案补请求级幂等缓存与重放 e2e。 |
 | TD-SRV-053 | 国家荣耀抽卡槽位与碎片收藏口径 | 玩法/数据 | 原版 `cs_nation_fame_lottery_draw(removecards, n)` 的 `n` 是 `CardItems` 下标，回包 `iddraw` 可被客户端换位展示（FameHallUI.cs:856-863,1228-1253），当前服务端把 `n` 当 1..9 槽位 id 并直接发放所选候选；另碎片/收藏按 `season_key` 隔离，而原版 `character.nationrankitems` 是角色持久数据。 | `apps/server/src/services/wp13-nation-subsystems.ts` `drawNationFameLottery`；`FameHallUI.cs:1194-1255` | `OPEN`：抓包/原版服务端确认随机抽取目标、`iddraw` 语义与收藏跨赛季保留口径。 |
 
@@ -134,27 +134,27 @@
 
 | 表名（行数） | 分诊状态 | 备注 |
 | --- | --- | --- |
-| `ladder_stamina_recovers`(12) | 待分诊 | `LadderUI.cs`/`RootUI.cs` 引用天梯体力恢复，需核对服务端是否接入 |
-| `craftworld_bet_choices`(36) | 待分诊 | 跨服竞猜选项 |
-| `craft_shop_items`(9) | 并入 F-04 | 随 TD-SRV-040 评估 |
-| `brawl_win_spiritbonuss`(29) | 待分诊 | 乱斗胜利精魄奖励 |
-| `brawl_streak_spiritbonuss`(33) | 待分诊 | 乱斗连胜精魄奖励 |
-| `brawl_break_bonuss`(25) | 待分诊 | 乱斗击破奖励 |
-| `ladder_bonusrank_bonuss`(50) | 待分诊 | 天梯名次奖励 |
-| `ladder_match_types`(80) | 待分诊 | 天梯匹配类型 |
-| `craft_bonuss`(42) | 待分诊 | 争霸奖励 |
-| `craftworld_bet_bonuss`(30) | 待分诊 | 跨服竞猜奖励 |
-| `craftworld_bet_point_params`(15) | 待分诊 | 跨服竞猜积分参数 |
-| `guild_shops`(8) | 待分诊 | 军团商店 |
-| `guild_shop_bonuss`(62) | 待分诊 | 军团商店奖励 |
-| `guild_salary_mods`(5) | 待分诊 | 军团俸禄修正 |
-| `guild_reputations`(10) | 待分诊 | 军团声望 |
-| `guild_war_bonuss`(10) | 待分诊 | 军团战奖励 |
-| `guild_babges`(10) | 待分诊 | 军团徽章 |
-| `guild_classs`(5) | 待分诊 | 军团职阶 |
-| `guild_message_types`(8) | 待分诊 | 军团消息类型 |
-| `bonus_templates`(6) | 待分诊 | 奖励模板 |
-| `bonuslists`(77) | 待分诊 | 奖励列表 |
+| `ladder_stamina_recovers`(12) | `ADOPT` | 另开 `PARITY-F08a-LADDER-STAMINA-RECOVERY-TASK-LIST.md`，不在 P2 实现 |
+| `craftworld_bet_choices`(36) | `EQUIVALENT` | 已被 `wave7-craft-bet.json` 等价覆盖 |
+| `craft_shop_items`(9) | `DEFER`（并入 F-04） | 随 TD-SRV-040 协同评估；含 `treasure_type=88` 天工宝具 |
+| `brawl_win_spiritbonuss`(29) | `DEFER` | 保留不删；含龙珠奖励，待确认是否叠加发放 |
+| `brawl_streak_spiritbonuss`(33) | `DEFER` | 保留不删；含龙珠奖励，待确认经济口径 |
+| `brawl_break_bonuss`(25) | `DEFER` | 保留不删；疑似终结连胜奖励，缺触发条件证据 |
+| `ladder_bonusrank_bonuss`(50) | `DEFER` | 保留不删；依赖缺失的 `ladder_gift` 与排名结算规则 |
+| `ladder_match_types`(80) | `DEFER` | 保留不删；纯服务端赛程编排表，待确认枚举 |
+| `craft_bonuss`(42) | `DEFER` | 保留不删；纯服务端争霸赛发奖表，待确认枚举 |
+| `craftworld_bet_bonuss`(30) | `EQUIVALENT` | 解码 ZigZag 后与 `wave7-craft-bet.json` 30/30 一致 |
+| `craftworld_bet_point_params`(15) | `EQUIVALENT` | 解码 ZigZag 后与 `wave7-craft-bet.json` 15/15 一致 |
+| `guild_shops`(8) | `DEFER` | 保留不删；含明确经济配置，待确认是否启用军团商店 |
+| `guild_shop_bonuss`(62) | `DEFER` | 保留不删；随 `guild_shops` 一并待确认 |
+| `guild_salary_mods`(5) | `DEFER` | 保留不删；疑似军团俸禄/排行福利表，待确认 |
+| `guild_reputations`(10) | `DEFER` | 保留不删；疑似军团战声望差结算表，待确认 |
+| `guild_war_bonuss`(10) | `DEFER` | 保留不删；随军团战体系待确认 |
+| `guild_babges`(10) | `DEFER` | 保留不删；待确认是否启用军团徽章扩容 |
+| `guild_classs`(5) | `EQUIVALENT` | 已由 `guildMemberCan()` 硬编码权限矩阵等价覆盖 |
+| `guild_message_types`(8) | `ADOPT` | 另开 `PARITY-F08b-GUILD-MESSAGE-TYPES-TASK-LIST.md`，不在 P2 实现 |
+| `bonus_templates`(6) | `DEFER` | 保留不删；含 40/60 级奖励数值，疑似服务端/下线配置 |
+| `bonuslists`(77) | `ADOPT` | 另开 `PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md`，不在 P2 实现 |
 
 ---
 

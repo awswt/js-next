@@ -61,11 +61,11 @@
 
 | 编号 | 拍板结论 | 后续动作 |
 | --- | --- | --- |
-| F-07 | A：保持原版无倍率，清理未消费配置 | 清理 `baguaActivities` 提取脚本/schema/seed/测试 |
-| F-08 | 剩余 21 张表在 F-03/F-05/F-06 合入后分诊；`ADOPT` 只登记开单、不在 P2 实现；`CLEANUP` 直接删 seed/脚本/schema 并同步测试；`craft_shop_items` 并入 F-04 协同处理 | 分诊结论表 + 清理 PR + ADOPT 子单 |
-| F-09 | D-F09-1：`ui_buttons` 68/69/79 与 `vietnam_pc_online_awards` 标记区域化/历史运营下线，仅文档登记 | 文档登记，无代码改动 |
-| F-10 | A：`campaign_festivals` 与 9 部节日关卡归档不接入；Q-04 维持橙将幻境 9 部，剩余 3 页签暂不排期 | 归档登记，未消费配置按统一口径清理 |
-| F-11 | A：主线保持 `stages.json` 自研数值，不接入旧掉落表 | 清理 seed 未消费副本，旧表归档 |
-| F-12 | S1 最小落地：本地分数映射名次 + 档位奖，不做完整排行榜；细节已拍板（正确率档位阈值、VIP≥3 全领=该档×3、三箱同奖 `pick` 仅记录、每题奖励与档位奖叠加且结算幂等） | 按任务单实现 |
+| F-07 | A：保持原版无倍率，清理未消费配置 | **已完成**（`619b070`）：已清理 `bagua_activitys` 与 `config.baguaActivities`，`wp11-pve.json` 60→58 表 |
+| F-08 | 剩余 21 张表在 F-03/F-05/F-06 合入后分诊；`ADOPT` 只登记开单、不在 P2 实现；`CLEANUP` 直接删 seed/脚本/schema 并同步测试；`craft_shop_items` 并入 F-04 协同处理 | **已完成**（`008bc8b`）：[F08-WP13-UNUSED-TABLES-TRIAGE.md](./F08-WP13-UNUSED-TABLES-TRIAGE.md) 完成 36 表分诊（`EQUIVALENT` 16 / `ADOPT` 3 / `DEFER` 17 / `CLEANUP` 0），新建 [F-08a](./PARITY-F08a-LADDER-STAMINA-RECOVERY-TASK-LIST.md)、[F-08b](./PARITY-F08b-GUILD-MESSAGE-TYPES-TASK-LIST.md)、[F-08c](./PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md) |
+| F-09 | D-F09-1：`ui_buttons` 68/69/79 与 `vietnam_pc_online_awards` 标记区域化/历史运营下线，仅文档登记 | **已完成**（仅文档登记，无代码改动） |
+| F-10 | A：`campaign_festivals` 与 9 部节日关卡归档不接入；Q-04 维持橙将幻境 9 部，剩余 3 页签暂不排期 | **已完成**（`619b070`）：已清理 `wp11-pve.json` 中 `campaign_festivals`（77 行），剩余 3 页签暂不排期 |
+| F-11 | A：主线保持 `stages.json` 自研数值，不接入旧掉落表 | **已完成**（`619b070` 核对）：扫描 72 个 seed 无未消费副本，保留 `build-orange-fairy.py` / `build-anecdote-elite.py` |
+| F-12 | S1 最小落地：本地分数映射名次 + 档位奖，不做完整排行榜；细节已拍板（正确率档位阈值、VIP≥3 全领=该档×3、三箱同奖 `pick` 仅记录、每题奖励与档位奖叠加且结算幂等） | **已完成**（`b2e1fcf`）：双栈迁移 SQLite `0032` / PG `0030`、`quiz-bonus.json`、只读 state 接口、事务幂等 3× 领奖与三箱结算 UI |
 
 完整备忘见 [`PARITY-P2-PRODUCT-DECISIONS.md`](./PARITY-P2-PRODUCT-DECISIONS.md)。

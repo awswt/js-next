@@ -73,7 +73,8 @@
   **方案 S2（完整复刻原版排行榜）**
   - 新增答题排行榜（日榜/周榜），按答题正确数/用时排序生成 `score_rank`，在答题结算时生成待领宝箱；需要额外排行表、定时结算任务、防刷校验，工作量大（预估 2~3 倍），若产品无明确排行榜需求不推荐。
 
-- 错误码：`QUIZ_BONUS_NOT_PENDING`、`QUIZ_BONUS_VIP_REQUIRED`、`QUIZ_BONUS_COST_NOT_ENOUGH`、`QUIZ_BONUS_ALREADY_CLAIMED`。
+- 错误码：`QUIZ_BONUS_NOT_PENDING`、`QUIZ_BONUS_VIP_REQUIRED`、`QUIZ_BONUS_COST_NOT_ENOUGH`、`QUIZ_BONUS_ALREADY_CLAIMED`（注：正常重复领奖按幂等返回 HTTP 200 `{ alreadyClaimed: true }`；`QUIZ_BONUS_ALREADY_CLAIMED` 仅作极端账本键冲突回滚安全兜底）。
+- 审计修复补充口径（2026-12-31）：`GET /p7/quiz/questions` 改为 100% 纯只读（不建轮次，排除当日已答题）；正式结算轮次须经 `POST /p7/quiz/round` 显式开局，服务端锁定每轮 10 题且每日最多 1 轮正式结算（`in_progress` 换题复用原 `roundId` 不重置进度，待领 `pending` 跨日仍可见且禁重抽）。
 
 ### 2.3 前端
 
