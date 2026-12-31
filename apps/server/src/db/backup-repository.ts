@@ -75,6 +75,7 @@ const BACKUP_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   payment_order_intents: '支付订单：真实资金凭证',
   player_recharge_ledger: '充值流水：真实资金审计记录',
   player_consume_ledger: '消费流水：真实资金审计记录',
+  p9_quiz_session: '科举答题结算会话与领奖状态：防止回档重复领取档位宝箱',
   p9_wp13_guild_members: '公会成员关系：跨玩家，回滚会造成成员/职位与公会现状不一致',
   p9_wp13_guild_applications: '入会申请：由公会管理层审核的跨玩家待办',
   p9_wp13_guild_donations: '公会捐赠记录：计入公会共享经验/贡献，跨玩家共享',
