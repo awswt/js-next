@@ -9,8 +9,23 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QuizStateResponse } from '@js/shared';
+import type {
+  PlayerStateResponse,
+  QuizQuestionItem,
+  QuizRoundResponse,
+  QuizStateResponse,
+} from '@js/shared';
+import { apiRequest } from '../net/http';
+import { AdventurePanel } from '../ui/panels/AdventurePanel';
 import { QuizBonusSettlement } from '../ui/panels/quiz/QuizBonusSettlement';
+
+vi.mock('../net/http', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../net/http')>();
+  return {
+    ...actual,
+    apiRequest: vi.fn(),
+  };
+});
 
 (globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -177,5 +192,260 @@ describe('QuizBonusSettlement 科举结算 UI（/game-ui-ux）', () => {
     const reloadBtn = container.querySelector('[data-testid="quiz-reload-btn"]') as HTMLButtonElement;
     expect(reloadBtn.textContent).toContain('练习抽题');
     expect(document.activeElement).toBe(reloadBtn);
+  });
+});
+
+function makeQuizQuestion(id: string): QuizQuestionItem {
+  return {
+    id,
+    difficulty: 1,
+    question: `测试题 ${id}`,
+    options: [
+      { aid: 1, text: '甲' },
+      { aid: 2, text: '乙' },
+    ],
+    rewardCopper: 500,
+    rewardSpirit: 2,
+  };
+}
+
+function makeRoundResponse(overrides: Partial<QuizRoundResponse> = {}): QuizRoundResponse {
+  return {
+    totalBank: 500,
+    roundId: null,
+    roundStatus: 'daily_bonus_claimed',
+    roundSize: 10,
+    totalQuestions: 0,
+    answeredCount: 0,
+    correctCount: 0,
+    dailyAnswered: 10,
+    dailyLimit: 20,
+    dailyBonusClaimed: true,
+    insufficientForRound: false,
+    reusedRound: false,
+    questions: [makeQuizQuestion('q_practice_1')],
+    ...overrides,
+  };
+}
+
+async function flushEffects() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe('AdventurePanel 科举交互与状态收口回归', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const mockApiRequest = vi.mocked(apiRequest);
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    mockApiRequest.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('重进面板开启练习抽题时清空旧 claimed 会话，答完后不再跳回旧结算框', async () => {
+    const claimedPrev = makeQuizState({
+      roundId: 'qround_old',
+      bonusState: 'claimed',
+      bonusPending: false,
+      bonusClaimed: true,
+      bonusPick: 0,
+      bonusRate: 0,
+      dailyBonusClaimed: true,
+    });
+    mockApiRequest.mockImplementation(async (path: string) => {
+      if (path === '/p7/quiz/state') return claimedPrev;
+      if (path === '/p7/quiz/round') return makeRoundResponse();
+      if (path === '/p7/quiz/answer') {
+        return {
+          questionId: 'q_practice_1',
+          correct: true,
+          correctAid: 1,
+          rewardCopper: 500,
+          rewardSpirit: 2,
+          dailyAnswered: 11,
+          dailyLimit: 20,
+          roundId: null,
+          playerState: { player: { vipLevel: 0 } } as unknown as PlayerStateResponse,
+        };
+      }
+      throw new Error(`Unexpected path: ${path}`);
+    });
+
+    await act(async () => {
+      root.render(<AdventurePanel initialTab="quiz" />);
+    });
+    await flushEffects();
+
+    expect(container.querySelector('[data-testid="quiz-round-note"]')?.textContent).toContain('练习题');
+
+    const optBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('甲'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      optBtn.click();
+    });
+    await flushEffects();
+
+    const finishBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('完成本组'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      finishBtn.click();
+    });
+
+    expect(container.textContent).toContain('本轮 1 题已作答完毕');
+    expect(container.querySelector('[data-testid="quiz-bonus-settlement"]')).toBeNull();
+  });
+
+  it('当日 20 题额度耗尽返回空题列表时展示配额耗尽提示与「刷新状态」，不再死循环显示 0 题完毕', async () => {
+    mockApiRequest.mockImplementation(async (path: string) => {
+      if (path === '/p7/quiz/state') {
+        return makeQuizState({
+          roundId: null,
+          totalQuestions: 0,
+          answeredCount: 0,
+          correctCount: 0,
+          scoreRank: null,
+          bonusState: 'idle',
+          tierBonus: [],
+          bonusPending: false,
+          bonusClaimed: false,
+          dailyBonusClaimed: true,
+        });
+      }
+      if (path === '/p7/quiz/round') {
+        return makeRoundResponse({
+          dailyAnswered: 20,
+          dailyLimit: 20,
+          questions: [],
+        });
+      }
+      throw new Error(`Unexpected path: ${path}`);
+    });
+
+    await act(async () => {
+      root.render(<AdventurePanel initialTab="quiz" />);
+    });
+    await flushEffects();
+
+    expect(container.textContent).toContain('今日答题配额已用尽');
+    expect(container.querySelector('[data-testid="quiz-round-note"]')?.textContent).toContain('20/20');
+    expect(container.textContent).toContain('刷新状态');
+    expect(container.textContent).not.toContain('本轮 0 题已作答完毕');
+  });
+
+  it('正式轮第 10 题待领隐藏「换一组」，领奖后同步 dailyBonusClaimed 切换「练习抽题」按钮', async () => {
+    let answered = false;
+    let claimed = false;
+    mockApiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith('/p7/quiz/state')) {
+        return makeQuizState({
+          roundId: 'qround_10',
+          answeredCount: answered ? 10 : 9,
+          correctCount: answered ? 10 : 9,
+          scoreRank: answered ? 1 : null,
+          bonusState: claimed ? 'claimed' : answered ? 'pending' : 'in_progress',
+          bonusPending: answered && !claimed,
+          bonusClaimed: claimed,
+          bonusPick: claimed ? 0 : null,
+          bonusRate: claimed ? 0 : null,
+          dailyBonusClaimed: claimed,
+        });
+      }
+      if (path === '/p7/quiz/round') {
+        return makeRoundResponse({
+          roundId: 'qround_10',
+          roundStatus: 'in_progress',
+          totalQuestions: 10,
+          answeredCount: 9,
+          dailyAnswered: 9,
+          dailyBonusClaimed: false,
+          reusedRound: true,
+          questions: [makeQuizQuestion('q_last')],
+        });
+      }
+      if (path === '/p7/quiz/answer') {
+        answered = true;
+        return {
+          questionId: 'q_last',
+          correct: true,
+          correctAid: 1,
+          rewardCopper: 500,
+          rewardSpirit: 2,
+          roundId: 'qround_10',
+          totalQuestions: 10,
+          answeredCount: 10,
+          correctCount: 10,
+          scoreRank: 1,
+          bonusState: 'pending',
+          bonusPending: true,
+          tierBonus: [
+            { idtreasure_type: 4, type: 'COPPER', param1: 50000, label: '钱币' },
+            { idtreasure_type: 18, type: 'REPUTATION', param1: 20, label: '声望' },
+          ],
+          playerState: { player: { vipLevel: 0 } } as unknown as PlayerStateResponse,
+        };
+      }
+      if (path === '/p7/quiz/bonus') {
+        claimed = true;
+        return {
+          roundId: 'qround_10',
+          rate: 0,
+          pick: 0,
+          cost: 0,
+          scoreRank: 1,
+          bonus: [
+            { idtreasure_type: 4, type: 'COPPER', param1: 50000, label: '钱币' },
+            { idtreasure_type: 18, type: 'REPUTATION', param1: 20, label: '声望' },
+          ],
+          alreadyClaimed: false,
+          playerState: { player: { vipLevel: 0 } } as unknown as PlayerStateResponse,
+        };
+      }
+      throw new Error(`Unexpected path: ${path}`);
+    });
+
+    await act(async () => {
+      root.render(<AdventurePanel initialTab="quiz" />);
+    });
+    await flushEffects();
+
+    const optBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('甲'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      optBtn.click();
+    });
+    await flushEffects();
+
+    expect(container.textContent).not.toContain('换一组');
+    const settleBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('查看结算'),
+    ) as HTMLButtonElement;
+    expect(settleBtn).toBeTruthy();
+
+    await act(async () => {
+      settleBtn.click();
+    });
+    const singleBtn = container.querySelector('[data-testid="quiz-claim-single"]') as HTMLButtonElement;
+    expect(singleBtn).toBeTruthy();
+
+    await act(async () => {
+      singleBtn.click();
+    });
+    await flushEffects();
+
+    const reloadBtn = container.querySelector('[data-testid="quiz-reload-btn"]') as HTMLButtonElement;
+    expect(reloadBtn.textContent).toContain('练习抽题');
   });
 });

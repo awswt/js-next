@@ -60,7 +60,11 @@ interface DongtianGraveCatalog {
 }
 
 interface RawTxExecutor {
-  execute?: (query: SQL) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null }>;
+  execute?: (query: SQL) => Promise<{
+    rows: Record<string, unknown>[];
+    rowCount?: number | null;
+    rowsAffected?: number;
+  }>;
   all?: (query: SQL) => Promise<Record<string, unknown>[]>;
   run?: (query: SQL) => Promise<{ rows?: Record<string, unknown>[]; rowsAffected?: number }>;
 }
@@ -75,33 +79,67 @@ const QuizStateQuerySchema = z.object({
 
 const quizCache = new Map<string, Promise<{ all: QuizQuestion[]; byId: Map<string, QuizQuestion> }>>();
 const dgCache = new Map<string, Promise<DongtianGraveCatalog>>();
-const quizTableInitialized = new WeakSet<DatabaseHandle>();
+const quizTableEnsurePromises = new WeakMap<DatabaseHandle, Promise<void>>();
+const MISSING_TABLE_SQL_STATES = new Set(['42P01']);
+const DDL_RACE_SQL_STATES = new Set(['23505', '42P07']);
 
-async function ensureQuizDailyTable(db: DatabaseHandle): Promise<void> {
-  if (quizTableInitialized.has(db)) return;
-  const intType = db.dialect === 'postgres' ? 'BIGINT' : 'INTEGER';
-  await db.client.execute({
-    sql: `
-      CREATE TABLE IF NOT EXISTS p7_quiz_daily_answers (
-        player_id TEXT NOT NULL,
-        date_key TEXT NOT NULL,
-        question_id TEXT NOT NULL,
-        answered_at ${intType} NOT NULL,
-        PRIMARY KEY (player_id, date_key, question_id)
-      )
-    `,
-    args: [],
-  });
-  quizTableInitialized.add(db);
-}
-
-function isMissingDailyTableError(err: unknown): boolean {
+function hasSqlState(err: unknown, codes: ReadonlySet<string>): boolean {
   const visited = new Set<unknown>();
   let current: unknown = err;
   while (current && !visited.has(current)) {
     visited.add(current);
-    const e = current as { code?: unknown; message?: unknown; cause?: unknown };
-    if (e.code === '42P01') return true;
+    const e = current as { code?: unknown; cause?: unknown };
+    if (typeof e.code === 'string' && codes.has(e.code)) return true;
+    current = e.cause;
+  }
+  return false;
+}
+
+async function ensureQuizDailyTable(db: DatabaseHandle): Promise<void> {
+  const existing = quizTableEnsurePromises.get(db);
+  if (existing) return existing;
+
+  const intType = db.dialect === 'postgres' ? 'BIGINT' : 'INTEGER';
+  const promise = db
+    .serializeWrite(async () => {
+      try {
+        await db.client.execute({
+          sql: `
+            CREATE TABLE IF NOT EXISTS p7_quiz_daily_answers (
+              player_id TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              question_id TEXT NOT NULL,
+              answered_at ${intType} NOT NULL,
+              PRIMARY KEY (player_id, date_key, question_id)
+            )
+          `,
+          args: [],
+        });
+      } catch (err) {
+        if (!hasSqlState(err, DDL_RACE_SQL_STATES)) throw err;
+        // PG 多连接/多实例并发冷建表可能抛出 pg_type 23505/42P07，确认表已就绪即可放行
+        await db.client.execute({
+          sql: 'SELECT 1 FROM p7_quiz_daily_answers LIMIT 0',
+          args: [],
+        });
+      }
+    })
+    .catch((err: unknown) => {
+      quizTableEnsurePromises.delete(db);
+      throw err;
+    });
+
+  quizTableEnsurePromises.set(db, promise);
+  return promise;
+}
+
+function isMissingDailyTableError(err: unknown): boolean {
+  if (hasSqlState(err, MISSING_TABLE_SQL_STATES)) return true;
+  const visited = new Set<unknown>();
+  let current: unknown = err;
+  while (current && !visited.has(current)) {
+    visited.add(current);
+    const e = current as { message?: unknown; cause?: unknown };
     const msg = typeof e.message === 'string' ? e.message.toLowerCase() : '';
     if (msg.includes('no such table') && msg.includes('p7_quiz_daily_answers')) return true;
     if (msg.includes('does not exist') && msg.includes('p7_quiz_daily_answers')) return true;
@@ -168,7 +206,7 @@ async function insertDailyAnswerInTx(
   `;
   if (typeof rawExec.execute === 'function') {
     const res = await rawExec.execute(query);
-    return Number(res.rowCount ?? 0);
+    return Number(res.rowCount ?? res.rowsAffected ?? 0);
   }
   const res = await rawExec.run!(query);
   return Number(res.rowsAffected ?? 0);

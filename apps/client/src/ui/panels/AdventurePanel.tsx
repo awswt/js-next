@@ -66,6 +66,26 @@ function formatRemainingSeconds(totalSec: number): string {
   return `${s}秒`;
 }
 
+function formatQuizRoundNote(data: QuizRoundResponse): string | null {
+  if (
+    (data.roundStatus === 'daily_bonus_claimed' ||
+      data.roundStatus === 'insufficient_daily_quota') &&
+    data.questions.length === 0
+  ) {
+    return `今日答题次数已达上限（${data.dailyAnswered}/${data.dailyLimit}），请明日再来`;
+  }
+  if (data.roundStatus === 'daily_bonus_claimed') {
+    return '今日结算宝箱已领取，以下为练习题（仅发单题铜钱/灵晶）';
+  }
+  if (data.roundStatus === 'insufficient_daily_quota') {
+    return `今日剩余题额不足 ${data.roundSize} 题，暂不开启新结算轮次（以下为练习题）`;
+  }
+  if (data.reusedRound && data.answeredCount > 0) {
+    return `已续接本轮进度（${data.answeredCount}/${data.totalQuestions}，不重置已答与正确数）`;
+  }
+  return null;
+}
+
 export interface DongtianGraveBoardProps {
   state: P7DongtianGraveState;
   busy: string | null;
@@ -878,6 +898,32 @@ export function AdventurePanel({
   const [loadErrors, setLoadErrors] = useState<Record<string, boolean>>({});
   const [retryTick, setRetryTick] = useState(0);
 
+  const applyQuizRound = async (data: QuizRoundResponse) => {
+    setQuizBankTotal(data.totalBank);
+    setQuizFeedback(null);
+    setQuizClaimedBonus(null);
+    setQuizBonusError(null);
+    if (data.roundStatus === 'pending' && data.roundId) {
+      const pendingState = await apiRequest(
+        `/p7/quiz/state?roundId=${encodeURIComponent(data.roundId)}`,
+        { schema: QuizStateResponseSchema },
+      );
+      setQuizSessionState(pendingState);
+      setQuizRoundId(data.roundId);
+      setQuizList([]);
+      setQuizIdx(0);
+      setQuizRoundNote(null);
+      return;
+    }
+    setQuizRoundId(data.roundId);
+    setQuizList(data.questions);
+    setQuizIdx(0);
+    if (!data.reusedRound) {
+      setQuizSessionState(null);
+    }
+    setQuizRoundNote(formatQuizRoundNote(data));
+  };
+
   useEffect(() => {
     if (tab === 'maze' && !maze) {
       void phase5Api.maze().then((data) => setMaze(data.state)).catch(() => undefined);
@@ -905,37 +951,7 @@ export function AdventurePanel({
             body: {},
             schema: QuizRoundResponseSchema,
           });
-          setQuizBankTotal(data.totalBank);
-          if (data.roundStatus === 'pending' && data.roundId) {
-            const pendingState = await apiRequest(
-              `/p7/quiz/state?roundId=${encodeURIComponent(data.roundId)}`,
-              { schema: QuizStateResponseSchema },
-            );
-            setQuizSessionState(pendingState);
-            setQuizRoundId(data.roundId);
-            setQuizList([]);
-            setQuizIdx(0);
-            setQuizFeedback(null);
-            setQuizRoundNote(null);
-            setQuizClaimedBonus(null);
-            setQuizBonusError(null);
-            return;
-          }
-          setQuizRoundId(data.roundId);
-          setQuizList(data.questions);
-          setQuizIdx(0);
-          setQuizFeedback(null);
-          setQuizClaimedBonus(null);
-          setQuizBonusError(null);
-          setQuizRoundNote(
-            data.roundStatus === 'daily_bonus_claimed'
-              ? '今日结算宝箱已领取，以下为练习题（仅发单题铜钱/灵晶）'
-              : data.roundStatus === 'insufficient_daily_quota'
-                ? `今日剩余题额不足 ${data.roundSize} 题，暂不开启新结算轮次（以下为练习题）`
-                : data.reusedRound && data.answeredCount > 0
-                  ? `已续接本轮进度（${data.answeredCount}/${data.totalQuestions}，不重置已答与正确数）`
-                  : null,
-          );
+          await applyQuizRound(data);
         } catch {
           setLoadErrors((previous) => ({ ...previous, quiz: true }));
         }
@@ -1431,39 +1447,6 @@ export function AdventurePanel({
               </div>
             )
           ) : (() => {
-            const applyQuizRound = async (data: QuizRoundResponse) => {
-              setQuizBankTotal(data.totalBank);
-              setQuizFeedback(null);
-              setQuizClaimedBonus(null);
-              setQuizBonusError(null);
-              if (data.roundStatus === 'pending' && data.roundId) {
-                const pendingState = await apiRequest(
-                  `/p7/quiz/state?roundId=${encodeURIComponent(data.roundId)}`,
-                  { schema: QuizStateResponseSchema },
-                );
-                setQuizSessionState(pendingState);
-                setQuizRoundId(data.roundId);
-                setQuizList([]);
-                setQuizIdx(0);
-                setQuizRoundNote(null);
-                return;
-              }
-              setQuizRoundId(data.roundId);
-              setQuizList(data.questions);
-              setQuizIdx(0);
-              if (!data.reusedRound) {
-                setQuizSessionState(null);
-              }
-              setQuizRoundNote(
-                data.roundStatus === 'daily_bonus_claimed'
-                  ? '今日结算宝箱已领取，以下为练习题（仅发单题铜钱/灵晶）'
-                  : data.roundStatus === 'insufficient_daily_quota'
-                    ? `今日剩余题额不足 ${data.roundSize} 题，暂不开启新结算轮次（以下为练习题）`
-                    : data.reusedRound && data.answeredCount > 0
-                      ? `已换题并续接本轮进度（${data.answeredCount}/${data.totalQuestions}，不重置已答与正确数）`
-                      : null,
-              );
-            };
             const reloadQuiz = () =>
               run('quiz:reload', async () => {
                 const data = await apiRequest('/p7/quiz/round', {
@@ -1597,6 +1580,7 @@ export function AdventurePanel({
                         }
                       : null,
                   );
+                  await syncQuizState(targetRoundId);
                   useUiStore.getState().pushToast({
                     tone: 'reward',
                     title: res.alreadyClaimed
@@ -1645,12 +1629,40 @@ export function AdventurePanel({
                   />
                 );
               }
+              if (quizList.length === 0) {
+                return (
+                  <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                    <BookOpen size={30} className="text-gold-200" aria-hidden="true" />
+                    <div className="font-display text-[20px] font-semibold text-gold-100">
+                      今日答题配额已用尽
+                    </div>
+                    {quizRoundNote ? (
+                      <p data-testid="quiz-round-note" className="text-[13px] text-mist-300">
+                        {quizRoundNote}
+                      </p>
+                    ) : null}
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 'quiz:reload'}
+                      disabled={busy !== null}
+                      onClick={() => void reloadQuiz()}
+                    >
+                      刷新状态
+                    </SealButton>
+                  </div>
+                );
+              }
               return (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
                   <BookOpen size={30} className="text-gold-200" aria-hidden="true" />
                   <div className="font-display text-[20px] font-semibold text-gold-100">
                     本轮 {quizList.length} 题已作答完毕
                   </div>
+                  {quizRoundNote ? (
+                    <p data-testid="quiz-round-note" className="text-[13px] text-mist-300">
+                      {quizRoundNote}
+                    </p>
+                  ) : null}
                   <SealButton
                     loading={busy === 'quiz:reload'}
                     disabled={busy !== null}
@@ -1720,15 +1732,17 @@ export function AdventurePanel({
                         : `正确答案 ${String.fromCharCode(64 + quizFeedback.correctAid)}`}
                     </span>
                     <div className="flex gap-2">
-                      <SealButton
-                        variant="secondary"
-                        loading={busy === 'quiz:reload'}
-                        disabled={busy !== null}
-                        onClick={() => void reloadQuiz()}
-                        className="px-3"
-                      >
-                        换一组
-                      </SealButton>
+                      {!(quizRoundId && quizSessionState?.bonusPending) ? (
+                        <SealButton
+                          variant="secondary"
+                          loading={busy === 'quiz:reload'}
+                          disabled={busy !== null}
+                          onClick={() => void reloadQuiz()}
+                          className="px-3"
+                        >
+                          换一组
+                        </SealButton>
+                      ) : null}
                       <SealButton
                         onClick={() => {
                           setQuizFeedback(null);

@@ -609,4 +609,42 @@ describe('F-12 科举答题结算奖励（SQLite 双保险验证）', () => {
     });
     expect(Number(rewardCnt.rows[0]?.cnt ?? 0)).toBe(1);
   });
+
+  it('冷库多玩家并发 POST /p7/quiz/round 初始化日答表无 DDL 竞态，同玩家并发只建 1 轮', async () => {
+    const app = await openTestApp();
+    const players = await Promise.all([
+      createQuizPlayer(app),
+      createQuizPlayer(app),
+      createQuizPlayer(app),
+    ]);
+
+    const coldRes = await Promise.all(
+      players.map((p) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/v1/p7/quiz/round',
+          headers: p.headers,
+          payload: {},
+        }),
+      ),
+    );
+    expect(coldRes.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    const coldBodies = coldRes.map((r) =>
+      QuizRoundResponseSchema.parse(JSON.parse(r.body) as unknown),
+    );
+    expect(new Set(coldBodies.map((b) => b.roundId)).size).toBe(3);
+
+    const samePlayer = await createQuizPlayer(app);
+    const sameRes = await Promise.all([
+      app.inject({ method: 'POST', url: '/api/v1/p7/quiz/round', headers: samePlayer.headers, payload: {} }),
+      app.inject({ method: 'POST', url: '/api/v1/p7/quiz/round', headers: samePlayer.headers, payload: {} }),
+      app.inject({ method: 'POST', url: '/api/v1/p7/quiz/round', headers: samePlayer.headers, payload: {} }),
+    ]);
+    expect(sameRes.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    const sameRoundIds = sameRes.map(
+      (r) => QuizRoundResponseSchema.parse(JSON.parse(r.body) as unknown).roundId,
+    );
+    expect(new Set(sameRoundIds).size).toBe(1);
+    expect(await countSessions(app, samePlayer.playerId)).toBe(1);
+  });
 });
