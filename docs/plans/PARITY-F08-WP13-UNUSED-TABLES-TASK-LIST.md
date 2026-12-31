@@ -122,3 +122,5 @@
 2. 按域依次核对：天梯 → 大乱斗 → 打造/竞猜 → 军团 → 通用（每域 1 次 PR / 1 段核对记录）；
 3. 对 `ADOPT` 项按优先级再排后续单；对 `CLEANUP` 项集中清理并回归 schema 行数断言；
 4. 最终把结论回写本单「附录：结论表」并汇报。
+
+> 分诊结论已产出：见 [F08-WP13-UNUSED-TABLES-TRIAGE.md](./F08-WP13-UNUSED-TABLES-TRIAGE.md)（36 张全量结论：`EQUIVALENT` 16 / `ADOPT` 3 / `DEFER` 17 / `CLEANUP` 0；3 张 `ADOPT` 已分别建单 `PARITY-F08a/b/c`）。
