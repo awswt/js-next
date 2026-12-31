@@ -112,7 +112,11 @@ describe('WP11 wp11-pve.json 配置表契约与外键闭合', () => {
     expect(seed.meta.tableCounts.graves).toBe(23);
     expect(seed.meta.tableCounts.dongtians).toBe(14);
     expect(seed.meta.tableCounts.sealdevil_campaigns).toBe(24);
-    expect(Object.keys(seed.tables)).toHaveLength(60);
+    expect(seed.meta.sourceTableCount).toBe(58);
+    expect(Object.keys(seed.tables)).toHaveLength(58);
+    expect(seed.tables).not.toHaveProperty('bagua_activitys');
+    expect(seed.tables).not.toHaveProperty('campaign_festivals');
+    expect(seed.config).not.toHaveProperty('baguaActivities');
     expect(seed.meta.totalRows).toBe(
       Object.values(seed.tables).reduce((sum, rows) => sum + rows.length, 0),
     );

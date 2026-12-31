@@ -6,7 +6,7 @@ WP11 高阶 PVE 副本群提取脚本（幂等 / 确定性）。
 输出:        data/tables/seed/wp11-pve.json
 
 覆盖内容包括：
-- 原表全量快照 `tables`（WP11 归属 59 表 + battle_types）与 `meta.tableCounts` / `meta.missing`；
+- 原表全量快照 `tables`（WP11 归属 57 表 + battle_types）与 `meta.tableCounts` / `meta.missing`；
 - 由原表确定性派生的可玩配置 `config`：
   * dummy          木人巷 32 关（dummy_challenge_settings/templates，10 回合限制）
   * zhenyaota      镇妖塔 200 层（zhenyaota_templates/bounss）
@@ -47,15 +47,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SEED_DIR = REPO_ROOT / "data" / "tables" / "seed"
 DEFAULT_OUT = SEED_DIR / "wp11-pve.json"
 
-# WP11 归属 59 表（P9.5 计划附录 A）+ battle_types（23 种战役类型判定对照）
+# WP11 归属 57 表（P9.5 计划附录 A；已按 F-07/F-10 拍板移除 bagua_activitys 与 campaign_festivals）+ battle_types（23 种战役类型判定对照）
 WP11_TABLES: list[str] = [
     "anecdote_rewards",
-    "bagua_activitys",
     "campaign_copy_categorys",
     "campaign_copy_troop_armys",
     "campaign_copy_troops",
     "campaign_copys",
-    "campaign_festivals",
     "campaign_fk_bonuss",
     "campaign_signs",
     "campaign_types",
@@ -936,10 +934,6 @@ def build_reference(pkl: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "campaignCount": _int(r.get("campaign_count")),
             }
             for r in sorted(pkl.get("heavens", []), key=lambda x: _int(x.get("id")))
-        ],
-        "baguaActivities": [
-            {"id": _int(r.get("id")), "type": _int(r.get("type"))}
-            for r in sorted(pkl.get("bagua_activitys", []), key=lambda x: _int(x.get("id")))
         ],
         "trialBattleBonuss": [
             {
