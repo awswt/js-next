@@ -59,6 +59,40 @@ export function resolveNationEventBonus(
   return { bonusId: 0, type, contribution: 0, reputation: 0 };
 }
 
+export interface Wp13NationEventBonusTier extends Wp13NationEventBonus {
+  /** 该档里程碑的起始阈值（原表 param0）。 */
+  threshold: number;
+}
+
+/**
+ * nation_event_bonuss 里程碑逐档返回：凡 `param0 <= value` 的行都视为已达成（按 param0 升序）。
+ * 用于单次结算跨越多个阈值时逐档补发，避免只命中最高档而永久漏发低档（id7..14 type2 区间连续）。
+ * ref: nation_event_bonuss（20 行）；NationEventUI.cs:440-451。
+ */
+export function resolveReachedNationEventBonuses(
+  rows: readonly Row[],
+  query: { type: number; value: number },
+): Wp13NationEventBonusTier[] {
+  const type = Math.floor(query.type);
+  const value = Number.isFinite(query.value) ? query.value : 0;
+  const reached: Wp13NationEventBonusTier[] = [];
+  for (const row of rows) {
+    if (Math.floor(wp13Num(row, 'type')) !== type) continue;
+    if (row.param0 === undefined || row.param0 === null || row.param0 === '') continue;
+    const threshold = wp13Num(row, 'param0', 0);
+    if (value < threshold) continue;
+    reached.push({
+      bonusId: Math.floor(wp13Num(row, 'id')),
+      type,
+      contribution: Math.max(0, Math.floor(wp13Num(row, 'contribution'))),
+      reputation: Math.max(0, Math.floor(wp13Num(row, 'reputation'))),
+      threshold,
+    });
+  }
+  reached.sort((a, b) => a.threshold - b.threshold || a.bonusId - b.bonusId);
+  return reached;
+}
+
 /**
  * nation_kill_bonuss：每日击杀排行 rank(1..21) → reputation；未上榜或越界返回 0。
  * ref: nation_kill_bonuss（主键 rank，1→4000…21→100）；NationDailyQuestUI.cs:185-242。

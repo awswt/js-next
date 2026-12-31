@@ -11,6 +11,7 @@ import {
   NATION_PHANTOM_MAX_PER_CITY,
   applyNationFameFragment,
   arenaSeasonKey,
+  canonicalizeHeroGid,
   nationFameRemoveCost,
   nationFameVisibleItems,
   nationPhantomCooldownRemaining,
@@ -33,8 +34,10 @@ import {
 } from '@js/shared';
 import type { AppContext } from '../context.js';
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
-import { createRepositories } from '../db/repositories.js';
+import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
+import { grantPremiumGeneralAward } from './hero-systems.js';
+import { grantWp10ArtifactInstance } from './wp10-instance-grants.js';
 import { settle, chargeRewards, utcDay } from './phase5.js';
 import { addPlayerReputationInTransaction } from './player-reputation.js';
 import { applyRewards } from './rewards.js';
@@ -112,6 +115,52 @@ function drawPoolSlot(ctx: AppContext, pool: readonly Row[], slot: number): Wp13
   const picked = pickNationFameReward(pool, nextRoll(ctx));
   if (!picked) throw appError('INTERNAL_ERROR', '国家荣耀奖池为空');
   return itemToSlot(slot, picked);
+}
+
+/**
+ * 碎片集齐（finished 由 false → true）或整卡入账时的实际奖励发放。
+ * ref: FameHallUI.cs:1201-1226（碎片达 fragment_max 置 finished）、1257-1283（服务端下发 bonus：
+ * idtreasure_type=0 → 武将 param0；=36 → 法宝 param0；其余走通用 Treasure 展示）。
+ */
+async function grantNationFameCompletedItem(
+  ctx: AppContext,
+  repos: Repositories,
+  playerId: string,
+  item: { treasureType: number; param0: number; param1: number },
+  now: number,
+): Promise<Reward | null> {
+  if (item.treasureType === 0 && item.param0 > 0) {
+    const gid = canonicalizeHeroGid(item.param0);
+    const heroName = ctx.tables.heroesById.get(`hero_gen_${gid}`)?.name ?? `武将${item.param0}`;
+    const granted = await grantPremiumGeneralAward(
+      repos,
+      ctx.tables,
+      playerId,
+      { templateId: item.param0, label: heroName, amount: Math.max(1, item.param1) },
+      now,
+    );
+    return granted.reward;
+  }
+  if (item.treasureType === 36 && item.param0 > 0) {
+    const granted = await grantWp10ArtifactInstance(
+      repos,
+      ctx.tables,
+      playerId,
+      item.param0,
+      Math.max(1, item.param1),
+      now,
+    );
+    return {
+      type: 'CURRENCY',
+      currencyId: `wp10_artifact:${granted.templateId}`,
+      currencyLabel: granted.name,
+      amount: 1,
+    };
+  }
+  const single = resolveOriginalTreasureReward(item.treasureType, item.param1);
+  if (!single) return null;
+  const applied = await applyRewards(repos, ctx.tables, playerId, [single], now);
+  return applied[0] ?? single;
 }
 
 /* ------------------------- 国家荣耀抽卡（FameHallUI） --------------------- */
@@ -412,6 +461,14 @@ export async function drawNationFameLottery(
         if (candidate.length > 0) {
           const applied = await applyRewards(repos, ctx.tables, playerId, candidate, now);
           reward = applied[0] ?? candidate[0] ?? null;
+        } else if (drawn.param0 > 0) {
+          reward = await grantNationFameCompletedItem(
+            ctx,
+            repos,
+            playerId,
+            { treasureType: drawn.treasureType, param0: drawn.param0, param1: drawn.param1 },
+            now,
+          );
         }
       }
       // 整卡记录（含无 Reward 通道的将领/法宝卡）写入已获得列表，finished=true。
@@ -432,11 +489,12 @@ export async function drawNationFameLottery(
         [playerId, seasonKey, drawn.itemId],
       );
       const fragmentMax = Math.max(1, drawn.fragmentMax);
+      const wasFinished = existingRows[0] ? rowBool(existingRows[0], 'finished') : false;
       const nextFragment = applyNationFameFragment(
         existingRows[0]
           ? {
               fragmentNum: Math.floor(num(existingRows[0], 'fragment_num')),
-              finished: rowBool(existingRows[0], 'finished'),
+              finished: wasFinished,
             }
           : null,
         drawn.fragment,
@@ -468,6 +526,15 @@ export async function drawNationFameLottery(
         fragmentMax,
         finished: nextFragment.finished,
       };
+      if (nextFragment.finished && !wasFinished) {
+        reward = await grantNationFameCompletedItem(
+          ctx,
+          repos,
+          playerId,
+          { treasureType: drawn.treasureType, param0: drawn.param0, param1: drawn.param1 },
+          now,
+        );
+      }
     }
     await dbQuery(
       tx,
@@ -496,14 +563,18 @@ export async function drawNationFameLottery(
 
 /* ------------------------------ 幻影部队 --------------------------------- */
 
-function phantomView(row: Row): Wp13NationPhantom {
+function phantomView(row: Row, now?: number): Wp13NationPhantom {
+  const expiresAt = Math.max(0, Math.floor(num(row, 'expires_at')));
+  const rawStatus = str(row, 'status', 'active');
+  const status =
+    rawStatus === 'active' && now !== undefined && expiresAt <= now ? 'expired' : rawStatus;
   return {
     id: str(row, 'id'),
     cityId: Math.max(1, Math.floor(num(row, 'city_id'))),
     phantomTimesBefore: Math.max(0, Math.floor(num(row, 'phantom_times_before'))),
     createdAt: Math.max(0, Math.floor(num(row, 'created_at'))),
-    expiresAt: Math.max(0, Math.floor(num(row, 'expires_at'))),
-    status: str(row, 'status', 'active'),
+    expiresAt,
+    status,
   };
 }
 
@@ -574,7 +645,7 @@ export async function getNationPhantomState(
       cooldownRemainingMs: nationPhantomCooldownRemaining(state.nextPhantomTime, now),
       maxPerCity: NATION_PHANTOM_MAX_PER_CITY,
       cities,
-      phantoms: rows.map(phantomView),
+      phantoms: rows.map((row) => phantomView(row, now)),
       gold: Math.max(0, Math.floor(playerState.player.gold)),
       playerState,
     };

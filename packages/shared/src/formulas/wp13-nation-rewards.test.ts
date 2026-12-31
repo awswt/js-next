@@ -12,6 +12,7 @@ import {
   pickNationFameReward,
   resolveNationCardSetBonus,
   resolveNationEventBonus,
+  resolveReachedNationEventBonuses,
   resolveNationEventSpecial,
   resolveNationKillBonus,
 } from './wp13-nation-rewards.js';
@@ -123,6 +124,35 @@ describe('WP13 国战事件/击杀奖励与卡牌套装公式', () => {
     });
     // 反向：499999 未达首档
     expect(resolveNationEventBonus(EVENT_BONUS_ROWS, { type: 2, value: 499_999 }).bonusId).toBe(0);
+  });
+
+  it('resolveReachedNationEventBonuses 逐档返回已达成里程碑，单次跨多档不漏发低档', () => {
+    // 反向：低于首档阈值 500000 无任何达成档
+    expect(resolveReachedNationEventBonuses(EVENT_BONUS_ROWS, { type: 2, value: 499_999 })).toEqual([]);
+    // ref: nation_event_bonuss id7 param0=500000 contribution=50；id8 param0=1000000 contribution=125
+    expect(
+      resolveReachedNationEventBonuses(EVENT_BONUS_ROWS, { type: 2, value: 1_200_000 }).map((entry) => [
+        entry.bonusId,
+        entry.threshold,
+        entry.contribution,
+        entry.reputation,
+      ]),
+    ).toEqual([
+      [7, 500_000, 50, 0],
+      [8, 1_000_000, 125, 0],
+    ]);
+    // ref: nation_event_bonuss id7..14 共 8 档（param0 500000..12000000），12,000,000 全部达成
+    expect(
+      resolveReachedNationEventBonuses(EVENT_BONUS_ROWS, { type: 2, value: 12_000_000 }).map(
+        (entry) => entry.bonusId,
+      ),
+    ).toEqual([7, 8, 9, 10, 11, 12, 13, 14]);
+    // 反向：其他 type 的档位不混入
+    expect(
+      resolveReachedNationEventBonuses(EVENT_BONUS_ROWS, { type: 2, value: 500_000 }).every(
+        (entry) => entry.type === 2,
+      ),
+    ).toBe(true);
   });
 
   it('nation_event_bonuss type3 阶段奖与 type4 每超额城 25/25', () => {

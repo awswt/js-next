@@ -327,6 +327,76 @@ describe('WP13 国家荣耀抽卡（FameHallUI）E2E', () => {
     expect(started.items.every((item) => item.itemId === 21)).toBe(true);
   });
 
+  it('碎片集齐时按原版下发武将整卡（param0→hero_gen_235），已满后再次抽到不重复发奖', async () => {
+    currentSeed = 0;
+    const guest = await createGuest();
+    await setNationResources(guest, { contribution: 1000, reputation: 0 });
+    parse(Wp13NationFameStartResponseSchema, await startFame(guest, 1));
+    // 预置 item1（碎片 id=1, param0=235, fragment_max=10）碎片 9，抽中槽位 1 即集齐
+    await app.context.db.client.execute({
+      sql: `INSERT INTO p9_wp13_nation_fame_fragments
+              (player_id, season_key, item_id, fragment_num, fragment_max, finished, updated_at)
+            VALUES (?, ?, 1, 9, 10, 0, ?)
+            ON CONFLICT (player_id, season_key, item_id) DO UPDATE SET
+              fragment_num = 9, fragment_max = 10, finished = 0, updated_at = excluded.updated_at`,
+      args: [guest.playerId, SEASON_KEY, NOW],
+    });
+    const completed = parse(Wp13NationFameDrawResponseSchema, await drawFame(guest, [], 1));
+    expect(completed.fragment).toEqual({ itemId: 1, fragmentNum: 10, fragmentMax: 10, finished: true });
+    // ref: nation_rank_chest_items id=1 {idtreasure_type 缺省=0(将领), param0:235, fragment:1, fragment_max:10}
+    // ref: FameHallUI.cs:1201-1226,1257-1283 集齐时服务端下发 bonus 整卡（type0 → ShowSPGet_General(param0)）
+    expect(completed.reward).toMatchObject({
+      type: 'CURRENCY',
+      currencyId: 'hero:hero_gen_235',
+      currencyLabel: '淳于琼',
+      amount: 1,
+    });
+    const heroRows = await app.context.db.client.execute({
+      sql: `SELECT template_id FROM player_heroes WHERE player_id = ? AND template_id = 'hero_gen_235'`,
+      args: [guest.playerId],
+    });
+    expect(heroRows.rows).toHaveLength(1);
+    // 再开一局并再次抽中同一张已集齐碎片：finished 保持 true，但不重复发放武将
+    await setNationResources(guest, { contribution: 1000, reputation: 0 });
+    parse(Wp13NationFameStartResponseSchema, await startFame(guest, 1));
+    const repeat = parse(Wp13NationFameDrawResponseSchema, await drawFame(guest, [], 1));
+    expect(repeat.fragment).toEqual({ itemId: 1, fragmentNum: 10, fragmentMax: 10, finished: true });
+    expect(repeat.reward).toBeNull();
+    const heroRowsAfter = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM player_heroes
+            WHERE player_id = ? AND template_id = 'hero_gen_235'`,
+      args: [guest.playerId],
+    });
+    expect(Number(heroRowsAfter.rows[0]?.count)).toBe(1);
+  });
+
+  it('法宝碎片集齐发放原版法宝实例（type36 param0=30 → 六韬）', async () => {
+    const guest = await createGuest();
+    // chest2 可见池 weight：id21/22/23 各 7、id24 10、id25 2（合计 33）；roll=15/33 命中 id23（type36 碎片 param0=30）
+    currentSeed = Math.floor((15 / 33) * 4294967296);
+    await setNationResources(guest, { contribution: 1500, reputation: 50000 });
+    const started = parse(Wp13NationFameStartResponseSchema, await startFame(guest, 2));
+    expect(started.items.every((item) => item.itemId === 23)).toBe(true);
+    await app.context.db.client.execute({
+      sql: `INSERT INTO p9_wp13_nation_fame_fragments
+              (player_id, season_key, item_id, fragment_num, fragment_max, finished, updated_at)
+            VALUES (?, ?, 23, 9, 10, 0, ?)
+            ON CONFLICT (player_id, season_key, item_id) DO UPDATE SET
+              fragment_num = 9, fragment_max = 10, finished = 0, updated_at = excluded.updated_at`,
+      args: [guest.playerId, SEASON_KEY, NOW],
+    });
+    currentSeed = 0;
+    const completed = parse(Wp13NationFameDrawResponseSchema, await drawFame(guest, [], 1));
+    expect(completed.fragment).toEqual({ itemId: 23, fragmentNum: 10, fragmentMax: 10, finished: true });
+    // ref: FameHallUI.cs:1257-1268 type36 → ShowSPGet_Artifact(param0)；artifact_forge_infos idartifact_template=30 → 六韬
+    expect(completed.reward).toEqual({
+      type: 'CURRENCY',
+      currencyId: 'wp10_artifact:30',
+      currencyLabel: '六韬',
+      amount: 1,
+    });
+  });
+
   it('并发开局只成功一次，失败方不扣战功', async () => {
     currentSeed = 0;
     const guest = await createGuest();

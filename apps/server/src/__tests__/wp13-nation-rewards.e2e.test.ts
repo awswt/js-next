@@ -177,6 +177,39 @@ describe('WP13 国战事件奖励与卡牌套装 E2E（事件窗口内）', () =
     expect(await scalar(app, `SELECT COUNT(*) AS v FROM p9_wp13_nation_event_bonus_claims WHERE player_id = ?`, [guest.playerId])).toBe(1);
   });
 
+  it('单次攻城跨越多个个人击杀里程碑时逐档补发（id7+id8）且不丢低档', async () => {
+    const guest = await createGuest(app);
+    // 预置 999999 击杀，本次攻城击杀后累计落在 [1000000, 1499999]，同时达成 id7(500000) 与 id8(1000000)
+    await seedEventKills(app, guest.playerId, EVENT_NOW, 999_999);
+    const result = parse(Wp13NationBattleResponseSchema, await battle(app, guest, 1, 'multi-milestone-1'));
+    expect(result.won).toBe(true);
+    // ref: nation_event_bonuss id7 contribution=50 + id8 contribution=125 = 175（type2 无 reputation）
+    expect(result.eventBonusContribution).toBe(175);
+    expect(result.eventBonusReputation).toBe(0);
+    const claims = await app.context.db.client.execute({
+      sql: `SELECT bonus_id FROM p9_wp13_nation_event_bonus_claims
+            WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?
+            ORDER BY bonus_id`,
+      args: [guest.playerId, arenaSeasonKey(EVENT_NOW), utcDay(EVENT_NOW), EVENT_ID],
+    });
+    expect(claims.rows.map((row) => Number(row.bonus_id))).toEqual([7, 8]);
+    expect(
+      await scalar(
+        app,
+        `SELECT contribution AS v FROM p9_wp13_nation_event_scores
+         WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?`,
+        [guest.playerId, arenaSeasonKey(EVENT_NOW), utcDay(EVENT_NOW), EVENT_ID],
+      ),
+    ).toBe(result.contributionGained + 175);
+    expect(
+      await scalar(
+        app,
+        'SELECT contribution AS v FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
+        [guest.playerId, arenaSeasonKey(EVENT_NOW)],
+      ),
+    ).toBe(result.contributionGained + 175);
+  });
+
   it('未达里程碑门槛（累计击杀不足 500000）不发奖', async () => {
     const guest = await createGuest(app);
     await seedEventKills(app, guest.playerId, EVENT_NOW, 0);

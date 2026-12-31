@@ -66,6 +66,7 @@ import {
   brawlStreakRewards,
   brawlWinRewards,
   buildNationAdjacency,
+  canonicalizeHeroGid,
   craftSupportCraftType,
   isCraftSupportMatchType,
   guildCanManageMember,
@@ -119,7 +120,7 @@ import {
   type RescueTokenKey,
   resolveCraftSchedule,
   resolveNationBattle,
-  resolveNationEventBonus,
+  resolveReachedNationEventBonuses,
   resolveOriginalTreasureReward,
   selectCraftSupportBonus,
   simulateBattle,
@@ -251,6 +252,7 @@ import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
 } from './player-reputation.js';
+import { grantPremiumGeneralAward } from './hero-systems.js';
 import { applyRewards } from './rewards.js';
 
 type Row = Wp13TableRow;
@@ -2412,7 +2414,8 @@ export async function attackNationCity(
            updated_at = excluded.updated_at`,
         [playerId, seasonKey, utcDay(now), eventId, contribution, kills, now],
       );
-      // 个人击杀里程碑（nation_event_bonuss type2）：按当日累计击杀命中区间，每档只发一次。
+      // 个人击杀里程碑（nation_event_bonuss type2）：按当日累计击杀逐档补发已达成且未领取的档位。
+      // 单次攻城可能一次越过多个阈值，必须逐档发放（每档只发一次），不能只命中最高档。
       // ref: NationEventUI.cs:153-169,440-451（id7..14 type2 个人击杀里程碑）；nation_event_bonuss 20 行。
       const scoreRows = await dbQuery(
         tx,
@@ -2421,54 +2424,53 @@ export async function attackNationCity(
         [playerId, seasonKey, utcDay(now), eventId],
       );
       const totalKills = Math.max(0, Math.floor(num(scoreRows[0], 'kills')));
-      const bonus = resolveNationEventBonus(rowsOf(catalog, 'nation_event_bonuss'), {
-        type: 2,
-        value: totalKills,
-      });
-      if (bonus.bonusId > 0) {
+      const reachedBonuses = resolveReachedNationEventBonuses(
+        rowsOf(catalog, 'nation_event_bonuss'),
+        { type: 2, value: totalKills },
+      );
+      for (const bonus of reachedBonuses) {
         const claimRows = await dbQuery(
           tx,
           `SELECT bonus_id FROM p9_wp13_nation_event_bonus_claims
            WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ? AND bonus_id = ?`,
           [playerId, seasonKey, utcDay(now), eventId, bonus.bonusId],
         );
-        if (claimRows.length === 0) {
+        if (claimRows.length > 0) continue;
+        await dbQuery(
+          tx,
+          `INSERT INTO p9_wp13_nation_event_bonus_claims
+            (player_id, season_key, date_key, event_id, bonus_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (player_id, season_key, date_key, event_id, bonus_id) DO NOTHING`,
+          [playerId, seasonKey, utcDay(now), eventId, bonus.bonusId, now],
+        );
+        eventBonusContribution += bonus.contribution;
+        eventBonusReputation += bonus.reputation;
+        if (bonus.contribution > 0) {
           await dbQuery(
             tx,
-            `INSERT INTO p9_wp13_nation_event_bonus_claims
-              (player_id, season_key, date_key, event_id, bonus_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (player_id, season_key, date_key, event_id, bonus_id) DO NOTHING`,
-            [playerId, seasonKey, utcDay(now), eventId, bonus.bonusId, now],
+            `UPDATE p9_wp13_nation_participants
+             SET contribution = contribution + ?, updated_at = ?
+             WHERE player_id = ? AND season_key = ?`,
+            [bonus.contribution, now, playerId, seasonKey],
           );
-          eventBonusContribution = bonus.contribution;
-          eventBonusReputation = bonus.reputation;
-          if (bonus.contribution > 0) {
-            await dbQuery(
-              tx,
-              `UPDATE p9_wp13_nation_participants
-               SET contribution = contribution + ?, updated_at = ?
-               WHERE player_id = ? AND season_key = ?`,
-              [bonus.contribution, now, playerId, seasonKey],
-            );
-            await dbQuery(
-              tx,
-              `UPDATE p9_wp13_nation_event_scores
-               SET contribution = contribution + ?, updated_at = ?
-               WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?`,
-              [bonus.contribution, now, playerId, seasonKey, utcDay(now), eventId],
-            );
-          }
-          if (bonus.reputation > 0) {
-            await dbQuery(
-              tx,
-              `UPDATE p9_wp13_nation_participants
-               SET reputation = reputation + ?, updated_at = ?
-               WHERE player_id = ? AND season_key = ?`,
-              [bonus.reputation, now, playerId, seasonKey],
-            );
-            await addPlayerReputationInTransaction(tx, playerId, bonus.reputation, now);
-          }
+          await dbQuery(
+            tx,
+            `UPDATE p9_wp13_nation_event_scores
+             SET contribution = contribution + ?, updated_at = ?
+             WHERE player_id = ? AND season_key = ? AND date_key = ? AND event_id = ?`,
+            [bonus.contribution, now, playerId, seasonKey, utcDay(now), eventId],
+          );
+        }
+        if (bonus.reputation > 0) {
+          await dbQuery(
+            tx,
+            `UPDATE p9_wp13_nation_participants
+             SET reputation = reputation + ?, updated_at = ?
+             WHERE player_id = ? AND season_key = ?`,
+            [bonus.reputation, now, playerId, seasonKey],
+          );
+          await addPlayerReputationInTransaction(tx, playerId, bonus.reputation, now);
         }
       }
     }
@@ -5481,6 +5483,22 @@ export async function refreshRescueQuests(
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
+    const cleared = new Set(parseClearedQuestIds(row.cleared_json));
+    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
+    const templates = rowsOf(catalog, 'rescue_quest_templates')
+      .filter((item) => num(item, 'id') > 0)
+      .sort((a, b) => num(a, 'id') - num(b, 'id'));
+    const levelOf = (id: number): number =>
+      Math.max(1, Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(id)] ?? 1));
+    // ref: RescueUI.cs:516,1004-1017,1042-1056 IsFullStar() 时刷新按钮禁用：已通关或满星关卡不参与升星，
+    // 无任何可升星关卡时禁止刷新，避免空扣免费次数或 60 金币。
+    const upgradable = templates.filter((template) => {
+      const id = Math.floor(num(template, 'id'));
+      return !cleared.has(id) && levelOf(id) < RESCUE_MAX_BONUS_LEVEL;
+    });
+    if (upgradable.length === 0) {
+      throw appError('PREREQUISITE_NOT_MET', '当前没有可升星的驰援关卡');
+    }
     const usedFree = Math.max(0, Math.floor(num(row, 'refresh_free_used')));
     const wantGold = body.isGold === true;
     const quote = wantGold
@@ -5495,21 +5513,12 @@ export async function refreshRescueQuests(
         productRefId: dateKey,
       });
     }
-    const cleared = new Set(parseClearedQuestIds(row.cleared_json));
-    const bonusLevels = parseRescueBonusLevels(str(row, 'bonus_json', '{}'));
     const levelupRows = rowsOf(catalog, 'rescue_refresh_levelup_chances');
     const rng = createRescueRng(ctx.nextSeed() >>> 0);
     const leveledUpQuestIds: number[] = [];
-    const templates = rowsOf(catalog, 'rescue_quest_templates')
-      .filter((item) => num(item, 'id') > 0)
-      .sort((a, b) => num(a, 'id') - num(b, 'id'));
-    for (const template of templates) {
+    for (const template of upgradable) {
       const id = Math.floor(num(template, 'id'));
-      if (cleared.has(id)) continue;
-      const before = Math.max(
-        1,
-        Math.min(RESCUE_MAX_BONUS_LEVEL, bonusLevels[String(id)] ?? 1),
-      );
+      const before = levelOf(id);
       const after = nextRescueBonusLevel(before, levelupRows, rng);
       bonusLevels[String(id)] = after;
       if (after !== before) leveledUpQuestIds.push(id);
@@ -5720,15 +5729,32 @@ export async function buyRescueShopItem(
       { shopId: RESCUE_DEFAULT_SHOP_ID, tokens, bought: boughtBefore },
     );
     const item = resolved.item;
-    const reward = resolveOriginalTreasureReward(item.treasureType, item.param1);
-    if (!reward) {
-      throw appError(
-        'VALIDATION_ERROR',
-        `驰援商品 ${item.id} 的奖励类型 ${item.treasureType} 暂未接入入账映射`,
+    let applied: Reward[];
+    if (item.treasureType === 0 && item.param0 > 0) {
+      // ref: RescueShopItemTemplate.cs:39 `_Treasure.make(treasure_type,param0,param1)`；
+      // RescueUI.cs:1366-1371 + :1281 展示将领：treasure_type=0 为武将卡，param0=general_template id、param1=份数
+      // （device rescue_shop_items id=84 → param0=1205, param1=1）。
+      const gid = canonicalizeHeroGid(item.param0);
+      const heroName = ctx.tables.heroesById.get(`hero_gen_${gid}`)?.name ?? `武将${item.param0}`;
+      const granted = await grantPremiumGeneralAward(
+        repos,
+        ctx.tables,
+        playerId,
+        { templateId: item.param0, label: heroName, amount: Math.max(1, item.param1) },
+        now,
       );
+      applied = [granted.reward];
+    } else {
+      const reward = resolveOriginalTreasureReward(item.treasureType, item.param1);
+      if (!reward) {
+        throw appError(
+          'VALIDATION_ERROR',
+          `驰援商品 ${item.id} 的奖励类型 ${item.treasureType} 暂未接入入账映射`,
+        );
+      }
+      applied = await applyRewards(repos, ctx.tables, playerId, [reward], now);
     }
     tokens[resolved.tokenKey] -= resolved.cost;
-    const applied = await applyRewards(repos, ctx.tables, playerId, [reward], now);
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_rescue_purchases (player_id, period_key, item_id, count, updated_at)

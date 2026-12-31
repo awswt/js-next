@@ -5,6 +5,7 @@
 - **建议分支**：`feat/parity-f08-wp13-unused-tables`（可拆 2~3 个 PR，按域归属；本单是**核对/分诊任务单**，默认不直接改玩法经济）
 - **原版查证真源**：`js-origin`（`origin_query.py table <表>` 逐表核对字段/取表点/协议；`sem search`/`sem ui` 找旧 UI 引用）
 - **预估改动面**：核对报告 + seed/schema 清理或拆分子任务单；不直接改运行逻辑（若某表经核实确属遗漏功能，再单独开对应 F 系列扩展单）
+- **产品拍板（2026-12-31）**：① 等 F-03 / F-05 / F-06 合入后收口分诊；② `ADOPT` 只登记并另开任务单排期，不在 P2 内实现；③ `CLEANUP` 直接从 seed、提取脚本与 schema 删除并同步测试（文档保留审计记录）；④ `craft_shop_items`（9 行）并入 F-04 协同评估处理，不单列。详见 [`PARITY-P2-PRODUCT-DECISIONS.md`](./PARITY-P2-PRODUCT-DECISIONS.md) D-F08。
 
 ---
 
@@ -92,7 +93,7 @@
 
 - `craft_bonuss`、`craft_shop_items`、`craftworld_bet_bonuss`、`craftworld_bet_choices`、`craftworld_bet_point_params`：
   - 新版 `wave7-craft-bet.ts` 使用 `data/tables/seed/wave7-craft-bet.json`（`loadCraftBetSeed`），字段与 wp13 表不同源；核对 `wave7-craft-bet.json` 是否已覆盖 `choices/bonuss/point_params` 的语义（可能由 T7-D3 重写等价规则）→ `EQUIVALENT` 或 `DEFER`；
-  - `craft_shop_items`（9 行）已实测前 8 行为 `treasure_type=54, param0=7/263/.../1799, param1=43, cost=1200`（与 F-04 `hero_shops` 售卖同批特殊宝石），第 9 行为 `treasure_type=88, cost=600`；建议与 F-04 协同评估是否合并或拆单。
+  - `craft_shop_items`（9 行）已实测前 8 行为 `treasure_type=54, param0=7/263/.../1799, param1=43, cost=1200`（与 F-04 `hero_shops` 售卖同批特殊宝石），第 9 行为 `treasure_type=88, cost=600`；已拍板（2026-12-31）：并入 F-04 协同评估处理，不单列。
 
 ### 3.5 军团域（8 张）
 

@@ -25,8 +25,8 @@
 | F-02 活跃活动任务（在研） | TD-SRV-023～028 | 6 | OPEN 6 |
 | F-03 强袭商店（在研） | TD-SRV-029～034 | 6 | OPEN 6 |
 | F-04 珍宝阁/英雄帖（在研） | TD-SRV-035～040 | 6 | OPEN 6 |
-| 跨域数据/产品口径/尾项 | TD-SRV-041～051 | 11 | OPEN 4 / ACCEPTED 1 / DEFERRED 1 / PENDING_IMPL 5 |
-| **合计** |  | **51** |  |
+| 跨域数据/产品口径/尾项 | TD-SRV-041～053 | 13 | OPEN 6 / ACCEPTED 1 / DEFERRED 1 / PENDING_IMPL 5 |
+| **合计** |  | **53** |  |
 
 ---
 
@@ -127,6 +127,8 @@
 | TD-SRV-049 | F-10 节日关卡/幻境归档 | 数据/玩法 | 已拍板 A 归档节日活动关卡与节日幻境（63 部）；服务端数据/门禁未归档。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md` | `PENDING_IMPL`：归档配置与入口并同步 schema/测试。 |
 | TD-SRV-050 | F-11 战役掉落表 | 数据 | 已拍板 A 不接入 `campaign_troop_drops`(5,314) / `campaign_drops`(2,060)；未做清理/标注。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；专项审计报告 §F-11 | `PENDING_IMPL`：按不接入口径清理或标注并防误用。 |
 | TD-SRV-051 | F-12 答题结算 S1 最小落地 | 奖励/玩法 | 已拍板 S1：本地分数映射名次（满分→1~3、70-99%→4~10、其余→11~1000）、同档取下限、VIP>=3 全领=该档×3、三箱同奖 pick 仅审计、每题奖励保留叠加且幂等；服务端结算尚未实现。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；`docs/plans/PARITY-F12-QUIZ-SETTLEMENT-TASK-LIST.md` | `PENDING_IMPL`：按拍板补服务端结算与幂等/边界测试。 |
+| TD-SRV-052 | F-05/F-06 写接口缺请求级幂等 | 资源账本/门禁 | 驰援 `refresh`/`quests/buy`/`one-click`/`refight`/`shop/buy`/`exchange` 与国战 `fame/start`/`fame/draw`/`phantoms/summon` 均未接收 `requestId` 幂等键；有状态门槛的接口可依赖唯一约束防重（fame 活动局、召唤冷却、一键全通），但超时重试可能重复消耗免费次数/金币或重复兑换（不限购商店与信物兑换无业务幂等键）。 | `apps/server/src/routes/wp13-guild-nation.ts`（新增 POST 路由）；`apps/server/src/services/wp13-guild-nation.ts`；`apps/server/src/services/wp13-nation-subsystems.ts` | `OPEN`：按 P0 试炼的 `p9_trial_requests` 方案补请求级幂等缓存与重放 e2e。 |
+| TD-SRV-053 | 国家荣耀抽卡槽位与碎片收藏口径 | 玩法/数据 | 原版 `cs_nation_fame_lottery_draw(removecards, n)` 的 `n` 是 `CardItems` 下标，回包 `iddraw` 可被客户端换位展示（FameHallUI.cs:856-863,1228-1253），当前服务端把 `n` 当 1..9 槽位 id 并直接发放所选候选；另碎片/收藏按 `season_key` 隔离，而原版 `character.nationrankitems` 是角色持久数据。 | `apps/server/src/services/wp13-nation-subsystems.ts` `drawNationFameLottery`；`FameHallUI.cs:1194-1255` | `OPEN`：抓包/原版服务端确认随机抽取目标、`iddraw` 语义与收藏跨赛季保留口径。 |
 
 ### 7.1 F-08 剩余 21 张未消费表（TD-SRV-046 明细）
 

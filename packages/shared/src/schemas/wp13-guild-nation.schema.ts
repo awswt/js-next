@@ -50,11 +50,42 @@ export type Wp13ClaimType = (typeof WP13_CLAIM_TYPES)[number];
 export const Wp13TableRowSchema = z.record(z.string(), z.unknown());
 export type Wp13TableRow = z.infer<typeof Wp13TableRowSchema>;
 
-export const Wp13CatalogSchema = z.object({
-  schemaVersion: z.literal(1),
-  meta: z.record(z.string(), z.unknown()),
-  tables: z.record(z.string(), z.array(Wp13TableRowSchema)),
-});
+export const Wp13CatalogSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    meta: z.record(z.string(), z.unknown()),
+    tables: z.record(z.string(), z.array(Wp13TableRowSchema)),
+  })
+  .superRefine((catalog, ctx) => {
+    // ref: docs/plans/PARITY-F05-RESCUE-TASK-LIST.md §4.1 7 张驰援表行数锁定 + 显式 Zod 行 schema。
+    for (const [name, expected] of Object.entries(WP13_RESCUE_TABLE_COUNTS)) {
+      const rows = catalog.tables[name];
+      if (!rows) {
+        ctx.addIssue({ code: 'custom', path: ['tables', name], message: `缺少驰援配置表 ${name}` });
+        continue;
+      }
+      if (rows.length !== expected) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tables', name],
+          message: `${name}: 期望 ${expected} 行，实际 ${rows.length} 行`,
+        });
+      }
+      const rowSchema =
+        WP13_RESCUE_ROW_SCHEMAS[name as keyof typeof WP13_RESCUE_TABLE_COUNTS];
+      for (let index = 0; index < rows.length; index += 1) {
+        const parsed = rowSchema.safeParse(rows[index]);
+        if (!parsed.success) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tables', name, index],
+            message: `${name}[${index}] 字段不合法：${parsed.error.issues[0]?.message ?? 'unknown'}`,
+          });
+          break;
+        }
+      }
+    }
+  });
 export type Wp13Catalog = z.infer<typeof Wp13CatalogSchema>;
 
 /* ------------------------------ 同盟 ------------------------------------- */
@@ -987,7 +1018,8 @@ export const RescueShopItemRowSchema = z.object({
   quality: NonNegInt.optional(),
   cost_treasure_type: PosInt,
   cost: PosInt,
-  treasure_type: PosInt,
+  /** 缺省 0 在 seed JSON 中省略：0 = 武将卡（param0=general_template），见 device rescue_shop_items id=84。 */
+  treasure_type: NonNegInt.optional(),
   param0: NonNegInt.optional(),
   param1: NonNegInt.optional(),
   purchase_limit: NonNegInt.optional(),
@@ -1028,6 +1060,17 @@ export const RescueSettingsRowSchema = z.object({
 export const RescueUserArmyRowSchema = z.object({
   armyid: PosInt,
 });
+
+/** 7 张驰援表的行 schema 映射（供 Wp13CatalogSchema 校验行数与行字段）。 */
+export const WP13_RESCUE_ROW_SCHEMAS = {
+  rescue_shop_items: RescueShopItemRowSchema,
+  rescue_bonus_templates: RescueBonusTemplateRowSchema,
+  rescue_daily_bonuss: RescueDailyBonusRowSchema,
+  rescue_refresh_levelup_chances: RescueRefreshLevelupChanceRowSchema,
+  rescue_resource_templates: RescueResourceTemplateRowSchema,
+  rescue_settingss: RescueSettingsRowSchema,
+  rescue_user_armys: RescueUserArmyRowSchema,
+} as const;
 
 /* --- 驰援响应契约 --- */
 export const Wp13RescueSettingsSchema = z.object({

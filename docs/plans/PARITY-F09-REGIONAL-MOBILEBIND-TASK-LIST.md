@@ -5,6 +5,7 @@
 - **建议分支**：视产品决策而定（`feat/parity-f09-mobile-bind` 或仅文档标注区域化下线）
 - **原版查证真源**：`js-origin`（`origin_query.py table ui_buttons --id 68,69,79`、`table vietnam_pc_online_awards --rows`、`sem ui MobileBindUI`、`proto 0x717`、`Read MobileBindUI.cs`）
 - **预估改动面**：若做手机绑定：双栈迁移（绑定状态/领奖记录）+ service/route + 前端入口；越南项如不做则仅文档登记
+- **产品拍板（2026-12-31）**：选 **D-F09-1** —— 将 `ui_buttons` 68 `charge_first_time` / 69 `internet_cafe_bonus` / 79 `mobile_bind` 与 `vietnam_pc_online_awards`（3 行）标记为区域化/历史运营下线，不补实现、不进入开发排期；D-F09-2 与 D-F09-3 不再执行。详见 [`PARITY-P2-PRODUCT-DECISIONS.md`](./PARITY-P2-PRODUCT-DECISIONS.md) D-F09。
 
 ---
 
@@ -83,7 +84,7 @@
 
 ---
 
-## 五、待拍板事项
+## 五、待拍板事项（2026-12-31 已拍板：选 D-F09-1，以下问题关闭）
 
 1. 目标发行区域（国服 / 越南 / 通用）是否需要手机绑定与越南运营活动；
 2. 手机绑定的奖励内容与绑定渠道协议（原版无表，服务端下发）；

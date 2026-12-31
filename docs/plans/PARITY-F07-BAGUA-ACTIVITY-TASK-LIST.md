@@ -5,6 +5,7 @@
 - **建议分支**：`feat/parity-f07-bagua-activity`（或并入 wp11 清理 PR；不需独立 worktree，改动面小）
 - **原版查证真源**：`js-origin`（`origin_query.py table bagua_activitys --all-fields/--rows --fields id,type,day`、`Read Global.cs:1162-1200`、`table ui_buttons` 等）
 - **预估改动面**：`data/tables/seed/wp11-pve.json`（清理或启用）、`scripts/extract/build-wp11-pve.py`、`packages/shared/src/schemas/wp11-pve.schema.ts`、如启用则 `wp11-pve.ts` 结算处
+- **产品拍板（2026-12-31）**：选 **A** —— 保持原版当前行为，清理未消费配置（`baguaActivities` 从提取脚本、schema、seed 与测试移除；不启用双倍日）。详见 [`PARITY-P2-PRODUCT-DECISIONS.md`](./PARITY-P2-PRODUCT-DECISIONS.md) D-F07。
 
 ---
 
@@ -25,7 +26,7 @@
 
 ---
 
-## 二、处置选项（二选一，需产品拍板）
+## 二、处置选项（二选一，已拍板选 A）
 
 ### 选项 A（推荐默认）：保持原版当前行为，清理未消费配置
 
@@ -62,6 +63,6 @@
 
 ## 四、实施步骤与门禁
 
-1. 先向产品确认选 A 还是 B（默认建议 A：清理死配置）。
+1. 已拍板选 A（2026-12-31）：执行清理死配置，不再确认 A/B。
 2. 若 A：改提取脚本 + schema + seed 重生成 + 测试；若 B：补配置值、公式、结算接入、测试。
 3. 门禁：若改 Python 脚本执行 `python -m py_compile` 且两次生成字节级幂等；`packages/shared` / `apps/server` / `apps/client` 串行 `typecheck` + `vitest run`（`--maxWorkers=10`）。

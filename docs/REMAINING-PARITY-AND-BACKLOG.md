@@ -31,7 +31,7 @@
 | **P0** | `F-04` | 珍宝阁 / 英雄帖商店（`hero_shops` 100 行 / `ChestRoomUI`） | [`PARITY-F04-HERO-SHOP-TASK-LIST.md`](./plans/PARITY-F04-HERO-SHOP-TASK-LIST.md) |
 | **P1** | `F-05` | 驰援（营救）子功能闭环（商店 / 资源兑换 / 刷新 / 买次数 / 每日嘉奖 / 一键） | [`PARITY-F05-RESCUE-TASK-LIST.md`](./plans/PARITY-F05-RESCUE-TASK-LIST.md) |
 | **P1** | `F-06` | 国战子系统（国家荣耀抽卡 / 幻影部队 / 事件击杀奖励 / 卡牌套装） | [`PARITY-F06-NATION-SUBSYSTEM-TASK-LIST.md`](./plans/PARITY-F06-NATION-SUBSYSTEM-TASK-LIST.md) |
-| **P2** | `F-07`～`F-12` | 八卦双倍配置、wp13 剩余 21 张未消费表分诊、区域化与手机绑定、节日活动关卡、战役掉落表、答题结算三选一宝箱（决策先行） | 见 [`PARITY-GAP-AUDIT-PLANS-INDEX.md`](./plans/PARITY-GAP-AUDIT-PLANS-INDEX.md) |
+| **P2** | `F-07`～`F-12` | 八卦双倍配置、wp13 剩余 21 张未消费表分诊、区域化与手机绑定、节日活动关卡、战役掉落表、答题结算三选一宝箱（决策先行）。**2026-12-31 已拍板**：F-07 A 清理、F-09 D-F09-1 下线、F-10 A 归档、F-11 A 不接入、F-12 S1 最小落地（细节已拍板）；F-08 等 F-03/F-05/F-06 合入后分诊清理 | 见 [`PARITY-GAP-AUDIT-PLANS-INDEX.md`](./plans/PARITY-GAP-AUDIT-PLANS-INDEX.md) 与 [`PARITY-P2-PRODUCT-DECISIONS.md`](./plans/PARITY-P2-PRODUCT-DECISIONS.md) |
 
 ---
 
@@ -42,7 +42,7 @@
 | 数据解码 | `D-05` 剩余 12 个 `pkl` 提取脚本迁移 | `scripts/extract/build-{battle-parity,campaign-parity,formations-parity,p97-creation,p97-festivals,wp10-equipment-tech,wp12-content,wp13-guild,wp14a-godlist-world,wp14b-social-events}.py` 与 `tools/extractor/extract_p7_{pve_towers,scenarios}.py` 仍直读未解码 `raw_assets/_decoded_tables.pkl` 且对应 Zod schema 写死 `source` 字面量；需按 [`REMAINING-PARITY-AND-BACKLOG-v2.md`](./REMAINING-PARITY-AND-BACKLOG-v2.md) `D-05` 逐域独立 PR 同步切换种子、schema 与消费代码。 |
 | 数据清理 | `C-P2-1` 旧 raw 键清理 | `ORIGINAL_TREASURE_REWARD_SPECS` 中 26 个 `>99` 的旧 raw 键待上述 12 个脚本全部迁移后再统一清理。 |
 | 产品拍板 | `B-P1-2` 赵云线 `id=9`（31 号法宝） | 已查明原版真源为 `PremiumUI.cs:6078-6090, 6656-6670`（`quest69 == 5 && VIP >= 7` 独立领子龙法宝）；当前保持主线 `totalSteps=5` 契约，待产品确认独立入口形态后接入。 |
-| 产品拍板 | `Q-04` 幻境其余 3 页签 | 当前已落地 `FairySelectUI` 框架与橙将幻境（9 部）；外传幻境（37 部）、节日幻境（63 部，与 `F-10` 联动）、活动幻境（1 部）开放节奏待拍板。 |
+| 产品拍板 | `Q-04` 幻境其余 3 页签 | 当前已落地 `FairySelectUI` 框架与橙将幻境（9 部）；外传幻境（37 部）、节日幻境（63 部，与 `F-10` 联动）、活动幻境（1 部）开放节奏**已拍板暂不排期（2026-12-31，随 F-10 选 A 归档）**。 |
 | 产品口径备案 | `C-P1-3` `quests.id=46` `condition_type=53` | 现行实现按 2026-12-30 产品口径判竞技场前 10 名（原版 `rank_templates#10` 为声望爵位第 10 阶），如后续恢复原版需同步更新单测。 |
 | 真机证据 | 阶段 7 MuMu 16 项真机验收 | 阶段 7 代码、SQLite/PG16 双栈单测与独立复验均已 `PASS` 并合入 `main`，仅余 MuMu 12 16 项真机截图证据与 `ACCEPTANCE-RECORD.md` 待补录。 |
 | 资产与发版 | 旧 15 骨退场与 Android APK 重建 | 评估退役旧版 `apps/client/public/assets/models/heroes/`（396 文件）；扩展核心武将 VO（48→312 条）与 D-01 三阶立绘；发版前须重新执行 `pnpm --filter @js/client build` 并同步 `apps/client/android/` 静态资源再打包。 |

@@ -1109,6 +1109,22 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     expect(oneClickAgain.clearedQuestIds).toEqual([]);
     expect(await goldOf(player)).toBe(goldBeforeOneClick - 2000);
 
+    // 已全部通关（IsFullStar）：刷新没有可升星关卡，服务端拒绝且不扣金币、不消耗免费次数
+    // ref: RescueUI.cs:516,1004-1017,1044-1056 IsFullStar() 时升星按钮禁用
+    const refreshAfterFull = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/rescue/refresh',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(refreshAfterFull.statusCode).toBe(400);
+    expect(await goldOf(player)).toBe(goldBeforeOneClick - 2000);
+    const stateAfterFull = parse(
+      Wp13RescueStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp13/rescue/state', headers: player.headers }),
+    );
+    expect(stateAfterFull.refreshFreeRemaining).toBe(2);
+
     // 购买任务：rescue_resource_template quality1 quest_cost=100（RescueUI.cs:680-690）
     const tier1Quest = oneClickAgain.state.quests.find((q) => q.tier === 1);
     expect(tier1Quest).toBeDefined();
@@ -1236,6 +1252,32 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       payload: { itemId: 63 },
     });
     expect(limitSecond.statusCode).toBe(409);
+
+    // ref: rescue_shop_items id=84 {cost:8000, cost_treasure_type:83, param0:1205, param1:1, treasure_type 缺省=0 将领卡}
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_rescue_profiles SET tokens_json = ? WHERE player_id = ?',
+      args: [JSON.stringify({ green: 0, blue: 0, purple: 0, orange: 9000 }), player.playerId],
+    });
+    const generalBuy = parse(
+      Wp13RescueShopBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/shop/buy',
+        headers: player.headers,
+        payload: { itemId: 84 },
+      }),
+    );
+    expect(generalBuy.cost).toEqual({ treasure_type: 83, amount: 8000 });
+    expect(generalBuy.state.tokens.orange).toBe(1000);
+    // ref: RescueShopItemTemplate.cs:39 `_Treasure.make(0, 1205, 1)`；RescueUI.cs:1281 将领展示 → hero_gen_1205 虬首仙
+    expect(generalBuy.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'hero:hero_gen_1205', currencyLabel: '虬首仙', amount: 1 },
+    ]);
+    const generalHero = await app.context.db.client.execute({
+      sql: `SELECT template_id FROM player_heroes WHERE player_id = ? AND template_id = 'hero_gen_1205'`,
+      args: [player.playerId],
+    });
+    expect(generalHero.rows).toHaveLength(1);
 
     const badItem = await app.inject({
       method: 'POST',

@@ -227,6 +227,8 @@ describe('WP13 幻影部队（NationPhantomCallUI）E2E', () => {
     });
     const expired = await phantomState(guest);
     expect(expired.cities.find((city) => city.cityId === 1)).toEqual({ cityId: 1, myCount: 0, maxCount: 3 });
+    // 过期幻影在状态接口中应标记为 expired，而不是继续显示 active
+    expect(expired.phantoms.find((phantom) => phantom.cityId === 1)?.status).toBe('expired');
     const again = parse(Wp13NationPhantomSummonResponseSchema, await summon(guest, 1));
     expect(again.cost).toBe(120);
     expect(again.phantomTimes).toBe(2);

@@ -5,6 +5,7 @@
 - **建议分支**：`feat/parity-f11-campaign-drops`（独立 worktree；涉及抽取脚本 + 共享掉落公式 + 主线战斗结算）
 - **原版查证真源**：`js-origin`（`origin_query.py sem table campaign_troop_drops`、`sem table campaign_drops`、`code 'campaign_troop_drop'`、`code 'm_drops'`、`Read CampaignTroop.cs:175-213` / `Campaign.cs:122-155`）
 - **预估改动面**：`scripts/extract/*`、`data/tables/seed/stages.json`（或新 drop seed）、`packages/shared` 掉落公式/schema、`apps/server` 战斗结算、客户端关卡掉落展示、测试
+- **产品拍板（2026-12-31）**：选 **A** —— 主线继续使用 `stages.json` 自研数值，不接入 `campaign_troop_drops` / `campaign_drops`；保留 `build-anecdote-elite.py` 对 `campaign_drops` 的现有引用，清理 `wp11-pve.json` 等 seed 中未消费的旧表副本并更新 schema 测试；B1/B2 均不执行，`ratio`/`reserve`/`certain`/`research`/`data` 语义问题随之关闭。详见 [`PARITY-P2-PRODUCT-DECISIONS.md`](./PARITY-P2-PRODUCT-DECISIONS.md) D-F11。
 
 ---
 
@@ -39,7 +40,7 @@
 
 ---
 
-## 二、处置选项（需产品 / 制作人拍板）
+## 二、处置选项（需产品 / 制作人拍板，已拍板选 A）
 
 ### 方案 A（推荐主线保持自研数值，清理旧表引用）
 
@@ -93,7 +94,7 @@
 
 ---
 
-## 四、待拍板 / 未证实边界
+## 四、待拍板 / 未证实边界（2026-12-31 已拍板选 A，以下待确认项随 A 关闭）
 
 | 项 | 现状 | 需确认方 |
 | --- | --- | --- |

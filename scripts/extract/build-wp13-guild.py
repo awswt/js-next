@@ -250,12 +250,14 @@ def _ordered_row(row: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _sort_rows(rows: Iterable[Any]) -> list[Any]:
+def _sort_rows(
+    rows: Iterable[Any], sort_keys: tuple[str, ...] = ROW_SORT_ID_KEYS
+) -> list[Any]:
     ordered = [_ordered_row(row) if isinstance(row, dict) else row for row in rows]
 
     def key(row: Any) -> tuple[int, Any]:
         if isinstance(row, dict):
-            for field in ROW_SORT_ID_KEYS:
+            for field in sort_keys:
                 value = row.get(field)
                 if isinstance(value, (int, float)):
                     return (0, float(value))
@@ -266,6 +268,53 @@ def _sort_rows(rows: Iterable[Any]) -> list[Any]:
 
     ordered.sort(key=key)
     return ordered
+
+
+# 原版 device 表已 ZigZag 解码，但 raw_assets/_decoded_tables.pkl 中这 8 张 nation 表的部分整数字段
+# 仍是编码态；提取时还原为 device 真值并先解码后排序，保证重跑脚本与 seed 字节级一致。
+ZIGZAG_ENCODED_FIELDS: dict[str, tuple[str, ...]] = {
+    "nation_card_templates": ("type",),
+    "nation_city_templates": (
+        "battle_score_add",
+        "mini_x",
+        "mini_y",
+        "resource",
+        "side",
+        "soldier_add",
+        "type",
+    ),
+    "nation_event_bonuss": ("type",),
+    "nation_event_specials": ("level", "relive_time"),
+    "nation_fame_remove_costs": ("id",),
+    "nation_kill_bonuss": ("rank", "reputation"),
+    "nation_rank_chest_items": ("param0", "param1"),
+    "nation_rank_chests": ("cost", "desc", "id", "require_rank"),
+}
+
+ROW_SORT_KEY_OVERRIDES: dict[str, tuple[str, ...]] = {
+    "nation_kill_bonuss": ("rank",),
+}
+
+
+def _zigzag_decode(value: Any) -> Any:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return value
+    return (value >> 1) ^ -(value & 1)
+
+
+def _decode_zigzag_fields(name: str, rows: list[Any]) -> list[Any]:
+    fields = ZIGZAG_ENCODED_FIELDS.get(name)
+    if not fields:
+        return rows
+    decoded: list[Any] = []
+    for row in rows:
+        if isinstance(row, dict):
+            row = dict(row)
+            for field in fields:
+                if field in row:
+                    row[field] = _zigzag_decode(row[field])
+        decoded.append(row)
+    return decoded
 
 
 def _group_table_map() -> tuple[dict[str, tuple[str, ...]], list[str], list[str]]:
@@ -300,7 +349,10 @@ def build_payload(source: Path) -> dict[str, Any]:
         rows = tables[name]
         if not isinstance(rows, list):
             raise TypeError(f"表 {name} 不是 list")
-        payload_tables[name] = _sort_rows(rows)
+        decoded = _decode_zigzag_fields(name, rows)
+        payload_tables[name] = _sort_rows(
+            decoded, ROW_SORT_KEY_OVERRIDES.get(name, ROW_SORT_ID_KEYS)
+        )
         table_counts[name] = len(rows)
 
     group_tables = {
