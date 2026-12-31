@@ -216,6 +216,51 @@ export async function syncOnboardingStateInTx(
 }
 
 /**
+ * 只读投影新手引导状态（GET 只读路径专用）：与 syncOnboardingStateInTx 同口径，但不 upsert 任何行。
+ */
+export async function previewOnboardingStateReadOnly(
+  repo: OnboardingRepository,
+  playerId: string,
+  playerLevel: number,
+): Promise<OnboardingState> {
+  let row;
+  try {
+    row = await repo.findByPlayerId(playerId);
+  } catch (error) {
+    if (getActiveSchemaDialect() === 'sqlite' && isMissingTableError(error)) {
+      return { newlyUnlocked: [], unseenFeatures: [], completedGuides: [], pendingGuideId: null };
+    }
+    throw error;
+  }
+  const currentlyUnlocked = getUnlockedProgressiveFeatures(playerLevel);
+  if (!row) {
+    const isLegacyAccount = playerLevel > 1;
+    const seenFeatures = isLegacyAccount ? [...currentlyUnlocked] : [];
+    const completedGuides = isLegacyAccount
+      ? CORE_GUIDE_TRIGGERS.filter((t) => playerLevel >= t.minLevel).map((t) => t.guideId)
+      : [];
+    return buildOnboardingState(playerLevel, currentlyUnlocked, [], seenFeatures, completedGuides);
+  }
+  const unlockedFeatures = parseStringArray(row.unlockedFeaturesJson);
+  const pendingUnlocks = parseStringArray(row.pendingUnlocksJson);
+  const seenFeatures = parseStringArray(row.seenFeaturesJson);
+  const completedGuides = parseStringArray(row.completedGuidesJson);
+  const knownSet = new Set(unlockedFeatures);
+  const pendingSet = new Set(pendingUnlocks);
+  for (const feature of currentlyUnlocked) {
+    if (!knownSet.has(feature)) {
+      knownSet.add(feature);
+      unlockedFeatures.push(feature);
+      if (!pendingSet.has(feature)) {
+        pendingSet.add(feature);
+        pendingUnlocks.push(feature);
+      }
+    }
+  }
+  return buildOnboardingState(playerLevel, unlockedFeatures, pendingUnlocks, seenFeatures, completedGuides);
+}
+
+/**
  * 处理 POST /api/v1/onboarding/ack：持久化庆典确认、入口已读（消 NEW）或指引完成/跳过。
  */
 export async function acknowledgeOnboarding(

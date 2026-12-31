@@ -266,6 +266,7 @@ interface RawResultLike {
 interface RawExecutor {
   execute?(query: SQL): Promise<RawResultLike>;
   run?(query: SQL): Promise<RawResultLike>;
+  all?(query: SQL): Promise<Array<Record<string, unknown>>>;
 }
 
 type PlayerState = Awaited<ReturnType<typeof settle>>;
@@ -393,10 +394,15 @@ export async function dbQuery<T extends Record<string, unknown> = Record<string,
 ): Promise<T[]> {
   const rawExec = exec as unknown as RawExecutor;
   const query = buildParameterizedSql(text, params);
-  const result =
-    typeof rawExec.execute === 'function'
-      ? await rawExec.execute(query)
-      : await rawExec.run!(query);
+  if (typeof rawExec.execute === 'function') {
+    const result = await rawExec.execute(query);
+    return result.rows as T[];
+  }
+  if (typeof rawExec.all === 'function') {
+    const rows = await rawExec.all(query);
+    return (Array.isArray(rows) ? rows : []) as T[];
+  }
+  const result = await rawExec.run!(query);
   return result.rows as T[];
 }
 
@@ -1976,6 +1982,35 @@ export async function loadUnifiedNationReputation(
     };
   }
   return canonical.reputation;
+}
+
+/**
+ * 国家军衔只读投影（GET 路径专用）：不建行、不迁移旧 p9_wp14b_social_profiles、不写 player_reputation。
+ * 口径与 loadUnifiedNationReputation 保持一致：canonical + 待迁移的旧社交军衔，与历届 participant 累计值取较大者。
+ */
+export async function loadUnifiedNationReputationReadOnly(exec: DbExecutor, playerId: string): Promise<number> {
+  const repos = createRepositories(exec);
+  const canonicalRow = await repos.wp9.reputation.findByPlayer(playerId);
+  let canonical = Math.max(0, Math.floor(canonicalRow?.reputation ?? 0));
+  try {
+    const legacyRows = await dbQuery(
+      exec,
+      'SELECT reputation FROM p9_wp14b_social_profiles WHERE player_id = ? LIMIT 1',
+      [playerId],
+    );
+    canonical += Math.max(0, Math.floor(num(legacyRows[0], 'reputation')));
+  } catch {
+    // 旧社交表在部分迁移/灰度库可能尚未创建：按无旧军衔处理。
+  }
+  const rows = await dbQuery(
+    exec,
+    `SELECT COALESCE(SUM(reputation), 0) AS total
+     FROM p9_wp13_nation_participants
+     WHERE player_id = ?`,
+    [playerId],
+  );
+  const legacySeasonTotal = Math.max(0, Math.floor(num(rows[0], 'total')));
+  return Math.max(canonical, legacySeasonTotal);
 }
 
 async function getMembershipOptional(

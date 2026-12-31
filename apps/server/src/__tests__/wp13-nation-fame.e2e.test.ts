@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -395,6 +395,90 @@ describe('WP13 国家荣耀抽卡（FameHallUI）E2E', () => {
       currencyLabel: '六韬',
       amount: 1,
     });
+  });
+
+  it('GET 状态为无锁只读投影：不开写事务、不建 participant、不迁移旧社交军衔与 player_reputation', async () => {
+    const guest = await createGuest();
+    await app.context.db.client.execute({
+      sql: `INSERT INTO p9_wp14b_social_profiles
+              (player_id, reputation, last_online_at, created_at, updated_at)
+            VALUES (?, 700, ?, ?, ?)`,
+      args: [guest.playerId, NOW, NOW, NOW],
+    });
+    const txSpy = vi.spyOn(app.context.db, 'withTransaction');
+    const state = await fameState(guest);
+    expect(state.reputation).toBe(700);
+    expect(state.contribution).toBe(0);
+    expect(txSpy).not.toHaveBeenCalled();
+    txSpy.mockRestore();
+    const countOf = async (table: string) => {
+      const res = await app.context.db.client.execute({
+        sql: `SELECT COUNT(*) AS c FROM ${table} WHERE player_id = ?`,
+        args: [guest.playerId],
+      });
+      return Number((res.rows[0] as Record<string, unknown> | undefined)?.c);
+    };
+    expect(await countOf('p9_wp13_nation_participants')).toBe(0);
+    expect(await countOf('player_reputation')).toBe(0);
+    const legacy = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM p9_wp14b_social_profiles WHERE player_id = ?',
+      args: [guest.playerId],
+    });
+    expect(Number((legacy.rows[0] as Record<string, unknown> | undefined)?.reputation)).toBe(700);
+  });
+
+  it('整卡路径校验历史 finished：已完成条目重复命中不重复发放法宝实例，首次命中正常发放', async () => {
+    const craftWholeArtifactSession = async (guest: Guest) => {
+      const slots = [{
+        slot: 1, itemId: 999, quality: 4, isWhole: true, param0: 30, param1: 1,
+        treasureType: 36, fragment: 0, fragmentMax: 0,
+      }];
+      await app.context.db.client.execute({
+        sql: `UPDATE p9_wp13_nation_fame_sessions SET slots_json = ?
+              WHERE player_id = ? AND season_key = ? AND status = 'active'`,
+        args: [JSON.stringify(slots), guest.playerId, SEASON_KEY],
+      });
+    };
+    const artifactCount = async (guest: Guest) => {
+      const res = await app.context.db.client.execute({
+        sql: 'SELECT COUNT(*) AS c FROM p9_wp10_player_artifacts WHERE player_id = ? AND template_id = 30',
+        args: [guest.playerId],
+      });
+      return Number((res.rows[0] as Record<string, unknown> | undefined)?.c);
+    };
+
+    // 已完成的相同整卡条目（finished=1）再次命中：跳过 grantNationFameCompletedItem，不新增法宝实例。
+    const doneGuest = await createGuest();
+    currentSeed = 0;
+    await setNationResources(doneGuest, { contribution: 1000, reputation: 0 });
+    parse(Wp13NationFameStartResponseSchema, await startFame(doneGuest, 1));
+    await craftWholeArtifactSession(doneGuest);
+    await app.context.db.client.execute({
+      sql: `INSERT INTO p9_wp13_nation_fame_fragments
+              (player_id, season_key, item_id, fragment_num, fragment_max, finished, updated_at)
+            VALUES (?, ?, 999, 1, 1, 1, ?)`,
+      args: [doneGuest.playerId, SEASON_KEY, NOW],
+    });
+    const repeated = parse(Wp13NationFameDrawResponseSchema, await drawFame(doneGuest, [], 1));
+    expect(repeated.isWhole).toBe(true);
+    expect(repeated.reward).toBeNull();
+    expect(await artifactCount(doneGuest)).toBe(0);
+
+    // 首次命中（无历史记录）仍正常发放六韬实例。
+    const freshGuest = await createGuest();
+    currentSeed = 0;
+    await setNationResources(freshGuest, { contribution: 1000, reputation: 0 });
+    parse(Wp13NationFameStartResponseSchema, await startFame(freshGuest, 1));
+    await craftWholeArtifactSession(freshGuest);
+    const first = parse(Wp13NationFameDrawResponseSchema, await drawFame(freshGuest, [], 1));
+    expect(first.isWhole).toBe(true);
+    expect(first.reward).toEqual({
+      type: 'CURRENCY',
+      currencyId: 'wp10_artifact:30',
+      currencyLabel: '六韬',
+      amount: 1,
+    });
+    expect(await artifactCount(freshGuest)).toBe(1);
   });
 
   it('并发开局只成功一次，失败方不扣战功', async () => {

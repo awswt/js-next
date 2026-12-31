@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -114,6 +114,39 @@ describe('WP13 幻影部队（NationPhantomCallUI）E2E', () => {
     expect(state.cities).toHaveLength(47);
     expect(state.cities.every((city) => city.maxCount === 3 && city.myCount === 0)).toBe(true);
     expect(state.phantoms).toEqual([]);
+  });
+
+  it('GET 状态为无锁只读投影：不开写事务、不建 phantom_state 行、不 settle 写玩家/事件/引导', async () => {
+    const guest = await createGuest();
+    const playerBefore = await app.context.db.client.execute({
+      sql: 'SELECT updated_at, stamina, combat_power FROM players WHERE id = ?',
+      args: [guest.playerId],
+    });
+    const countOf = async (table: string, col = 'player_id') => {
+      const res = await app.context.db.client.execute({
+        sql: `SELECT COUNT(*) AS c FROM ${table} WHERE ${col} = ?`,
+        args: [guest.playerId],
+      });
+      return Number((res.rows[0] as Record<string, unknown> | undefined)?.c);
+    };
+    const before = {
+      phantoms: await countOf('p9_wp13_nation_phantom_state'),
+      events: await countOf('player_city_events'),
+      onboarding: await countOf('player_onboarding_state'),
+    };
+    const txSpy = vi.spyOn(app.context.db, 'withTransaction');
+    const state = await phantomState(guest);
+    expect(state.playerState.player.gold).toBe(50000);
+    expect(txSpy).not.toHaveBeenCalled();
+    txSpy.mockRestore();
+    expect(await countOf('p9_wp13_nation_phantom_state')).toBe(before.phantoms);
+    expect(await countOf('player_city_events')).toBe(before.events);
+    expect(await countOf('player_onboarding_state')).toBe(before.onboarding);
+    const playerAfter = await app.context.db.client.execute({
+      sql: 'SELECT updated_at, stamina, combat_power FROM players WHERE id = ?',
+      args: [guest.playerId],
+    });
+    expect(playerAfter.rows[0]).toEqual(playerBefore.rows[0]);
   });
 
   it('召唤扣金币写消费账本、写 600s 冷却与次数递增，冷却中再次召唤被拒', async () => {

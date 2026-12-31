@@ -67,7 +67,7 @@ import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
 import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadSpiritsParity } from './spirits-config.js';
 import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
-import { syncOnboardingStateInTx } from './onboarding.js';
+import { previewOnboardingStateReadOnly, syncOnboardingStateInTx } from './onboarding.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
@@ -411,8 +411,33 @@ export async function settlePlayerState(
   playerId: string,
   now: number,
 ): Promise<PlayerStateResponse> {
-  // 结算会写回体力恢复、战力、城市事件等状态，必须先锁当前玩家自己的行。
-  let player = await repos.players.findByIdForUpdate(playerId);
+  return buildPlayerState(repos, tables, playerId, now, true);
+}
+
+/**
+ * 只读结算投影（GET 只读路径专用）：不锁玩家行、不写体力/建筑/事件/战力/新手引导，
+ * 仅基于当前数据库行在内存中合成与 settlePlayerState 同口径的 PlayerStateResponse。
+ */
+export async function previewPlayerStateReadOnly(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+): Promise<PlayerStateResponse> {
+  return buildPlayerState(repos, tables, playerId, now, false);
+}
+
+async function buildPlayerState(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+  persist: boolean,
+): Promise<PlayerStateResponse> {
+  // 结算会写回体力恢复、战力、城市事件等状态，必须先锁当前玩家自己的行；只读投影不取锁。
+  let player = persist
+    ? await repos.players.findByIdForUpdate(playerId)
+    : await repos.players.findById(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
   const patch: Partial<typeof player> = {};
@@ -439,7 +464,7 @@ export async function settlePlayerState(
     if (!buildingDef) continue;
     const nextLevel = Math.min(buildingDef.maxLevel, row.level + 1);
     const finished: PlayerBuildingRow = { ...row, level: nextLevel, upgradeFinishAt: null, updatedAt: now };
-    await repos.buildings.update(row.id, { level: nextLevel, upgradeFinishAt: null, updatedAt: now });
+    if (persist) await repos.buildings.update(row.id, { level: nextLevel, upgradeFinishAt: null, updatedAt: now });
     buildings[i] = finished;
   }
 
@@ -449,7 +474,7 @@ export async function settlePlayerState(
   for (let i = 0; i < events.length; i += 1) {
     const event = events[i];
     if (!event || event.status !== 'ACTIVE' || event.expiresAt > now) continue;
-    await repos.events.update(event.id, { status: 'EXPIRED', finishedAt: now });
+    if (persist) await repos.events.update(event.id, { status: 'EXPIRED', finishedAt: now });
     events[i] = { ...event, status: 'EXPIRED', finishedAt: now };
     eventsChanged = true;
   }
@@ -463,14 +488,27 @@ export async function settlePlayerState(
       .sort((a, b) => (b.finishedAt ?? b.createdAt) - (a.finishedAt ?? a.createdAt) || (b.id < a.id ? -1 : 1));
     if (finishedEvents.length > MAX_RETAINED_FINISHED_EVENTS) {
       const staleIds = finishedEvents.slice(MAX_RETAINED_FINISHED_EVENTS).map((event) => event.id);
-      await repos.events.deleteByIds(staleIds);
+      if (persist) {
+        await repos.events.deleteByIds(staleIds);
+      } else {
+        const staleSet = new Set(staleIds);
+        events = events.filter((event) => !staleSet.has(event.id));
+      }
     }
     const waveIndex = Math.max(0, Math.floor(now / CITY_EVENT_TTL_MS));
     const rowsToAdd = buildCityEventWave(playerId, waveIndex, now, tables);
-    await repos.events.createMany(rowsToAdd);
+    if (persist) {
+      await repos.events.createMany(rowsToAdd);
+      events = await repos.events.listByPlayer(playerId);
+    } else {
+      events = [
+        ...events,
+        ...rowsToAdd.map((row, index) => ({ ...row, id: `preview-wave-${waveIndex}-${index}` }) as PlayerCityEventRow),
+      ];
+    }
     eventsChanged = true;
   }
-  if (eventsChanged) {
+  if (persist && eventsChanged) {
     events = await repos.events.listByPlayer(playerId);
   }
 
@@ -510,9 +548,13 @@ export async function settlePlayerState(
 
   if (Object.keys(patch).length > 0) {
     patch.updatedAt = now;
-    await repos.players.update(playerId, patch);
-    const refreshed = await repos.players.findById(playerId);
-    if (refreshed) player = refreshed;
+    if (persist) {
+      await repos.players.update(playerId, patch);
+      const refreshed = await repos.players.findById(playerId);
+      if (refreshed) player = refreshed;
+    } else {
+      player = { ...player, ...patch };
+    }
   }
 
   const inventoryRows = await repos.inventory.listByPlayer(playerId);
@@ -521,7 +563,9 @@ export async function settlePlayerState(
 
   const eventsState: CityEventState[] = events.map((event) => toCityEventState(event));
   const buildingStates = buildings.map((row) => toBuildingState(tables, techSpirit.techLevels, row, now));
-  const onboarding = await syncOnboardingStateInTx(repos.onboarding, playerId, player.level, now);
+  const onboarding = persist
+    ? await syncOnboardingStateInTx(repos.onboarding, playerId, player.level, now)
+    : await previewOnboardingStateReadOnly(repos.onboarding, playerId, player.level);
 
   return {
     player: toPlayerProfile(

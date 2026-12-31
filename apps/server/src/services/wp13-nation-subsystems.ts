@@ -45,11 +45,13 @@ import {
   dbQuery,
   ensureNationParticipant,
   loadUnifiedNationReputation,
+  loadUnifiedNationReputationReadOnly,
   loadWp13Catalog,
   num,
   rowsOf,
   str,
 } from './wp13-guild-nation.js';
+import { previewPlayerStateReadOnly } from './player-state.js';
 
 type Row = Wp13TableRow;
 
@@ -173,101 +175,100 @@ export async function getNationFameState(
   await ensureNationRuntimeSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepositories(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    await ensureNationParticipant(tx, playerId, seasonKey, now);
-    const participantRows = await dbQuery(
-      tx,
-      'SELECT contribution FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
-      [playerId, seasonKey],
-    );
-    const contribution = Math.max(0, Math.floor(num(participantRows[0], 'contribution')));
-    const reputation = await loadUnifiedNationReputation(tx, playerId, now);
-    const itemRows = rowsOf(catalog, 'nation_rank_chest_items');
-    const fragmentRows = await dbQuery(
-      tx,
-      'SELECT * FROM p9_wp13_nation_fame_fragments WHERE player_id = ? AND season_key = ? ORDER BY item_id',
-      [playerId, seasonKey],
-    );
-    const fragmentByItem = new Map(
-      fragmentRows.map((row) => [Math.floor(num(row, 'item_id')), row]),
-    );
-    const chests: Wp13NationFameChest[] = rowsOf(catalog, 'nation_rank_chests')
-      .map((row) => {
-        const id = Math.max(1, Math.floor(num(row, 'id')));
-        const requireRank = Math.max(0, Math.floor(num(row, 'require_rank')));
-        const items: Wp13NationFameItem[] = nationFameVisibleItems(itemRows, id).map((item) => {
-          const itemId = Math.max(1, Math.floor(num(item, 'id')));
-          const fragmentRow = fragmentByItem.get(itemId);
-          return {
-            id: itemId,
-            idChest: id,
-            param0: Math.max(0, Math.floor(num(item, 'param0'))),
-            param1: Math.max(0, Math.floor(num(item, 'param1'))),
-            treasureType: Math.max(0, Math.floor(num(item, 'idtreasure_type'))),
-            fragment: Math.max(0, Math.floor(num(item, 'fragment'))),
-            fragmentMax: Math.max(0, Math.floor(num(item, 'fragment_max'))),
-            isWhole: rowBool(item, 'iswhole'),
-            isSpecial: rowBool(item, 'isspecial'),
-            isReserve: rowBool(item, 'isreserve'),
-            isVisible: rowBool(item, 'isvisible'),
-            weight: Math.max(0, Math.floor(num(item, 'weight'))),
-            quality: Math.max(0, Math.floor(num(item, 'quality'))),
-            fragmentNum: Math.max(0, Math.floor(num(fragmentRow, 'fragment_num'))),
-            finished: rowBool(fragmentRow, 'finished'),
-          };
-        });
+  // GET 只读投影：不开启写事务、不锁玩家行、不建 participant 行、不迁移旧军衔/写 player_reputation。
+  const exec = ctx.db.db;
+  const repos = createRepositories(exec);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const participantRows = await dbQuery(
+    exec,
+    'SELECT contribution FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  const contribution = Math.max(0, Math.floor(num(participantRows[0], 'contribution')));
+  const reputation = await loadUnifiedNationReputationReadOnly(exec, playerId);
+  const itemRows = rowsOf(catalog, 'nation_rank_chest_items');
+  const fragmentRows = await dbQuery(
+    exec,
+    'SELECT * FROM p9_wp13_nation_fame_fragments WHERE player_id = ? AND season_key = ? ORDER BY item_id',
+    [playerId, seasonKey],
+  );
+  const fragmentByItem = new Map(
+    fragmentRows.map((row) => [Math.floor(num(row, 'item_id')), row]),
+  );
+  const chests: Wp13NationFameChest[] = rowsOf(catalog, 'nation_rank_chests')
+    .map((row) => {
+      const id = Math.max(1, Math.floor(num(row, 'id')));
+      const requireRank = Math.max(0, Math.floor(num(row, 'require_rank')));
+      const items: Wp13NationFameItem[] = nationFameVisibleItems(itemRows, id).map((item) => {
+        const itemId = Math.max(1, Math.floor(num(item, 'id')));
+        const fragmentRow = fragmentByItem.get(itemId);
         return {
-          id,
-          cost: Math.max(0, Math.floor(num(row, 'cost'))),
-          requireRank,
-          desc: Math.max(0, Math.floor(num(row, 'desc'))),
-          isOpen: rowBool(row, 'isopen'),
-          unlocked: reputation >= requireRank,
-          items,
+          id: itemId,
+          idChest: id,
+          param0: Math.max(0, Math.floor(num(item, 'param0'))),
+          param1: Math.max(0, Math.floor(num(item, 'param1'))),
+          treasureType: Math.max(0, Math.floor(num(item, 'idtreasure_type'))),
+          fragment: Math.max(0, Math.floor(num(item, 'fragment'))),
+          fragmentMax: Math.max(0, Math.floor(num(item, 'fragment_max'))),
+          isWhole: rowBool(item, 'iswhole'),
+          isSpecial: rowBool(item, 'isspecial'),
+          isReserve: rowBool(item, 'isreserve'),
+          isVisible: rowBool(item, 'isvisible'),
+          weight: Math.max(0, Math.floor(num(item, 'weight'))),
+          quality: Math.max(0, Math.floor(num(item, 'quality'))),
+          fragmentNum: Math.max(0, Math.floor(num(fragmentRow, 'fragment_num'))),
+          finished: rowBool(fragmentRow, 'finished'),
         };
-      })
-      .sort((a, b) => a.id - b.id);
-    const removeCosts = rowsOf(catalog, 'nation_fame_remove_costs')
-      .map((row) => ({
-        count: Math.max(0, Math.floor(num(row, 'id', wp13Num(row, 'count', 0)))),
+      });
+      return {
+        id,
         cost: Math.max(0, Math.floor(num(row, 'cost'))),
-      }))
-      .sort((a, b) => a.count - b.count);
-    const fragments = fragmentRows.map((row) => ({
-      itemId: Math.max(1, Math.floor(num(row, 'item_id'))),
-      fragmentNum: Math.max(0, Math.floor(num(row, 'fragment_num'))),
-      fragmentMax: Math.max(0, Math.floor(num(row, 'fragment_max'))),
-      finished: rowBool(row, 'finished'),
-    }));
-    const sessionRows = await dbQuery(
-      tx,
-      `SELECT * FROM p9_wp13_nation_fame_sessions
-       WHERE player_id = ? AND season_key = ? AND status = 'active'
-       ORDER BY created_at DESC LIMIT 1`,
-      [playerId, seasonKey],
-    );
-    const sessionRow = sessionRows[0];
-    const session = sessionRow
-      ? {
-          chestId: Math.max(1, Math.floor(num(sessionRow, 'chest_id'))),
-          cards: parseSlots(sessionRow.slots_json),
-        }
-      : null;
-    return {
-      seasonKey,
-      dateKey: utcDay(now),
-      reputation,
-      contribution,
-      gold: Math.max(0, Math.floor(player.gold)),
-      chests,
-      removeCosts,
-      fragments,
-      session,
-    };
-  });
+        requireRank,
+        desc: Math.max(0, Math.floor(num(row, 'desc'))),
+        isOpen: rowBool(row, 'isopen'),
+        unlocked: reputation >= requireRank,
+        items,
+      };
+    })
+    .sort((a, b) => a.id - b.id);
+  const removeCosts = rowsOf(catalog, 'nation_fame_remove_costs')
+    .map((row) => ({
+      count: Math.max(0, Math.floor(num(row, 'id', wp13Num(row, 'count', 0)))),
+      cost: Math.max(0, Math.floor(num(row, 'cost'))),
+    }))
+    .sort((a, b) => a.count - b.count);
+  const fragments = fragmentRows.map((row) => ({
+    itemId: Math.max(1, Math.floor(num(row, 'item_id'))),
+    fragmentNum: Math.max(0, Math.floor(num(row, 'fragment_num'))),
+    fragmentMax: Math.max(0, Math.floor(num(row, 'fragment_max'))),
+    finished: rowBool(row, 'finished'),
+  }));
+  const sessionRows = await dbQuery(
+    exec,
+    `SELECT * FROM p9_wp13_nation_fame_sessions
+     WHERE player_id = ? AND season_key = ? AND status = 'active'
+     ORDER BY created_at DESC LIMIT 1`,
+    [playerId, seasonKey],
+  );
+  const sessionRow = sessionRows[0];
+  const session = sessionRow
+    ? {
+        chestId: Math.max(1, Math.floor(num(sessionRow, 'chest_id'))),
+        cards: parseSlots(sessionRow.slots_json),
+      }
+    : null;
+  return {
+    seasonKey,
+    dateKey: utcDay(now),
+    reputation,
+    contribution,
+    gold: Math.max(0, Math.floor(player.gold)),
+    chests,
+    removeCosts,
+    fragments,
+    session,
+  };
 }
 
 export async function startNationFameLottery(
@@ -426,6 +427,13 @@ export async function drawNationFameLottery(
     let reward: Reward | null = null;
     let fragment: { itemId: number; fragmentNum: number; fragmentMax: number; finished: boolean } | null =
       null;
+    const existingRows = await dbQuery(
+      tx,
+      `SELECT fragment_num, finished FROM p9_wp13_nation_fame_fragments
+       WHERE player_id = ? AND season_key = ? AND item_id = ?`,
+      [playerId, seasonKey, drawn.itemId],
+    );
+    const wasFinished = existingRows[0] ? rowBool(existingRows[0], 'finished') : false;
     if (drawn.isWhole) {
       // ref: FameHallUI.cs:1201-1214 整卡直接入 nationrankitems；type19=军衔值/声望，type21=战功。
       if (drawn.treasureType === 19) {
@@ -451,6 +459,17 @@ export async function drawNationFameLottery(
           );
         }
         reward = resolveOriginalTreasureReward(21, drawn.param1);
+      } else if (drawn.treasureType === 0 || drawn.treasureType === 36) {
+        // 整卡武将与法宝与碎片集齐路径统一走 grantNationFameCompletedItem 真实入账，并先校验历史 finished 防重复发放。
+        if (!wasFinished && drawn.param0 > 0) {
+          reward = await grantNationFameCompletedItem(
+            ctx,
+            repos,
+            playerId,
+            { treasureType: drawn.treasureType, param0: drawn.param0, param1: drawn.param1 },
+            now,
+          );
+        }
       } else {
         // 原版整卡按 nationrankitems 的 idtreasure_type 直接入账：优先按原版资源号映射（如 51 → fruit4 黑龙珠），
         // 仅当原版资源号未登记时才回退到 WP13 旧粗映射（50/51/52 → 灵气），避免把龙珠类道具折成灵气。
@@ -461,7 +480,7 @@ export async function drawNationFameLottery(
         if (candidate.length > 0) {
           const applied = await applyRewards(repos, ctx.tables, playerId, candidate, now);
           reward = applied[0] ?? candidate[0] ?? null;
-        } else if (drawn.param0 > 0) {
+        } else if (drawn.param0 > 0 && !wasFinished) {
           reward = await grantNationFameCompletedItem(
             ctx,
             repos,
@@ -482,14 +501,7 @@ export async function drawNationFameLottery(
         [playerId, seasonKey, drawn.itemId, now],
       );
     } else {
-      const existingRows = await dbQuery(
-        tx,
-        `SELECT fragment_num, finished FROM p9_wp13_nation_fame_fragments
-         WHERE player_id = ? AND season_key = ? AND item_id = ?`,
-        [playerId, seasonKey, drawn.itemId],
-      );
       const fragmentMax = Math.max(1, drawn.fragmentMax);
-      const wasFinished = existingRows[0] ? rowBool(existingRows[0], 'finished') : false;
       const nextFragment = applyNationFameFragment(
         existingRows[0]
           ? {
@@ -612,44 +624,52 @@ export async function getNationPhantomState(
   await ensureNationRuntimeSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepositories(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const state = await ensurePhantomState(tx, playerId, seasonKey, now);
-    const rows = await dbQuery(
-      tx,
-      `SELECT * FROM p9_wp13_nation_phantoms
-       WHERE owner_player_id = ? AND season_key = ? ORDER BY created_at, id`,
-      [playerId, seasonKey],
-    );
-    const activeRows = rows.filter(
-      (row) =>
-        str(row, 'status', 'active') === 'active' && Math.floor(num(row, 'expires_at')) > now,
-    );
-    const cities = rowsOf(catalog, 'nation_city_templates')
-      .map((row) => Math.max(1, Math.floor(num(row, 'id'))))
-      .filter((cityId) => cityId > 0)
-      .sort((a, b) => a - b)
-      .map((cityId) => ({
-        cityId,
-        myCount: activeRows.filter((row) => Math.floor(num(row, 'city_id')) === cityId).length,
-        maxCount: NATION_PHANTOM_MAX_PER_CITY,
-      }));
-    const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
-      seasonKey,
-      phantomTimes: state.phantomTimes,
-      nextPhantomTime: state.nextPhantomTime,
-      cost: nationPhantomCost(state.phantomTimes),
-      cooldownRemainingMs: nationPhantomCooldownRemaining(state.nextPhantomTime, now),
-      maxPerCity: NATION_PHANTOM_MAX_PER_CITY,
-      cities,
-      phantoms: rows.map((row) => phantomView(row, now)),
-      gold: Math.max(0, Math.floor(playerState.player.gold)),
-      playerState,
-    };
-  });
+  // GET 只读投影：不开启写事务、不锁玩家行、不 INSERT phantom_state、不 settle 落库体力/建筑/事件/引导。
+  const exec = ctx.db.db;
+  const repos = createRepositories(exec);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const stateRows = await dbQuery(
+    exec,
+    'SELECT * FROM p9_wp13_nation_phantom_state WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  const state = {
+    phantomTimes: Math.max(0, Math.floor(num(stateRows[0], 'phantom_times'))),
+    nextPhantomTime: Math.max(0, Math.floor(num(stateRows[0], 'next_phantom_time'))),
+  };
+  const rows = await dbQuery(
+    exec,
+    `SELECT * FROM p9_wp13_nation_phantoms
+     WHERE owner_player_id = ? AND season_key = ? ORDER BY created_at, id`,
+    [playerId, seasonKey],
+  );
+  const activeRows = rows.filter(
+    (row) =>
+      str(row, 'status', 'active') === 'active' && Math.floor(num(row, 'expires_at')) > now,
+  );
+  const cities = rowsOf(catalog, 'nation_city_templates')
+    .map((row) => Math.max(1, Math.floor(num(row, 'id'))))
+    .filter((cityId) => cityId > 0)
+    .sort((a, b) => a - b)
+    .map((cityId) => ({
+      cityId,
+      myCount: activeRows.filter((row) => Math.floor(num(row, 'city_id')) === cityId).length,
+      maxCount: NATION_PHANTOM_MAX_PER_CITY,
+    }));
+  const playerState = await previewPlayerStateReadOnly(repos, ctx.tables, playerId, now);
+  return {
+    seasonKey,
+    phantomTimes: state.phantomTimes,
+    nextPhantomTime: state.nextPhantomTime,
+    cost: nationPhantomCost(state.phantomTimes),
+    cooldownRemainingMs: nationPhantomCooldownRemaining(state.nextPhantomTime, now),
+    maxPerCity: NATION_PHANTOM_MAX_PER_CITY,
+    cities,
+    phantoms: rows.map((row) => phantomView(row, now)),
+    gold: Math.max(0, Math.floor(playerState.player.gold)),
+    playerState,
+  };
 }
 
 export async function summonNationPhantom(
