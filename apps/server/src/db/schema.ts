@@ -214,6 +214,7 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerEggState = bind(sqliteSchema.playerEggState, pgSchema.playerEggState);
   playerEggLogs = bind(sqliteSchema.playerEggLogs, pgSchema.playerEggLogs);
   playerCrownApplications = bind(sqliteSchema.playerCrownApplications, pgSchema.playerCrownApplications);
+  p9QuizSession = bind(sqliteSchema.p9QuizSession, pgSchema.p9QuizSession);
 }
 
 /**
@@ -457,4 +458,8 @@ export let playerEggLogs: typeof sqliteSchema.playerEggLogs = bind(
 export let playerCrownApplications: typeof sqliteSchema.playerCrownApplications = bind(
   sqliteSchema.playerCrownApplications,
   pgSchema.playerCrownApplications,
+);
+export let p9QuizSession: typeof sqliteSchema.p9QuizSession = bind(
+  sqliteSchema.p9QuizSession,
+  pgSchema.p9QuizSession,
 );

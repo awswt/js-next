@@ -1,17 +1,27 @@
 /**
  * Phase 7.5：原版「科举答题」（500 题库）与「洞天福地（14 境）/ 皇陵探宝（23 冢）」权威服务端路由。
+ * F-12 增量：新增本轮结算会话（p9_quiz_session）、GET /p7/quiz/state 只读投影与 POST /p7/quiz/bonus 三选一/VIP3 全领。
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { QuizAnswerRequestSchema, QuizBonusRequestSchema } from '@js/shared';
 import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories } from '../db/repositories.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
+import {
+  advanceQuizSessionInTx,
+  assertQuizRoundAnswerable,
+  claimQuizBonus,
+  createQuizSessionRound,
+  getQuizStateReadOnly,
+  loadQuizBonusRows,
+} from '../services/p7-quiz-bonus.js';
 import { recordQuestEvent } from '../services/quests.js';
 
 interface QuizOption {
@@ -41,9 +51,8 @@ const QuizQuestionsQuerySchema = z.object({
   count: z.coerce.number().int().min(1).max(20).optional().default(5),
 });
 
-const QuizAnswerBodySchema = z.object({
-  questionId: z.string().min(1).max(64),
-  aid: z.number().int().min(1).max(8),
+const QuizStateQuerySchema = z.object({
+  roundId: z.string().min(1).max(96).optional(),
 });
 
 const quizCache = new Map<string, Promise<{ all: QuizQuestion[]; byId: Map<string, QuizQuestion> }>>();
@@ -122,6 +131,7 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
   const adventureAuth = requireAuthAndUnlock(ctx, 'adventure');
 
   app.get('/p7/quiz/questions', { preHandler: adventureAuth }, async (request) => {
+    const auth = getAuth(request);
     const query = parseInput(QuizQuestionsQuerySchema, request.query ?? {});
     const bank = await getQuizBank(ctx.tables.dir);
     const pool = [...bank.all];
@@ -139,16 +149,31 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
       rewardCopper: q.rewardCopper,
       rewardSpirit: q.rewardSpirit,
     }));
-    return { totalBank: bank.all.length, questions: picked };
+    const roundId = await createQuizSessionRound(ctx, auth.playerId, picked.length, ctx.now());
+    return { totalBank: bank.all.length, roundId, questions: picked };
+  });
+
+  app.get('/p7/quiz/state', { preHandler: adventureAuth }, async (request) => {
+    const auth = getAuth(request);
+    const query = parseInput(QuizStateQuerySchema, request.query ?? {});
+    return getQuizStateReadOnly(ctx, auth.playerId, query.roundId);
   });
 
   app.post('/p7/quiz/answer', { preHandler: adventureAuth }, async (request) => {
     const auth = getAuth(request);
-    const body = parseInput(QuizAnswerBodySchema, request.body ?? {});
-    const bank = await getQuizBank(ctx.tables.dir);
+    const body = parseInput(QuizAnswerRequestSchema, request.body ?? {});
+    const [bank, bonusRows] = await Promise.all([
+      getQuizBank(ctx.tables.dir),
+      loadQuizBonusRows(ctx.tables.dir),
+    ]);
     const q = bank.byId.get(body.questionId);
     if (!q) {
       throw appError('NOT_FOUND', `题目不存在：${body.questionId}`);
+    }
+
+    // 显式传入 roundId 时先验证轮次有效性，避免无效请求浪费每日答题名额
+    if (body.roundId) {
+      await assertQuizRoundAnswerable(ctx, auth.playerId, body.roundId);
     }
 
     const now = ctx.now();
@@ -181,23 +206,33 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     const rewardCopper = correct ? q.rewardCopper : 0;
     const rewardSpirit = correct ? q.rewardSpirit : 0;
 
-    const playerState = await ctx.db.withTransaction(async (tx) => {
+    const { playerState, sessionProgress } = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       if (correct) {
-          const row = await repos.players.findByIdForUpdate(auth.playerId);
-          if (!row) throw appError('NOT_FOUND', '玩家不存在');
-          await repos.players.update(auth.playerId, {
-            copper: row.copper + rewardCopper,
-            spirit: row.spirit + rewardSpirit,
-            updatedAt: now,
-          });
+        const row = await repos.players.findByIdForUpdate(auth.playerId);
+        if (!row) throw appError('NOT_FOUND', '玩家不存在');
+        await repos.players.update(auth.playerId, {
+          copper: row.copper + rewardCopper,
+          spirit: row.spirit + rewardSpirit,
+          updatedAt: now,
+        });
       }
+      const progress = await advanceQuizSessionInTx(
+        tx,
+        auth.playerId,
+        dateKey,
+        body.roundId,
+        correct,
+        now,
+        bonusRows,
+      );
       await recordQuestEvent(repos, ctx.tables, auth.playerId, {
         activityId: 12,
         uiButtonId: 40,
         now,
       });
-      return settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      const settled = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      return { playerState: settled, sessionProgress: progress };
     });
 
     return {
@@ -208,8 +243,36 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
       rewardSpirit,
       dailyAnswered: answeredToday + 1,
       dailyLimit: DAILY_QUIZ_LIMIT,
+      roundId: sessionProgress.roundId,
+      ...(sessionProgress.totalQuestions !== undefined
+        ? { totalQuestions: sessionProgress.totalQuestions }
+        : {}),
+      ...(sessionProgress.answeredCount !== undefined
+        ? { answeredCount: sessionProgress.answeredCount }
+        : {}),
+      ...(sessionProgress.correctCount !== undefined
+        ? { correctCount: sessionProgress.correctCount }
+        : {}),
+      ...(sessionProgress.scoreRank !== undefined
+        ? { scoreRank: sessionProgress.scoreRank }
+        : {}),
+      ...(sessionProgress.bonusState !== undefined
+        ? { bonusState: sessionProgress.bonusState }
+        : {}),
+      ...(sessionProgress.bonusPending !== undefined
+        ? { bonusPending: sessionProgress.bonusPending }
+        : {}),
+      ...(sessionProgress.tierBonus !== undefined
+        ? { tierBonus: sessionProgress.tierBonus }
+        : {}),
       playerState,
     };
+  });
+
+  app.post('/p7/quiz/bonus', { preHandler: adventureAuth }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(QuizBonusRequestSchema, request.body ?? {});
+    return claimQuizBonus(ctx, auth.playerId, body);
   });
 
   app.get('/p7/dongtian-grave', { preHandler: adventureAuth }, async () => {

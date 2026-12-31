@@ -2467,3 +2467,27 @@ export const playerCrownApplications = pgTable(
   ],
 );
 
+export const p9QuizSession = pgTable(
+  'p9_quiz_session',
+  {
+    id: text('id').primaryKey().notNull(),
+    playerId: text('player_id').notNull(),
+    dateKey: text('date_key').notNull(),
+    roundId: text('round_id').notNull(),
+    totalQuestions: integer('total_questions').notNull(),
+    answeredCount: integer('answered_count').notNull().default(0),
+    correctCount: integer('correct_count').notNull().default(0),
+    scoreRank: integer('score_rank'),
+    bonusState: text('bonus_state').notNull().default('in_progress'),
+    bonusPick: integer('bonus_pick'),
+    bonusRate: integer('bonus_rate'),
+    claimedAt: int64('claimed_at'),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p9_quiz_session_player_round').on(table.playerId, table.roundId),
+    index('idx_p9_quiz_session_player_date_state').on(table.playerId, table.dateKey, table.bonusState),
+  ],
+);
+

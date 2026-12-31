@@ -7,13 +7,24 @@ import {
   Trophy,
 } from 'lucide-react';
 import { z } from 'zod';
-import { PlayerStateResponseSchema } from '@js/shared';
-import type { MazeMoveResponse } from '@js/shared';
+import {
+  QUIZ_TAKE_ALL_COST,
+  QUIZ_TAKE_ALL_MIN_VIP,
+  QUIZ_TAKE_ALL_TIP,
+  QuizAnswerResponseSchema,
+  QuizBonusResponseSchema,
+  QuizQuestionsResponseSchema,
+  QuizStateResponseSchema,
+  type MazeMoveResponse,
+  type QuizBonusRewardItem,
+  type QuizQuestionItem,
+  type QuizStateResponse,
+} from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { useCampaignStore } from '../../stores/campaign-store';
 import { phase5Api } from '../../net/phase5-api';
-import { apiRequest } from '../../net/http';
+import { ApiClientError, apiRequest } from '../../net/http';
 import {
   p7GraveApi,
   type P7DongtianGraveState,
@@ -25,6 +36,7 @@ import { QuantityStepper, SealButton, StageShell, StatLine, ToggleSwitch, type S
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
+import { QuizBonusSettlement } from './quiz/QuizBonusSettlement';
 
 const DONG_TIAN_DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
   EASY: '简单',
@@ -816,32 +828,7 @@ const PvpCoopResponseSchema = z.object({
   rescue: z.object({ quests: z.array(z.unknown()), npcs: z.array(z.unknown()) }),
 });
 
-const QuizItemSchema = z.object({
-  id: z.string(),
-  difficulty: z.number(),
-  question: z.string(),
-  options: z.array(z.object({ aid: z.number(), text: z.string() })),
-  rewardCopper: z.number(),
-  rewardSpirit: z.number(),
-});
-
-const QuizQuestionsResponseSchema = z.object({
-  totalBank: z.number(),
-  questions: z.array(QuizItemSchema),
-});
-
-const QuizAnswerResponseSchema = z.object({
-  questionId: z.string(),
-  correct: z.boolean(),
-  correctAid: z.number(),
-  rewardCopper: z.number(),
-  rewardSpirit: z.number(),
-  dailyAnswered: z.number().optional(),
-  dailyLimit: z.number().optional(),
-  playerState: PlayerStateResponseSchema,
-});
-
-type QuizItem = z.infer<typeof QuizItemSchema>;
+type QuizItem = QuizQuestionItem;
 
 const TILE_META: Record<string, { label: string; className: string }> = {
   UNKNOWN: { label: '？', className: 'bg-ink-950/76 text-mist-400 border-white/10' },
@@ -861,11 +848,13 @@ export function AdventurePanel({
 } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
+  const playerVipLevel = usePlayerStore((state) => state.snapshot?.player.vipLevel ?? 0);
   const [tab, setTab] = useState<string>(initialTab);
   const [busy, setBusy] = useState<string | null>(null);
   const [maze, setMaze] = useState<MazeMoveResponse['state'] | null>(null);
   const [mazeResult, setMazeResult] = useState<MazeMoveResponse | null>(null);
   const [quizBankTotal, setQuizBankTotal] = useState(500);
+  const [quizRoundId, setQuizRoundId] = useState<string | null>(null);
   const [quizList, setQuizList] = useState<QuizItem[] | null>(null);
   const [quizIdx, setQuizIdx] = useState(0);
   const [quizFeedback, setQuizFeedback] = useState<{
@@ -874,6 +863,9 @@ export function AdventurePanel({
     rewardCopper: number;
     rewardSpirit: number;
   } | null>(null);
+  const [quizSessionState, setQuizSessionState] = useState<QuizStateResponse | null>(null);
+  const [quizClaimedBonus, setQuizClaimedBonus] = useState<QuizBonusRewardItem[] | null>(null);
+  const [quizBonusError, setQuizBonusError] = useState<string | null>(null);
   const [dongtianState, setDongtianState] = useState<P7DongtianGraveState | null>(null);
   const [graveResult, setGraveResult] = useState<P7ExploreResponse | null>(null);
   const [graveStatus, setGraveStatus] = useState<P7GraveStatus | null>(null);
@@ -890,16 +882,35 @@ export function AdventurePanel({
     }
     if (tab === 'quiz' && !quizList) {
       setLoadErrors((previous) => ({ ...previous, quiz: false }));
-      void apiRequest('/p7/quiz/questions?count=10', {
-        schema: QuizQuestionsResponseSchema,
-      })
-        .then((data) => {
+      void (async () => {
+        try {
+          const stateRes = await apiRequest('/p7/quiz/state', {
+            schema: QuizStateResponseSchema,
+          });
+          setQuizSessionState(stateRes);
+          if (stateRes.bonusPending && stateRes.roundId) {
+            setQuizRoundId(stateRes.roundId);
+            setQuizList([]);
+            setQuizIdx(0);
+            setQuizFeedback(null);
+            setQuizClaimedBonus(null);
+            setQuizBonusError(null);
+            return;
+          }
+          const data = await apiRequest('/p7/quiz/questions?count=10', {
+            schema: QuizQuestionsResponseSchema,
+          });
           setQuizBankTotal(data.totalBank);
+          setQuizRoundId(data.roundId ?? null);
           setQuizList(data.questions);
           setQuizIdx(0);
           setQuizFeedback(null);
-        })
-        .catch(() => setLoadErrors((previous) => ({ ...previous, quiz: true })));
+          setQuizClaimedBonus(null);
+          setQuizBonusError(null);
+        } catch {
+          setLoadErrors((previous) => ({ ...previous, quiz: true }));
+        }
+      })();
     }
     if (tab === 'dongtian' && !dongtianState) {
       setLoadErrors((previous) => ({ ...previous, dongtian: false }));
@@ -1397,36 +1408,164 @@ export function AdventurePanel({
                   schema: QuizQuestionsResponseSchema,
                 });
                 setQuizBankTotal(data.totalBank);
+                setQuizRoundId(data.roundId ?? null);
                 setQuizList(data.questions);
                 setQuizIdx(0);
                 setQuizFeedback(null);
+                setQuizSessionState(null);
+                setQuizClaimedBonus(null);
+                setQuizBonusError(null);
               });
+            const syncQuizState = async (roundId: string | null) => {
+              const query = roundId ? `?roundId=${encodeURIComponent(roundId)}` : '';
+              try {
+                const latest = await apiRequest(`/p7/quiz/state${query}`, {
+                  schema: QuizStateResponseSchema,
+                });
+                setQuizSessionState(latest);
+              } catch {
+                // 保持已有本地态，用户点击领奖时会再次由服务端权威校验
+              }
+            };
             const submitAnswer = (aid: number) =>
               run(`quiz:${currentQuiz?.id}`, async () => {
                 if (!currentQuiz) return;
                 const response = await apiRequest('/p7/quiz/answer', {
                   method: 'POST',
-                  body: { questionId: currentQuiz.id, aid },
+                  body: {
+                    questionId: currentQuiz.id,
+                    aid,
+                    ...(quizRoundId ? { roundId: quizRoundId } : {}),
+                  },
                   schema: QuizAnswerResponseSchema,
                 });
+                const resolvedRoundId = response.roundId ?? quizRoundId;
+                if (resolvedRoundId) {
+                  setQuizRoundId(resolvedRoundId);
+                }
                 setQuizFeedback({
                   correct: response.correct,
                   correctAid: response.correctAid,
                   rewardCopper: response.rewardCopper,
                   rewardSpirit: response.rewardSpirit,
                 });
+                if (
+                  resolvedRoundId &&
+                  response.scoreRank !== undefined &&
+                  response.tierBonus !== undefined &&
+                  response.bonusState !== undefined
+                ) {
+                  setQuizSessionState({
+                    roundId: resolvedRoundId,
+                    totalQuestions: response.totalQuestions ?? quizList.length,
+                    answeredCount: response.answeredCount ?? quizIdx + 1,
+                    correctCount: response.correctCount ?? 0,
+                    scoreRank: response.scoreRank,
+                    bonusState: response.bonusState,
+                    tierBonus: response.tierBonus,
+                    bonusPending: response.bonusPending ?? response.bonusState === 'pending',
+                    bonusClaimed: response.bonusState === 'claimed',
+                    bonusPick: null,
+                    bonusRate: null,
+                    vipLevel: response.playerState.player.vipLevel,
+                    canTakeAll: response.playerState.player.vipLevel >= QUIZ_TAKE_ALL_MIN_VIP,
+                    takeAllCost: QUIZ_TAKE_ALL_COST,
+                    takeAllMinVip: QUIZ_TAKE_ALL_MIN_VIP,
+                    takeAllTip: QUIZ_TAKE_ALL_TIP,
+                  });
+                }
+                if (response.bonusPending) {
+                  await syncQuizState(resolvedRoundId ?? null);
+                }
                 applySnapshot(response.playerState);
                 useUiStore.getState().pushToast({
                   tone: response.correct ? 'reward' : 'info',
                   title: response.correct ? '回答正确！' : '惜败，再接再厉',
                 });
               });
+            const claimBonus = (rate: 0 | 1, pick: 0 | 1 | 2) =>
+              run(`quiz:bonus:${rate}`, async () => {
+                const targetRoundId = quizSessionState?.roundId ?? quizRoundId;
+                if (!targetRoundId) {
+                  setQuizBonusError('未找到可领取的答题轮次，请重新抽题。');
+                  return;
+                }
+                setQuizBonusError(null);
+                try {
+                  const res = await apiRequest('/p7/quiz/bonus', {
+                    method: 'POST',
+                    body: { roundId: targetRoundId, rate, pick },
+                    schema: QuizBonusResponseSchema,
+                  });
+                  applySnapshot(res.playerState);
+                  setQuizClaimedBonus(res.bonus);
+                  setQuizSessionState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          bonusState: 'claimed',
+                          bonusPending: false,
+                          bonusClaimed: true,
+                          bonusPick: res.pick,
+                          bonusRate: res.rate,
+                          vipLevel: res.playerState.player.vipLevel,
+                          canTakeAll: res.playerState.player.vipLevel >= QUIZ_TAKE_ALL_MIN_VIP,
+                        }
+                      : null,
+                  );
+                  useUiStore.getState().pushToast({
+                    tone: 'reward',
+                    title: res.alreadyClaimed
+                      ? '本轮结算宝箱已领取'
+                      : res.rate === 1
+                        ? '已全部开启三个宝箱！'
+                        : '已领取结算宝箱！',
+                  });
+                } catch (err) {
+                  const message =
+                    err instanceof ApiClientError
+                      ? err.message
+                      : '结算宝箱领取失败，请稍后重试';
+                  setQuizBonusError(message);
+                }
+              });
             if (!currentQuiz) {
+              const settlementState: QuizStateResponse = quizSessionState ?? {
+                roundId: quizRoundId,
+                totalQuestions: quizList.length,
+                answeredCount: quizList.length,
+                correctCount: 0,
+                scoreRank: null,
+                bonusState: 'idle',
+                tierBonus: [],
+                bonusPending: false,
+                bonusClaimed: false,
+                bonusPick: null,
+                bonusRate: null,
+                vipLevel: playerVipLevel,
+                canTakeAll: playerVipLevel >= QUIZ_TAKE_ALL_MIN_VIP,
+                takeAllCost: QUIZ_TAKE_ALL_COST,
+                takeAllMinVip: QUIZ_TAKE_ALL_MIN_VIP,
+                takeAllTip: QUIZ_TAKE_ALL_TIP,
+              };
+              if (settlementState.roundId && settlementState.bonusState !== 'idle') {
+                return (
+                  <QuizBonusSettlement
+                    state={settlementState}
+                    bankTotal={quizBankTotal}
+                    busy={busy}
+                    errorMessage={quizBonusError}
+                    claimedBonus={quizClaimedBonus}
+                    onClaim={(rate, pick) => void claimBonus(rate, pick)}
+                    onReload={() => void reloadQuiz()}
+                  />
+                );
+              }
               return (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
                   <BookOpen size={30} className="text-gold-200" aria-hidden="true" />
                   <div className="font-display text-[20px] font-semibold text-gold-100">
-                    本轮 10 题已作答完毕
+                    本轮 {quizList.length} 题已作答完毕
                   </div>
                   <SealButton
                     loading={busy === 'quiz:reload'}

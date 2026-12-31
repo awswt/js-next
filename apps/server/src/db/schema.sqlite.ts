@@ -2612,6 +2612,30 @@ export const playerCrownApplications = sqliteTable(
   ],
 );
 
+export const p9QuizSession = sqliteTable(
+  'p9_quiz_session',
+  {
+    id: text('id').primaryKey().notNull(),
+    playerId: text('player_id').notNull(),
+    dateKey: text('date_key').notNull(),
+    roundId: text('round_id').notNull(),
+    totalQuestions: integer('total_questions').notNull(),
+    answeredCount: integer('answered_count').notNull().default(0),
+    correctCount: integer('correct_count').notNull().default(0),
+    scoreRank: integer('score_rank'),
+    bonusState: text('bonus_state').notNull().default('in_progress'),
+    bonusPick: integer('bonus_pick'),
+    bonusRate: integer('bonus_rate'),
+    claimedAt: integer('claimed_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p9_quiz_session_player_round').on(table.playerId, table.roundId),
+    index('idx_p9_quiz_session_player_date_state').on(table.playerId, table.dateKey, table.bonusState),
+  ],
+);
+
 export type AdminAuditLogRow = typeof adminAuditLogs.$inferSelect;
 export type SystemAnnouncementRow = typeof systemAnnouncements.$inferSelect;
 export type OpsRuntimeConfigRow = typeof opsRuntimeConfigs.$inferSelect;
@@ -2620,3 +2644,4 @@ export type PlayerPrivilegeCardRow = typeof playerPrivilegeCards.$inferSelect;
 export type PlayerEggStateRow = typeof playerEggState.$inferSelect;
 export type PlayerEggLogRow = typeof playerEggLogs.$inferSelect;
 export type PlayerCrownApplicationRow = typeof playerCrownApplications.$inferSelect;
+export type P9QuizSessionRow = typeof p9QuizSession.$inferSelect;
