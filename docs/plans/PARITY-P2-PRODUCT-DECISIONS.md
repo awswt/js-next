@@ -98,3 +98,12 @@
 | D-F12 细节② | ✅ VIP≥3 全领 = 三箱全开 = 该档奖励 ×3 | 2026-12-31 | 同上 |
 | D-F12 细节③ | ✅ 三箱同奖，pick 仅记录审计 | 2026-12-31 | 同上 |
 | D-F12 细节④ | ✅ 每题基础奖励保留，与档位奖叠加；同轮结算奖幂等 | 2026-12-31 | 同上 |
+
+---
+
+## P2 执行回填（2026-12-31，分支 `feat/parity-p2-f07-f12`）
+
+- **F-07 / F-10 / F-11**（提交 `619b070`）：`wp11-pve.json` 60→58 表（移除 `bagua_activitys` 9 行、`campaign_festivals` 77 行、`config.baguaActivities` 9 行，二次生成字节级幂等）；扫描 72 个 seed 确认无未消费 `campaign_troop_drops` / `campaign_drops` 副本，保留 `build-orange-fairy.py` 与 `build-anecdote-elite.py`。
+- **F-08**（提交 `008bc8b`）：36 表 / 8,787 行全量分诊完成（`EQUIVALENT` 16 / `ADOPT` 3 / `DEFER` 17 / `CLEANUP` 0），结论见 [`F08-WP13-UNUSED-TABLES-TRIAGE.md`](./F08-WP13-UNUSED-TABLES-TRIAGE.md)；新增 `PARITY-F08a`/`F08b`/`F08c` 任务单（不在 P2 实现）；`craft_shop_items` 并入 F-04；另记录 `build-wp13-guild.py` 部分表未覆盖 ZigZag 与 `wave7-craft-bet.test.ts:38-51` 夹具差异。
+- **F-09**：按 D-F09-1 仅文档登记区域化/历史运营下线，无代码改动。
+- **F-12**（提交 `b2e1fcf`）：S1 最小落地完成（`quiz-bonus.json` 5 行、SQLite `0032` / PG `0030` 双栈迁移、`p7-quiz-bonus.ts` 只读 state 与原子幂等 3× 领奖、`QuizBonusSettlement.tsx` 三箱结算 UI）。
