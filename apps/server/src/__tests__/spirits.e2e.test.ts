@@ -255,7 +255,7 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       expect(transformed.state.fruitInventory[2]).toBe(init.fruitInventory[2]! - 1);
       expect(transformed.state.fruitInventory[3]).toBe(init.fruitInventory[3]! + 1);
 
-      // 购买可学技能：ref: spirit_exchanges.json price=30（解码后汇率）→ 20 × 30 = 600 铜钱
+      // 购买可学技能：ref: js-origin SpiritBuySkillUI.cs:233-241/292-307/424-444 → 售价即 spirit_skill.price 原价（id=4 price=20）；spirit_exchanges.price=30 仅用于 SpiritExchangeUI 龙珠兑换
       const buyCandidate = init.skillCatalog
         .filter((skill) => skill.buyable && !skill.owned && skill.comprehendLevel <= 1 && skill.price != null)
         .sort((a, b) => a.id - b.id)[0]!;
@@ -274,7 +274,7 @@ describe('Phase 9.5 WP3 — 原版灵兽系统 E2E', () => {
       const copperAfter = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers })).json(),
       ).player.copper;
-      expect(copperBefore - copperAfter).toBe((buyCandidate.price ?? 0) * 30);
+      expect(copperBefore - copperAfter).toBe(buyCandidate.price ?? 0);
 
       // 不可升级技能：下一阶模板无 need_treasure_level（ref: spirit_skills.json id=163 该字段为空）应拒绝
       const blockedUpgrade = await app.inject({

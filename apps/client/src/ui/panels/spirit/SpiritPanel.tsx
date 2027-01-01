@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { RefreshCw } from 'lucide-react';
-import type { SpiritSkillState, SpiritStateResponse } from '@js/shared';
+import { calcSpiritSkillBuyCost, type SpiritSkillState, type SpiritStateResponse } from '@js/shared';
 import { SealButton, SelectMenu } from '../../kit';
 import { spiritsApi } from '../../../net/spirits-api';
 import { formatSpiritSpecType } from '../../../lib/zh-labels';
@@ -472,7 +472,7 @@ export function SpiritPanel(): ReactElement {
                           })
                         }
                       >
-                        {(skill.price ?? 0) * 60} 铜钱
+                        {calcSpiritSkillBuyCost(skill, data)} 铜钱
                       </button>
                     </div>
                   ))}
