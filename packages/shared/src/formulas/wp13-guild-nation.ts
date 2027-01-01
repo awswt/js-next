@@ -61,7 +61,12 @@ function normalizeReward(rewards: Reward[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const reward of rewards) {
     if (reward.amount <= 0) continue;
-    const key = reward.type === 'ITEM' ? `ITEM:${reward.itemId ?? ''}` : reward.type;
+    const key =
+      reward.type === 'ITEM'
+        ? `ITEM:${reward.itemId ?? ''}`
+        : reward.type === 'CURRENCY'
+          ? `CURRENCY:${reward.currencyId ?? ''}`
+          : reward.type;
     const existing = merged.get(key);
     if (existing) existing.amount += reward.amount;
     else merged.set(key, { ...reward });

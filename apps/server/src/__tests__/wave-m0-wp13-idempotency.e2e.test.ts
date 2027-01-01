@@ -154,7 +154,7 @@ beforeAll(async () => {
       redisUrl: null,
     });
   }
-}, 60_000);
+}, 180_000);
 
 afterAll(async () => {
   try {

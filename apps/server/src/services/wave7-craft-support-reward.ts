@@ -263,7 +263,8 @@ async function settlePendingRewardsTx(
 
 function previewText(moneyBonus: number, diamondBonus: number, texts: CraftBetSeed['texts']): string {
   const wanText = texts.supportMoneyWan.replace('{0}', String(Math.floor(moneyBonus / 10000)));
-  return `${wanText}（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus}`;
+  // ref: 领奖时每份助威胜利奖励固定额外发 1 张英雄帖（treasure_types#56，M0-06），预览与实发保持一致。
+  return `${wanText}（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus} + 英雄帖 ×1`;
 }
 
 export async function listCraftSupportRewards(

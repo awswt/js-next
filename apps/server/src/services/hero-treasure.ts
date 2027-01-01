@@ -255,9 +255,19 @@ export async function advanceHeroTreasureCraftSeason(
   return ctx.db.withTransaction(async (tx) => {
     const rawOpen = ctx.serverOpenTime;
     const serverOpenTimeSec = typeof rawOpen === 'number' && Number.isFinite(rawOpen) && rawOpen > 0 ? (rawOpen > 10_000_000_000 ? Math.floor(rawOpen / 1000) : Math.floor(rawOpen)) : null;
-    const rows = await dbQuery(tx, 'SELECT COALESCE(MAX(idcraft), 1) AS m FROM p9_wp13_craft_contexts', []);
+    const rows = await dbQuery(
+      tx,
+      'SELECT COALESCE(MAX(idcraft), 1) AS m, COUNT(DISTINCT season_key) AS seasons FROM p9_wp13_craft_contexts',
+      [],
+    );
     const calendarCraftMatch = heroTreasureCraftMatchForOpen(nowMs, serverOpenTimeSec ?? 0);
-    const previousCraftMatch = Math.max(1, calendarCraftMatch, Math.floor(num(rows[0], 'm', 1)));
+    // 与 readSnapshot 的 craftMatch 推导保持同一口径（含 DISTINCT season_key 回退）。
+    const previousCraftMatch = Math.max(
+      1,
+      calendarCraftMatch,
+      Math.floor(num(rows[0], 'm', 1)),
+      Math.floor(num(rows[0], 'seasons', 0)),
+    );
     const next = Math.max(target, previousCraftMatch);
     await dbQuery(
       tx,

@@ -192,7 +192,8 @@ function giftTextFromRow(row: { treasureType: number; param0: number; param1: nu
 function giftTextForRank(seed: CraftBetSeed, rank: number): string {
   const rows = seed.betBonusRows.filter((r) => r.rank === rank);
   if (rows.length === 0) return '未进前 15 名，仅获参与鼓励押注积分';
-  return rows.map(giftTextFromRow).join('、');
+  // ref: M0-06 排名礼包兑奖额外发 1 张英雄帖（treasure_types#56），预览与实际领取标签保持一致。
+  return `${rows.map(giftTextFromRow).join('、')}、英雄帖×1`;
 }
 
 export interface CraftBetTournamentSnapshot {
