@@ -11,6 +11,7 @@ import {
   BuildingUpgradeRequestSchema,
   CityEventInteractParamsSchema,
   CityEventInteractRequestSchema,
+  calcBuildingAccelerateGoldCost,
   calcBuildingUpgradeCost,
   getBuildingUnlockLevel,
   isBuildingUnlocked,
@@ -142,12 +143,24 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
             current: player.copper,
           });
         }
+        // 原版建筑升级加速须支付元宝：goldConsume(ts) = ceil(ts / 1800)（TD-SRV-054）。
+        // ref: js-origin source/Assembly-CSharp-firstpass/Database/Building.cs:122-141
+        const accelerateGoldCost =
+          body.accelerate === true ? calcBuildingAccelerateGoldCost(cost.timeSec) : 0;
+        if (accelerateGoldCost > 0 && player.gold < accelerateGoldCost) {
+          throw appError('INSUFFICIENT_RESOURCES', '元宝不足，无法加速建筑升级', {
+            resource: 'gold',
+            required: accelerateGoldCost,
+            current: player.gold,
+          });
+        }
 
         const finishAt =
           body.accelerate === true || cost.timeSec === 0 ? now : now + cost.timeSec * 1000;
 
         await repos.players.update(auth.playerId, {
           copper: player.copper - cost.copperCost,
+          gold: player.gold - accelerateGoldCost,
           updatedAt: now,
         });
         await repos.buildings.update(buildingRow.id, {
