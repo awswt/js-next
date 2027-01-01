@@ -256,6 +256,12 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
         newbieType: 3,
         now,
       });
+      // ref: quests.id=5003 condition_type=66 condition_param0=1 desc_detail=强化装备1次
+      await recordQuestEvent(repos, ctx.tables, playerId, {
+        conditionType: 66,
+        questIds: [5003],
+        now,
+      });
       // ref: 原版 activity_quest_templates id=11 need_clear_times=2 tips='强化两件装备至40级'
       const enchantResult = outcome.result;
       if (

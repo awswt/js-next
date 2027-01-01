@@ -43,6 +43,7 @@ import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
+import { recordQuestEvent } from './quests.js';
 
 export const HEAVEN_BATTLE_STAMINA_COST = 5;
 export const HEAVEN_GOLD_RESET_DAILY_LIMIT = 3;
@@ -589,6 +590,12 @@ export async function battleHeavenLayer(
         updatedAt: now,
       };
       await saveProgressRow(tx, playerId, nextRow, existing, now);
+      // ref: quests.id=5008 condition_type=66 condition_param0=1 desc_detail=挑战1次无限洞天；原版 heavens.id=1 无限幻境
+      await recordQuestEvent(repos, deps.tables, playerId, {
+        conditionType: 66,
+        questIds: [5008],
+        now,
+      });
       if (firstClear) {
         rewards = layer.rewards.map((reward) => ({ ...reward }));
         await applyRewards(repos, deps.tables, playerId, rewards, now);

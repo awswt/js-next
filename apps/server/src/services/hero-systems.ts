@@ -95,6 +95,7 @@ import { AppError, appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { addPlayerReputation, ensurePlayerReputation } from './player-reputation.js';
 import { applyRewards } from './rewards.js';
+import { recordQuestEvent } from './quests.js';
 import {
   getOrangeFairyChainStates,
   getOrangeIllusionCampaignBadgeProgress,
@@ -1388,6 +1389,13 @@ export async function handleFactionExchange(
       await applyRewards(repos, loadedTables, playerId, [reward], now);
       rewards.push(reward);
     }
+    // ref: quests.id=5015 condition_type=66 condition_param0=1 desc_detail=兑换1个【门派宝箱】
+    await recordQuestEvent(repos, loadedTables, playerId, {
+      conditionType: 66,
+      questIds: [5015],
+      delta: count,
+      now,
+    });
   }
 
   return {

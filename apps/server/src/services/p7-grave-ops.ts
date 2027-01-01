@@ -1162,6 +1162,16 @@ export async function autoGraveExpedition(
     if (result.won !== true) break;
   }
 
+  // ref: quests.id=5016 condition_type=66 condition_param0=1 desc_detail=进行1次自动探索
+  if (runtimes > 0) {
+    await recordQuestEvent(repos, tables, playerId, {
+      conditionType: 66,
+      questIds: [5016],
+      delta: runtimes,
+      now,
+    });
+  }
+
   const finalState = await readGraveInfo(exec, playerId, today, raw.rules.graveChestsPerRound);
   const used = await readDailyUsed(exec, playerId, today);
   const dailyLimit = baseLimit + finalState.buytimes;
