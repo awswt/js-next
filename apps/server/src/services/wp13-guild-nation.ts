@@ -223,7 +223,7 @@ import {
 } from '@js/shared';
 import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
-import type { DbExecutor } from '../db/client.js';
+import type { DatabaseHandle, DbExecutor } from '../db/client.js';
 import type { PlayerFormationRow } from '../db/schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
@@ -242,6 +242,7 @@ import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
 import { ensureTeamfightRuntimeSchema } from '../db/wp13-teamfight-runtime.schema.js';
 import { ensureCraftRuntimeSchema } from '../db/wp13-craft-runtime.schema.js';
 import { ensureWave7CompetePointsShopSchema } from '../db/wave7-compete-points-shop.schema.js';
+import { ensureWave7ModuleSchema } from '../db/wave7-ddl.js';
 import {
   awardTeamfightAttackPointsTx,
   awardTeamfightMineCompleteTx,
@@ -404,6 +405,65 @@ export async function dbQuery<T extends Record<string, unknown> = Record<string,
   }
   const result = await rawExec.run!(query);
   return result.rows as T[];
+}
+
+const WP13_REQUEST_SCHEMA_MODULE = 'wp13-write-requests';
+
+/**
+ * F-05 驰援 / F-06 国战写接口请求级幂等表（TD-SRV-052）。
+ * 主键 (player_id, request_id)：同一玩家同一 requestId 只落一次响应快照，弱网重放直接回放首次响应。
+ */
+export function ensureWp13RequestSchema(handle: DatabaseHandle): Promise<void> {
+  return ensureWave7ModuleSchema(handle, WP13_REQUEST_SCHEMA_MODULE, ({ big }) => [
+    `CREATE TABLE IF NOT EXISTS p9_wp13_write_requests (
+      player_id TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      response_json TEXT NOT NULL,
+      created_at ${big} NOT NULL DEFAULT 0,
+      PRIMARY KEY (player_id, request_id)
+    )`,
+  ]);
+}
+
+/** 读取请求级幂等缓存：命中返回首次响应快照，未命中返回 null。 */
+export async function readWp13Request<T>(
+  tx: DbExecutor,
+  playerId: string,
+  scope: string,
+  requestId: string | undefined,
+): Promise<T | null> {
+  if (!requestId) return null;
+  const rows = await dbQuery(
+    tx,
+    'SELECT response_json FROM p9_wp13_write_requests WHERE player_id = ? AND request_id = ?',
+    [playerId, `${scope}:${requestId}`],
+  );
+  const raw = rows[0]?.response_json;
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** 写入请求级幂等缓存：主键冲突时忽略（并发同 requestId 以首个提交者为准）。 */
+export async function saveWp13Request(
+  tx: DbExecutor,
+  playerId: string,
+  scope: string,
+  requestId: string | undefined,
+  response: unknown,
+  now: number,
+): Promise<void> {
+  if (!requestId) return;
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_write_requests (player_id, request_id, response_json, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT (player_id, request_id) DO NOTHING`,
+    [playerId, `${scope}:${requestId}`, JSON.stringify(response), now],
+  );
 }
 
 export function num(row: Row | null | undefined, key: string, fallback = 0): number {
@@ -2862,12 +2922,25 @@ export async function settleNationCity(
   ctx: AppContext,
   playerId: string,
   cityId: number,
+  requestId?: string,
 ): Promise<Wp13ClaimRewardResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
+    // 先锁玩家行：PG 并发结算同一 requestId 时第二个事务在此等待，随后命中幂等缓存而不是撞 claim 防重返回 409。
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
+    const cached = await readWp13Request<Wp13ClaimRewardResponse>(
+      tx,
+      playerId,
+      'nation:settle',
+      requestId,
+    );
+    if (cached) return cached;
     const cityRows = await dbQuery(tx, 'SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?', [
       cityId,
     ]);
@@ -2908,12 +2981,14 @@ export async function settleNationCity(
       [now, playerId, seasonKey],
     );
     await addPlayerReputationInTransaction(tx, playerId, 10, now);
-    return {
+    const response: Wp13ClaimRewardResponse = {
       claimType: 'nation_settle',
       claimKey,
       rewards: granted.rewards,
       playerState: granted.playerState,
     };
+    await saveWp13Request(tx, playerId, 'nation:settle', requestId, response, now);
+    return response;
   });
 }
 
@@ -5319,14 +5394,23 @@ export async function challengeRescueQuest(
   ctx: AppContext,
   playerId: string,
   questId: number,
+  requestId?: string,
 ): Promise<Wp13RescueChallengeResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueChallengeResponse>(
+      tx,
+      playerId,
+      'rescue:challenge',
+      requestId,
+    );
+    if (cached) return cached;
     const quest = rowsOf(catalog, 'rescue_quest_templates').find(
       (item) => Math.floor(num(item, 'id')) === questId,
     );
@@ -5387,7 +5471,7 @@ export async function challengeRescueQuest(
       now,
     });
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueChallengeResponse = {
       questId,
       won,
       seed,
@@ -5399,6 +5483,8 @@ export async function challengeRescueQuest(
       battleReport,
       replayId,
     };
+    await saveWp13Request(tx, playerId, 'rescue:challenge', requestId, response, now);
+    return response;
   });
 }
 
@@ -5407,14 +5493,23 @@ export async function refightRescueQuest(
   ctx: AppContext,
   playerId: string,
   questId: number,
+  requestId?: string,
 ): Promise<Wp13RescueChallengeResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueChallengeResponse>(
+      tx,
+      playerId,
+      'rescue:refight',
+      requestId,
+    );
+    if (cached) return cached;
     const quest = rowsOf(catalog, 'rescue_quest_templates').find(
       (item) => Math.floor(num(item, 'id')) === questId,
     );
@@ -5489,7 +5584,7 @@ export async function refightRescueQuest(
       now,
     });
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueChallengeResponse = {
       questId,
       won,
       seed,
@@ -5501,6 +5596,8 @@ export async function refightRescueQuest(
       battleReport,
       replayId,
     };
+    await saveWp13Request(tx, playerId, 'rescue:refight', requestId, response, now);
+    return response;
   });
 }
 
@@ -5516,10 +5613,18 @@ export async function refreshRescueQuests(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueRefreshResponse>(
+      tx,
+      playerId,
+      'rescue:refresh',
+      body.requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
     const cleared = new Set(parseClearedQuestIds(row.cleared_json));
@@ -5569,12 +5674,14 @@ export async function refreshRescueQuests(
        WHERE player_id = ? AND date_key = ?`,
       [JSON.stringify(bonusLevels), nextUsedFree, now, playerId, dateKey],
     );
-    return {
+    const response: Wp13RescueRefreshResponse = {
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       goldCost: quote.free ? 0 : quote.goldCost,
       freeUsed: nextUsedFree,
       leveledUpQuestIds,
     };
+    await saveWp13Request(tx, playerId, 'rescue:refresh', body.requestId, response, now);
+    return response;
   });
 }
 
@@ -5591,10 +5698,18 @@ export async function buyRescueQuest(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueQuestBuyResponse>(
+      tx,
+      playerId,
+      'rescue:quests-buy',
+      body.requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const cleared = parseClearedQuestIds(row.cleared_json);
     if (rescueNormalClearedCount(cleared) < RESCUE_NORMAL_QUEST_COUNT) {
@@ -5632,13 +5747,15 @@ export async function buyRescueQuest(
       [JSON.stringify(nextCleared), now, playerId, dateKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueQuestBuyResponse = {
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       questId,
       qualityId: body.qualityId,
       goldCost,
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'rescue:quests-buy', body.requestId, response, now);
+    return response;
   });
 }
 
@@ -5649,14 +5766,23 @@ export async function buyRescueQuest(
 export async function oneClickRescue(
   ctx: AppContext,
   playerId: string,
+  requestId?: string,
 ): Promise<Wp13RescueOneClickResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueOneClickResponse>(
+      tx,
+      playerId,
+      'rescue:one-click',
+      requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const settings = parseRescueSettings(rowsOf(catalog, 'rescue_settingss'));
     const quote = resolveRescueOneClick(settings, player.vipLevel);
@@ -5674,12 +5800,14 @@ export async function oneClickRescue(
       .map((template) => Math.floor(num(template, 'id')))
       .filter((id) => !cleared.includes(id));
     if (remaining.length === 0) {
-      return {
+      const response: Wp13RescueOneClickResponse = {
         state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
         goldCost: 0,
         clearedQuestIds: [],
         playerState: await settle(repos, ctx.tables, playerId, now),
       };
+      await saveWp13Request(tx, playerId, 'rescue:one-click', requestId, response, now);
+      return response;
     }
     await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: quote.goldCost }], now, {
       productKind: 'wp13_rescue_one_click',
@@ -5693,12 +5821,14 @@ export async function oneClickRescue(
       [JSON.stringify(nextCleared), now, playerId, dateKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueOneClickResponse = {
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       goldCost: quote.goldCost,
       clearedQuestIds: remaining,
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'rescue:one-click', requestId, response, now);
+    return response;
   });
 }
 
@@ -5706,14 +5836,23 @@ export async function oneClickRescue(
 export async function claimRescueDaily(
   ctx: AppContext,
   playerId: string,
+  requestId?: string,
 ): Promise<Wp13RescueDailyBonusResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueDailyBonusResponse>(
+      tx,
+      playerId,
+      'rescue:claim-daily',
+      requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     if (boolValue(row.claimed_daily)) throw appError('CONFLICT', '今日驰援奖励已领取');
     const cleared = parseClearedQuestIds(row.cleared_json);
@@ -5734,13 +5873,15 @@ export async function claimRescueDaily(
       [JSON.stringify(tokens), boolParam(ctx, true), now, playerId, dateKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueDailyBonusResponse = {
       claimType: 'rescue_daily',
       claimKey: dateKey,
       rewards,
       playerState,
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
     };
+    await saveWp13Request(tx, playerId, 'rescue:claim-daily', requestId, response, now);
+    return response;
   });
 }
 
@@ -5753,10 +5894,18 @@ export async function buyRescueShopItem(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueShopBuyResponse>(
+      tx,
+      playerId,
+      'rescue:shop-buy',
+      body.requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const periodKey = String(RESCUE_DEFAULT_SHOP_ID);
     const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
@@ -5809,7 +5958,7 @@ export async function buyRescueShopItem(
       [JSON.stringify(tokens), now, playerId, dateKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueShopBuyResponse = {
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       itemId: item.id,
       cost: { treasure_type: item.costTreasureType, amount: resolved.cost },
@@ -5817,6 +5966,8 @@ export async function buyRescueShopItem(
       bought: resolved.boughtAfter,
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'rescue:shop-buy', body.requestId, response, now);
+    return response;
   });
 }
 
@@ -5829,10 +5980,18 @@ export async function exchangeRescueResource(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const dateKey = utcDay(now);
+  await ensureWp13RequestSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13RescueResourceExchangeResponse>(
+      tx,
+      playerId,
+      'rescue:exchange',
+      body.requestId,
+    );
+    if (cached) return cached;
     const row = await ensureRescueProfile(tx, ctx, playerId, dateKey, now);
     const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
     const quote = resolveRescueExchangeOrThrow(
@@ -5862,7 +6021,7 @@ export async function exchangeRescueResource(
     );
     const rewards: Reward[] = [rescueTokenReward(bonusKey, quote.bonusAmount)];
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13RescueResourceExchangeResponse = {
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
       qualityId: quote.qualityId,
       times: quote.times,
@@ -5871,6 +6030,8 @@ export async function exchangeRescueResource(
       rewards,
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'rescue:exchange', body.requestId, response, now);
+    return response;
   });
 }
 
