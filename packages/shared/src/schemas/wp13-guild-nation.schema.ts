@@ -509,8 +509,11 @@ export const Wp13NationFameStateResponseSchema = z.object({
 });
 export type Wp13NationFameStateResponse = z.infer<typeof Wp13NationFameStateResponseSchema>;
 
+/** 请求级幂等键（可选）：弱网重试携带同一 requestId 时服务端回放首次响应，不重复扣费/发奖（TD-SRV-052）。 */
+export const Wp13RequestIdSchema = z.string().trim().min(1).max(64).optional();
+
 export const Wp13NationFameStartRequestSchema = z
-  .object({ chestId: PosInt })
+  .object({ chestId: PosInt, requestId: Wp13RequestIdSchema })
   .strict();
 export type Wp13NationFameStartRequest = z.infer<typeof Wp13NationFameStartRequestSchema>;
 
@@ -528,6 +531,7 @@ export const Wp13NationFameDrawRequestSchema = z
   .object({
     removecards: z.array(z.number().int().min(1).max(9)).max(9),
     n: z.number().int().min(-1).max(9),
+    requestId: Wp13RequestIdSchema,
   })
   .strict();
 export type Wp13NationFameDrawRequest = z.infer<typeof Wp13NationFameDrawRequestSchema>;
@@ -581,7 +585,7 @@ export const Wp13NationPhantomStateResponseSchema = z.object({
 export type Wp13NationPhantomStateResponse = z.infer<typeof Wp13NationPhantomStateResponseSchema>;
 
 export const Wp13NationPhantomSummonRequestSchema = z
-  .object({ cityId: PosInt })
+  .object({ cityId: PosInt, requestId: Wp13RequestIdSchema })
   .strict();
 export type Wp13NationPhantomSummonRequest = z.infer<typeof Wp13NationPhantomSummonRequestSchema>;
 
@@ -1170,7 +1174,17 @@ export const Wp13RescueChallengeResponseSchema = z.object({
 });
 export type Wp13RescueChallengeResponse = z.infer<typeof Wp13RescueChallengeResponseSchema>;
 
-export const Wp13RescueRefreshRequestSchema = z.object({ isGold: z.boolean().optional() }).strict();
+/** 驰援无业务入参写接口（挑战 / 再战 / 一键完成 / 每日嘉奖）的可选请求级幂等体。 */
+export const Wp13RescueRequestIdBodySchema = z.object({ requestId: Wp13RequestIdSchema }).strict();
+export type Wp13RescueRequestIdBody = z.infer<typeof Wp13RescueRequestIdBodySchema>;
+
+/** 国战城池结算领奖的可选请求级幂等体。 */
+export const Wp13NationSettleRequestSchema = z.object({ requestId: Wp13RequestIdSchema }).strict();
+export type Wp13NationSettleRequest = z.infer<typeof Wp13NationSettleRequestSchema>;
+
+export const Wp13RescueRefreshRequestSchema = z
+  .object({ isGold: z.boolean().optional(), requestId: Wp13RequestIdSchema })
+  .strict();
 export type Wp13RescueRefreshRequest = z.infer<typeof Wp13RescueRefreshRequestSchema>;
 export const Wp13RescueRefreshResponseSchema = z.object({
   state: Wp13RescueStateResponseSchema,
@@ -1180,7 +1194,9 @@ export const Wp13RescueRefreshResponseSchema = z.object({
 });
 export type Wp13RescueRefreshResponse = z.infer<typeof Wp13RescueRefreshResponseSchema>;
 
-export const Wp13RescueQuestBuyRequestSchema = z.object({ qualityId: z.number().int().min(1).max(4) }).strict();
+export const Wp13RescueQuestBuyRequestSchema = z
+  .object({ qualityId: z.number().int().min(1).max(4), requestId: Wp13RequestIdSchema })
+  .strict();
 export type Wp13RescueQuestBuyRequest = z.infer<typeof Wp13RescueQuestBuyRequestSchema>;
 export const Wp13RescueQuestBuyResponseSchema = z.object({
   state: Wp13RescueStateResponseSchema,
@@ -1208,7 +1224,9 @@ export const Wp13RescueDailyBonusResponseSchema = z.object({
 });
 export type Wp13RescueDailyBonusResponse = z.infer<typeof Wp13RescueDailyBonusResponseSchema>;
 
-export const Wp13RescueShopBuyRequestSchema = z.object({ itemId: PosInt }).strict();
+export const Wp13RescueShopBuyRequestSchema = z
+  .object({ itemId: PosInt, requestId: Wp13RequestIdSchema })
+  .strict();
 export type Wp13RescueShopBuyRequest = z.infer<typeof Wp13RescueShopBuyRequestSchema>;
 export const Wp13RescueShopBuyResponseSchema = z.object({
   state: Wp13RescueStateResponseSchema,
@@ -1221,7 +1239,11 @@ export const Wp13RescueShopBuyResponseSchema = z.object({
 export type Wp13RescueShopBuyResponse = z.infer<typeof Wp13RescueShopBuyResponseSchema>;
 
 export const Wp13RescueResourceExchangeRequestSchema = z
-  .object({ qualityId: z.number().int().min(2).max(4), times: z.number().int().min(1).max(9999) })
+  .object({
+    qualityId: z.number().int().min(2).max(4),
+    times: z.number().int().min(1).max(9999),
+    requestId: Wp13RequestIdSchema,
+  })
   .strict();
 export type Wp13RescueResourceExchangeRequest = z.infer<typeof Wp13RescueResourceExchangeRequestSchema>;
 export const Wp13RescueResourceExchangeResponseSchema = z.object({

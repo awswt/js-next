@@ -81,7 +81,7 @@ export const AffixSchema = z.object({
 export type Affix = z.infer<typeof AffixSchema>;
 
 export const EquipmentConfigSchema = z.object({
-  /** 强化上限 = min(maxEnhanceLevel, 铁匠铺等级 × maxEnhancePerForgeLevel) */
+  /** 强化上限 = 铁匠铺等级 × maxEnhancePerForgeLevel（maxEnhanceLevel 为旧 P5 四槽装备遗留字段，M0-07 起不再参与上限计算，见 TD-SRV-071） */
   maxEnhancePerForgeLevel: PositiveInt,
   maxEnhanceLevel: PositiveInt,
   /** 强化消耗铜钱 = round(basePrice × (enhanceCostFactorBase + enhanceCostFactorPerLevel × 当前强化等级)) */

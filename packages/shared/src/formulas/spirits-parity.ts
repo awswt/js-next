@@ -42,3 +42,25 @@ export function resolveSpiritSpecAttributeBonuses(
   }
   return resolveWp10PropertyAttributeBonuses(totals);
 }
+
+/**
+ * 灵兽技能购买价格（原版口径：售价即 spirit_skill.price 原价，扣减 spirit.skill_money，无任何倍率）。
+ * ref: js-origin source/Assembly-CSharp/SpiritBuySkillUI.cs:233-241（skill_money >= next.price 才可购买）
+ * ref: js-origin source/Assembly-CSharp/SpiritBuySkillUI.cs:292-307（列表展示 MineSkills[num].price）
+ * ref: js-origin source/Assembly-CSharp/SpiritBuySkillUI.cs:424-444（SCSpiritBuySkill.cost 直接扣减 spirit.skill_money）
+ * ref: js-origin source/Assembly-CSharp-firstpass/SpiritExchangeUI.cs:108-140（spirit_exchange.price=30 仅用于龙珠兑换 spirit_food，与技能购买无关）
+ *
+ * 当前 js-next 尚未建模 spirit.skill_money 钱包，按 1:1 原价以铜钱暂收（见 TECHNICAL-DEBT TD-SRV-055）；
+ * parity 形参保留以对齐任务单签名，不参与计价，禁止再乘 spirit_exchanges.price 或前端旧 60 倍率。
+ */
+export function calcSpiritSkillBuyCost(
+  skill: { readonly price?: number | null },
+  _parity?: unknown,
+): number {
+  const price = skill.price;
+  if (price == null) throw new RangeError('Spirit skill price is missing');
+  if (!Number.isInteger(price) || price < 0) {
+    throw new RangeError(`Invalid spirit skill price ${price}`);
+  }
+  return price;
+}

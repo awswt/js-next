@@ -55,6 +55,8 @@ import {
   getProductionMultiplier,
   isBuildingType,
   parseTechSpiritRow,
+  resolveForgeEnhanceCap,
+  summarizeBuildingEffects,
   type PlayerModifierSet,
   type TechSpiritState,
 } from '../domain/player-modifiers.js';
@@ -291,9 +293,7 @@ function buildEffectiveBuildingEffects(
     .filter((effect) => effect.kind !== 'UNLOCK_FEATURE')
     .map((effect) => ({ kind: effect.kind, value: effect.value }));
   if (buildingType === 'FORGE') {
-    const cfg = tables.gameConfig.equipment;
-    const cap = Math.min(cfg.maxEnhanceLevel, level * cfg.maxEnhancePerForgeLevel);
-    effects.unshift({ kind: 'EQUIP_ENHANCE_CAP', value: cap });
+    effects.unshift({ kind: 'EQUIP_ENHANCE_CAP', value: resolveForgeEnhanceCap(tables, level) });
   }
   return effects;
 }
@@ -519,7 +519,9 @@ async function buildPlayerState(
     loadMainHeroTalentBonuses(repos, playerId),
     loadWp8ModifierSummary(repos, tables, playerId),
     loadWp9ModifierSet(repos, tables, playerId),
-    loadWp10HeroBonusesMap(repos, tables.dir, playerId),
+    loadWp10HeroBonusesMap(repos, tables.dir, playerId, {
+      equipEnhancePct: summarizeBuildingEffects(tables, buildings).equipEnhancePct,
+    }),
     loadWp14aGodListBonuses(repos, tables, playerId),
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),

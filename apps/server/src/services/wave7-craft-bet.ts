@@ -184,13 +184,16 @@ function giftTextFromRow(row: { treasureType: number; param0: number; param1: nu
     return `${level}级符石×${row.param1}`;
   }
   if (row.treasureType === 61) return `金钻×${row.param1}`;
+  // ref: M0-06 / js-origin treasure_types#56 hero_token
+  if (row.treasureType === 56) return `英雄帖×${row.param1}`;
   return `奖励${row.treasureType}×${row.param1}`;
 }
 
 function giftTextForRank(seed: CraftBetSeed, rank: number): string {
   const rows = seed.betBonusRows.filter((r) => r.rank === rank);
   if (rows.length === 0) return '未进前 15 名，仅获参与鼓励押注积分';
-  return rows.map(giftTextFromRow).join('、');
+  // ref: M0-06 排名礼包兑奖额外发 1 张英雄帖（treasure_types#56），预览与实际领取标签保持一致。
+  return `${rows.map(giftTextFromRow).join('、')}、英雄帖×1`;
 }
 
 export interface CraftBetTournamentSnapshot {
@@ -901,10 +904,14 @@ export async function claimCraftBetSeasonGift(
       };
     }
     const triples = JSON.parse(row.giftTriplesJson) as OriginalTreasureTriple[];
-    if (triples.length > 0) {
-      await grantOriginalTreasureTriples(repos, ctx.tables, playerId, triples, nowMs);
+    // ref: M0-06 / js-origin treasure_types#56 hero_token：争霸竞猜兑奖（赛季排名礼包）每届额外发 1 张英雄帖
+    const grantTriples: OriginalTreasureTriple[] = triples.length > 0
+      ? [...triples, { treasureType: 56, param1: 1 }]
+      : [];
+    if (grantTriples.length > 0) {
+      await grantOriginalTreasureTriples(repos, ctx.tables, playerId, grantTriples, nowMs);
     }
-    const rewardLabels = triples.map((tr) =>
+    const rewardLabels = grantTriples.map((tr) =>
       giftTextFromRow({ treasureType: tr.treasureType, param0: tr.param0 ?? 0, param1: tr.param1 }),
     );
     await tx

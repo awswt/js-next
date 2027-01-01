@@ -46,7 +46,7 @@ import { AppError, appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState } from './player-state.js';
 import { applyRewardsWithLedger } from './rewards.js';
-import { recordActivityQuestEvent } from './quests.js';
+import { recordActivityQuestEvent, recordQuestEvent } from './quests.js';
 import { getSocialRelations } from './wp15-social.js';
 import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
 import {
@@ -725,6 +725,10 @@ export async function clearCapitalMonster(
       row.clearedAt = now;
       // ref: 原版 activity_quest_templates id=2 tips='击杀主城妖魔'；清剿成功发奖后计 1 次
       await recordActivityQuestEvent(repos, ctx.tables, playerId, { templateIds: [2], now });
+      // ref: 原版 activitys.json id=24 击败复仇魔王；js-next 暂以主城魔王/变异魔王（building_monster_types id=2/3）清剿结算承载，M2 原版 campaigns id=122 逆袭的魔王独立关落地后切回
+      if (type.typeId === 2 || type.typeId === 3) {
+        await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 24, now });
+      }
       return {
         monster: buildMonster(seed, spawn, row),
         alreadyCleared: false,

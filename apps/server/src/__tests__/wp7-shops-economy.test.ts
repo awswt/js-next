@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   Wp7BuyResponseSchema,
   Wp7BuybackListResponseSchema,
@@ -722,6 +723,72 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       });
       expect(poorRes.statusCode).toBe(400);
       expect(poorRes.json().code).toBe('INSUFFICIENT_RESOURCES');
+      fixedSeed += 1;
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('招财进宝接入每日活跃度 id=4：成功 +1 分，幂等重放与金币不足不重复计分', async () => {
+    let fixedSeed = 42;
+    const app = await createTestApp({ seedGenerator: () => fixedSeed });
+    try {
+      const auth = await register(app, 'wp7_wealth_activity');
+      const h = headers(auth.token);
+      await setPlayer(app, auth.playerId, { gold: 10_000, copper: 0, vipGrowth: 0 });
+      const readActivity = async () =>
+        ActivityResponseSchema.parse(
+          (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: h })).json(),
+        );
+      const before = await readActivity();
+      const firstRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exchange/wealth',
+        headers: h,
+        payload: { requestId: 'wp7-wealth-act-0001' },
+      });
+      expect(firstRes.statusCode).toBe(200);
+      expect(Wp7WealthExchangeResponseSchema.parse(firstRes.json()).idempotentReplay).toBe(false);
+      const after = await readActivity();
+      // ref: js-origin/extracted/tables/device/activitys.json id=4 招财进宝 idreward=1 cond_param=1 active=true note='消耗金币获得钱币'
+      const task4Before = before.tasks.find((task) => task.id === '4')!;
+      const task4After = after.tasks.find((task) => task.id === '4')!;
+      expect(task4After.dailyCount - task4Before.dailyCount).toBe(1);
+      expect(after.score - before.score).toBe(1);
+      // 幂等重放（同 requestId）不重复计活跃度
+      const replayRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exchange/wealth',
+        headers: h,
+        payload: { requestId: 'wp7-wealth-act-0001' },
+      });
+      expect(replayRes.statusCode).toBe(200);
+      expect(Wp7WealthExchangeResponseSchema.parse(replayRes.json()).idempotentReplay).toBe(true);
+      const afterReplay = await readActivity();
+      expect(afterReplay.tasks.find((task) => task.id === '4')!.dailyCount).toBe(task4After.dailyCount);
+      expect(afterReplay.score).toBe(after.score);
+      // 金币不足拒绝，不产生活跃度
+      const poorAuth = await register(app, 'wp7_wealth_activity_poor');
+      const poorH = headers(poorAuth.token);
+      await setPlayer(app, poorAuth.playerId, { gold: 10, copper: 0, vipGrowth: 0 });
+      const poorBefore = ActivityResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: poorH })).json(),
+      );
+      const poorRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exchange/wealth',
+        headers: poorH,
+        payload: { requestId: 'wp7-wealth-act-0002' },
+      });
+      expect(poorRes.statusCode).toBe(400);
+      expect(poorRes.json().code).toBe('INSUFFICIENT_RESOURCES');
+      const afterPoor = ActivityResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: poorH })).json(),
+      );
+      expect(afterPoor.tasks.find((task) => task.id === '4')!.dailyCount).toBe(
+        poorBefore.tasks.find((task) => task.id === '4')!.dailyCount,
+      );
+      expect(afterPoor.score).toBe(poorBefore.score);
       fixedSeed += 1;
     } finally {
       await app.close();

@@ -25,6 +25,10 @@
    - 武将、技能、关卡、建筑、星灵、装备数据全部来自 `data/tables/seed/*.json`（由原版 `js-origin` 已解码表或历史迁移脚本标准化生成），**严禁把具体武将数值硬编码在业务代码里**。
 5. **PG16 + SQLite 双栈同步与存档保护**：
    - 服务端使用 Drizzle ORM 同时维护 `drizzle-pg/`（PostgreSQL 16 主开发与联机标准栈）与 `drizzle/`（本地单机零配置 SQLite WAL 模式）；任何表结构变更必须同步提交双端迁移与测试，支持 HMAC-SHA256 签名的 JSON 存档导出/导入。
+6. **原版重构默认决策三铁律（来源：`docs/memory/DECISIONS.md` `ADR-20261231-08`）**：
+   - 数值与核心机制保真：凡原版 `js-origin` 有明确表字段、收发包与 C# 公式的，由 Agent 通过 `origin_query.py` 反推并写单元测试锚定，绝不凭猜测魔改。
+   - 老页游坑点默认现代减负：原版纯付费卡点或反现代交互的限制，默认按现代手游减负体验落地并记入 ADR，不再就常规灰色项反复打扰用户。
+   - 重架构/渠道项默认特性开关隔离：跨服网关、实名合规、手机绑定、社交分享均保留规范接口与新 UI，以特性开关隔离，单服优先闭环。
 
 ---
 
@@ -64,6 +68,7 @@
 
 - **代码仓库路径**：所有源码、开源文档与提交统一在 `E:\google\workspace\js\js-next`（`https://github.com/awswt/js-next`，已于 2026-12-19 设为 Public 开源）进行；原版检索仓 `js-origin/` 与烘焙对照仓 `raw_assets/` 物理隔离在父目录 `E:\google\workspace\js\`，绝不进入仓库。
 - **文档与 LFS 托管**：项目全部非逆向资产类文档统一同步在 `js-next/docs/` 并随仓库提交；客户端生产衍生美术/音频资产（`apps/client/public/assets/` 与 `anime-heroes/`）经 Git LFS 托管。
+- **文档精简与 `docs/archive/` 禁读铁律**：已完成或已过期的历史任务单与旧差异总账统一归档至 `docs/archive/` 留痕，**严禁任何 AI Agent 主动检索、读取、总结或引用 `docs/archive/`**；一切当前状态与待办以实际代码仓库、[`docs/TECHNICAL-DEBT.md`](./TECHNICAL-DEBT.md)、[`docs/JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md`](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md) 及 [`docs/memory/DECISIONS.md`](./memory/DECISIONS.md) 为唯一权威真相源。
 - 提交信息遵循 Conventional Commits：`feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`。
 - 严禁提交以下内容：`node_modules/`、`dist/`、`raw_assets/`、`js-origin/`、`data/tables/extracted/`、`apps/server/data/*.db*`、`.env`、签名密钥（`*.keystore` / `*.jks` / `keystore.properties`）以及本地代理笔记目录（`.agents/` / `.claude/` / `.dsh/` / `.gemini/`）。
 - 对模拟器内原版游戏只做**只读提取**，绝不向模拟器推送修改包或清理其游戏数据。

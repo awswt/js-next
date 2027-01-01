@@ -14,6 +14,7 @@ import {
   SpiritMutationResponseSchema,
   SpiritStateResponseSchema,
   SpiritTrainResponseSchema,
+  calcSpiritSkillBuyCost,
   createSeededRng,
   simulateBattle,
   type BattleSpiritBeastSnapshot,
@@ -827,8 +828,8 @@ export async function buySpiritSkill(
       currentTier: current.tier,
     });
   }
-  const exchangePrice = parity.spiritExchanges[0]?.price ?? 60;
-  const copperCost = skill.price * exchangePrice;
+  // ref: js-origin SpiritBuySkillUI.cs:233-241/424-444 — 技能售价即 spirit_skill.price 原价（spirit_exchanges 仅用于龙珠兑换）
+  const copperCost = calcSpiritSkillBuyCost(skill, parity);
   if (player.copper < copperCost) {
     throw appError('INSUFFICIENT_RESOURCES', `铜钱不足（需要 ${copperCost}，当前 ${player.copper}）`, {
       resource: 'copper',

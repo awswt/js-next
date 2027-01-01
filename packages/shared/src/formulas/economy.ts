@@ -127,6 +127,20 @@ export function calcBuildingUpgradeCost(building: BuildingTableRow, nextLevel: n
   return { level: nextLevel, copperCost: level.upgradeCostCopper, timeSec: level.upgradeTimeSec };
 }
 
+/**
+ * 建筑升级加速元宝费用（原版 Building.goldConsume(ts) 非 automatic 建筑分支）。
+ * ref: js-origin source/Assembly-CSharp-firstpass/Database/Building.cs:122-141
+ *   public int goldConsume(int ts) { ... else { result = (int)Math.Ceiling((float)ts / 1800f); } }
+ * 即每 30 分钟（1800 秒）向上取整 1 元宝；timeSec=0 不耗时也不扣元宝。
+ */
+export function calcBuildingAccelerateGoldCost(timeSec: number): number {
+  if (!Number.isFinite(timeSec) || timeSec < 0) {
+    throw new RangeError(`Invalid building accelerate timeSec ${timeSec}`);
+  }
+  if (timeSec === 0) return 0;
+  return Math.ceil(timeSec / 1800);
+}
+
 const copper = (amount: number): Reward => ({ type: 'COPPER', amount });
 const gold = (amount: number): Reward => ({ type: 'GOLD', amount });
 const spirit = (amount: number): Reward => ({ type: 'SPIRIT', amount });

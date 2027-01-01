@@ -44,11 +44,14 @@ import { applyRewards } from './rewards.js';
 import {
   dbQuery,
   ensureNationParticipant,
+  ensureWp13RequestSchema,
   loadUnifiedNationReputation,
   loadUnifiedNationReputationReadOnly,
   loadWp13Catalog,
   num,
+  readWp13Request,
   rowsOf,
+  saveWp13Request,
   str,
 } from './wp13-guild-nation.js';
 import { previewPlayerStateReadOnly } from './player-state.js';
@@ -275,15 +278,24 @@ export async function startNationFameLottery(
   ctx: AppContext,
   playerId: string,
   chestId: number,
+  requestId?: string,
 ): Promise<Wp13NationFameStartResponse> {
   const catalog = await loadWp13Catalog(ctx);
   await ensureNationRuntimeSchema(ctx.db);
+  await ensureWp13RequestSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13NationFameStartResponse>(
+      tx,
+      playerId,
+      'nation:fame-start',
+      requestId,
+    );
+    if (cached) return cached;
     await ensureNationParticipant(tx, playerId, seasonKey, now);
     const chestRow = rowsOf(catalog, 'nation_rank_chests').find(
       (row) => Math.floor(num(row, 'id')) === Math.floor(chestId),
@@ -339,7 +351,7 @@ export async function startNationFameLottery(
       );
     }
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13NationFameStartResponse = {
       chestId,
       cost,
       items: slots,
@@ -347,6 +359,8 @@ export async function startNationFameLottery(
       gold: Math.max(0, Math.floor(player.gold)),
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'nation:fame-start', requestId, response, now);
+    return response;
   });
 }
 
@@ -355,9 +369,11 @@ export async function drawNationFameLottery(
   playerId: string,
   removecards: readonly number[],
   n: number,
+  requestId?: string,
 ): Promise<Wp13NationFameDrawResponse> {
   const catalog = await loadWp13Catalog(ctx);
   await ensureNationRuntimeSchema(ctx.db);
+  await ensureWp13RequestSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   const removed = new Set<number>();
@@ -378,6 +394,13 @@ export async function drawNationFameLottery(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13NationFameDrawResponse>(
+      tx,
+      playerId,
+      'nation:fame-draw',
+      requestId,
+    );
+    if (cached) return cached;
     await ensureNationParticipant(tx, playerId, seasonKey, now);
     const sessionRows = await dbQuery(
       tx,
@@ -559,7 +582,7 @@ export async function drawNationFameLottery(
       [playerId, seasonKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13NationFameDrawResponse = {
       slot: chosenSlot,
       itemId: drawn.itemId,
       goldCost,
@@ -570,6 +593,8 @@ export async function drawNationFameLottery(
       gold: Math.max(0, Math.floor(playerState.player.gold)),
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'nation:fame-draw', requestId, response, now);
+    return response;
   });
 }
 
@@ -676,15 +701,24 @@ export async function summonNationPhantom(
   ctx: AppContext,
   playerId: string,
   cityId: number,
+  requestId?: string,
 ): Promise<Wp13NationPhantomSummonResponse> {
   const catalog = await loadWp13Catalog(ctx);
   await ensureNationRuntimeSchema(ctx.db);
+  await ensureWp13RequestSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const cached = await readWp13Request<Wp13NationPhantomSummonResponse>(
+      tx,
+      playerId,
+      'nation:phantom-summon',
+      requestId,
+    );
+    if (cached) return cached;
     const cityTemplate = rowsOf(catalog, 'nation_city_templates').find(
       (row) => Math.floor(num(row, 'id')) === Math.floor(cityId),
     );
@@ -736,7 +770,7 @@ export async function summonNationPhantom(
       [nextTimes, nextPhantomTime, now, playerId, seasonKey],
     );
     const playerState = await settle(repos, ctx.tables, playerId, now);
-    return {
+    const response: Wp13NationPhantomSummonResponse = {
       phantom: {
         id: phantomId,
         cityId,
@@ -751,5 +785,7 @@ export async function summonNationPhantom(
       gold: Math.max(0, Math.floor(playerState.player.gold)),
       playerState,
     };
+    await saveWp13Request(tx, playerId, 'nation:phantom-summon', requestId, response, now);
+    return response;
   });
 }

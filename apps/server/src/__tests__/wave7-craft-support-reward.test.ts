@@ -279,6 +279,7 @@ describe('T7-D3 争霸助威获胜奖励', () => {
     });
     const beforeCopper = await copperOf(supporter.playerId);
     const beforeDiamond = await currencyOf(supporter.playerId, 'diamond');
+    const beforeHeroToken = await currencyOf(supporter.playerId, 'hero_token');
 
     // 越权：other 指定 supporter 的 supportId 领取，不发放
     const cross = await claimCraftSupportRewards(
@@ -292,6 +293,8 @@ describe('T7-D3 争霸助威获胜奖励', () => {
     expect(cross.claimedCount).toBe(0);
     expect(cross.totalMoneyGranted).toBe(0);
     expect(await copperOf(other.playerId)).toBe(500000);
+    // ref: M0-06 越权领取不得获得英雄帖（treasure_types#56 hero_token）
+    expect(await currencyOf(other.playerId, 'hero_token')).toBe(0);
 
     const first = await claimCraftSupportRewards(
       app.context,
@@ -306,6 +309,9 @@ describe('T7-D3 争霸助威获胜奖励', () => {
     expect(first.rewardLabels.join(',')).toContain('铜钱');
     expect((await copperOf(supporter.playerId)) - beforeCopper).toBe(20000);
     expect((await currencyOf(supporter.playerId, 'diamond')) - beforeDiamond).toBe(10);
+    // ref: M0-06 争霸助威参与奖励每份发 1 张英雄帖（treasure_types#56 hero_token），走 applyRewards 账本入账
+    expect(first.rewardLabels.join(',')).toContain('英雄帖 ×1');
+    expect((await currencyOf(supporter.playerId, 'hero_token')) - beforeHeroToken).toBe(1);
 
     const second = await claimCraftSupportRewards(
       app.context,
@@ -317,6 +323,8 @@ describe('T7-D3 争霸助威获胜奖励', () => {
     expect(second.claimedCount).toBe(0);
     expect(second.totalMoneyGranted).toBe(0);
     expect((await copperOf(supporter.playerId)) - beforeCopper).toBe(20000);
+    // ref: M0-06 重复领取不双发英雄帖
+    expect((await currencyOf(supporter.playerId, 'hero_token')) - beforeHeroToken).toBe(1);
 
     const claimRow = await app.context.db.client.execute({
       sql: 'SELECT claimed FROM wave7_craft_support_reward_claims WHERE support_id = ?',

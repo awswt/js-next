@@ -327,6 +327,7 @@ describe('T7-D3 跨服争霸竞猜', () => {
       args: [topId],
     });
     const beforeDiamond = await currencyOf(topId, 'diamond');
+    const beforeHeroToken = await currencyOf(topId, 'hero_token');
     const claim1 = await app.inject({
       method: 'POST',
       url: '/api/v1/craft-bet/claim-season-gift',
@@ -338,12 +339,15 @@ describe('T7-D3 跨服争霸竞猜', () => {
     expect(cr1.alreadyClaimed).toBe(false);
     expect(cr1.rewardLabels.join(',')).toContain('5级符石×2');
     expect(cr1.rewardLabels.join(',')).toContain('金钻×5000');
+    // ref: M0-06 争霸竞猜排名礼包兑奖额外发 1 张英雄帖（treasure_types#56 hero_token）
+    expect(cr1.rewardLabels.join(',')).toContain('英雄帖×1');
     const afterRunes = await app.context.db.client.execute({
       sql: "SELECT COUNT(*) AS c FROM p9_wp10_player_runes WHERE player_id = ? AND template_id = '45'",
       args: [topId],
     });
     expect(Number(afterRunes.rows[0]!.c) - Number(beforeRunes.rows[0]!.c)).toBe(2);
     expect((await currencyOf(topId, 'diamond')) - beforeDiamond).toBe(5000);
+    expect((await currencyOf(topId, 'hero_token')) - beforeHeroToken).toBe(1);
 
     const claim2 = await app.inject({
       method: 'POST',
@@ -358,6 +362,8 @@ describe('T7-D3 跨服争霸竞猜', () => {
       args: [topId],
     });
     expect(Number(afterRunes2.rows[0]!.c)).toBe(Number(afterRunes.rows[0]!.c));
+    // ref: M0-06 重复领取排名礼包不双发英雄帖
+    expect((await currencyOf(topId, 'hero_token')) - beforeHeroToken).toBe(1);
 
     // 押注商店：商品 id=6 消耗 1000 押注积分兑换 20000 铜钱
     const beforePts = await currencyOf(topId, 'craft_bet_point');

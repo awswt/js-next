@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   CapitalFriendMonsterAssistResponseSchema,
   CapitalFriendMonstersResponseSchema,
@@ -629,6 +630,51 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
       payload: {},
     });
     expectApiError(reBattle, 409, 'CONFLICT', 'MONSTER_ALREADY_CLEARED');
+  });
+
+  it('清剿魔王/变异魔王接入每日活跃度 id=24：+1 分；小妖与重复清剿不加分', async () => {
+    const h = await openApp();
+    const g = await h.guest();
+    const refreshed = await refreshMonsters(h, g);
+    const demon = refreshed.monsters[0]!;
+    const weak = refreshed.monsters[1]!;
+    // fixture：强制刷新点类型与已击败血量，走真实清剿入口（魔王=变异魔王 type 3；小妖 type 0）
+    await execSql(
+      h.app,
+      "UPDATE player_building_monsters SET type = '3', hp = 0 WHERE player_id = ? AND monster_id = ?",
+      [g.playerId, demon.id],
+    );
+    await execSql(
+      h.app,
+      "UPDATE player_building_monsters SET type = '0', hp = 0 WHERE player_id = ? AND monster_id = ?",
+      [g.playerId, weak.id],
+    );
+    const readActivity = async () =>
+      ActivityResponseSchema.parse(
+        (await h.app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers })).json(),
+      );
+    const before = await readActivity();
+    const clearedWeak = await clearMonster(h, g, weak.id);
+    expect(clearedWeak.alreadyCleared).toBe(false);
+    const afterWeak = await readActivity();
+    // ref: 原版 activitys.json id=24 击败复仇魔王；小妖 building_monster_types id=0 不触发
+    expect(afterWeak.tasks.find((task) => task.id === '24')?.dailyCount ?? 0).toBe(
+      before.tasks.find((task) => task.id === '24')?.dailyCount ?? 0,
+    );
+    expect(afterWeak.score).toBe(before.score);
+    const clearedDemon = await clearMonster(h, g, demon.id);
+    expect(clearedDemon.alreadyCleared).toBe(false);
+    const afterDemon = await readActivity();
+    // ref: 原版 activitys.json id=24 击败复仇魔王 cond_param=1；主城魔王/变异魔王清剿结算接入（M2 独立关落地后切回）
+    const t24 = afterDemon.tasks.find((task) => task.id === '24')!;
+    expect(t24.dailyCount - (before.tasks.find((task) => task.id === '24')?.dailyCount ?? 0)).toBe(1);
+    expect(afterDemon.score - afterWeak.score).toBe(1);
+    // 重复清剿幂等返回，不重复计活跃度
+    const dup = await clearMonster(h, g, demon.id);
+    expect(dup.alreadyCleared).toBe(true);
+    const afterDup = await readActivity();
+    expect(afterDup.tasks.find((task) => task.id === '24')!.dailyCount).toBe(t24.dailyCount);
+    expect(afterDup.score).toBe(afterDemon.score);
   });
 
   it('并发重复清剿同一只已击败怪物：仅一次发奖、一次账本入账（条件更新 + 幂等键双保险）', async () => {

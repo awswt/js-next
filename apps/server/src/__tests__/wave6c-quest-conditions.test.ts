@@ -87,14 +87,25 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
     try {
       const auth = await registerPlayer(app, 't6c9_initial');
       const view = await fetchQuests(app, auth.token);
-      expect(view.quests).toHaveLength(159);
+      // 原断言出处：quests-parity.json 159 条全部暴露 → 新断言出处：审计 R2-P2-02 + js-origin device/quests.json id=69..72
+      // （活跃奖励一~四，condition_type=62 param1=1，由活跃宝箱专用接口发放）不进入主任务列表，159-4=155。
+      expect(view.quests).toHaveLength(155);
+      const chestRewardQuests = seedQuests.filter(
+        (row) => row.condition_type === 62 && row.condition_param1 === 1,
+      );
+      expect(chestRewardQuests.map((row) => row.id)).toEqual([69, 70, 71, 72]);
+      for (const row of chestRewardQuests) {
+        expect(view.quests.find((quest) => quest.id === String(row.id)), `活跃宝箱奖励任务不应出现在主列表 quest=${row.id}`).toBeUndefined();
+      }
 
       // ref: 新注册玩家初始快照（主公等级 1、初始武将 1、初始建筑 1 级；征战/装备/科技/竞技场为 0）
       const expectedFreshProgress: Record<number, number> = {
         3: 0, 26: 1, 27: 0, 28: 0, 40: 0, 41: 0, 44: 0, 46: 1, 47: 1, 52: 0, 53: 0, 62: 0,
       };
       for (const type of SNAPSHOT_DERIVED_TYPES) {
-        const rows = seedQuests.filter((row) => row.condition_type === type);
+        const rows = seedQuests.filter(
+          (row) => row.condition_type === type && !(row.condition_type === 62 && row.condition_param1 === 1),
+        );
         const raw = expectedFreshProgress[type];
         expect(raw, `type ${type} 缺少初始期望`).toBeDefined();
         for (const row of rows) {

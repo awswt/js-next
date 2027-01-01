@@ -263,7 +263,8 @@ async function settlePendingRewardsTx(
 
 function previewText(moneyBonus: number, diamondBonus: number, texts: CraftBetSeed['texts']): string {
   const wanText = texts.supportMoneyWan.replace('{0}', String(Math.floor(moneyBonus / 10000)));
-  return `${wanText}（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus}`;
+  // ref: 领奖时每份助威胜利奖励固定额外发 1 张英雄帖（treasure_types#56，M0-06），预览与实发保持一致。
+  return `${wanText}（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus} + 英雄帖 ×1`;
 }
 
 export async function listCraftSupportRewards(
@@ -402,6 +403,8 @@ export async function claimCraftSupportRewards(
       const triples = [
         { treasureType: 4, param1: sumMoney },
         { treasureType: 61, param1: sumDiamond },
+        // ref: M0-06 / js-origin treasure_types#56 hero_token：争霸助威参与奖励每份发放 1 张英雄帖
+        { treasureType: 56, param1: claimedCount },
       ].filter((t2) => t2.param1 > 0);
       if (triples.length > 0) {
         await grantOriginalTreasureTriples(repos, ctx.tables, playerId, triples, nowMs);
@@ -410,6 +413,7 @@ export async function claimCraftSupportRewards(
     const rewardLabels: string[] = [];
     if (sumMoney > 0) rewardLabels.push(`铜钱 ×${sumMoney.toLocaleString('en-US')}`);
     if (sumDiamond > 0) rewardLabels.push(`金钻 ×${sumDiamond.toLocaleString('en-US')}`);
+    if (claimedCount > 0) rewardLabels.push(`英雄帖 ×${claimedCount.toLocaleString('en-US')}`);
     return {
       ok: true as const,
       claimedCount,

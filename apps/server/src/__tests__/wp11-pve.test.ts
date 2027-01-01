@@ -12,6 +12,7 @@ import { getTableConfig as getPgTableConfig } from 'drizzle-orm/pg-core';
 import { getTableConfig as getSqliteTableConfig } from 'drizzle-orm/sqlite-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   Wp11ActionResponseSchema,
   Wp11ChallengeResponseSchema,
@@ -577,6 +578,9 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
     expect(detail.conditionTypes).toHaveLength(6);
     expect(detail.stages[0]!.condition).toBeDefined();
 
+    const actBefore = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers })).json(),
+    );
     const res = parseJson(
       Wp11ChallengeResponseSchema,
       await app.inject({
@@ -590,6 +594,14 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
     expect(res.conditionMet).toBe(true);
     expect(res.completed).toBe(true);
     expect(res.firstClear).toBe(true);
+    const actAfter = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: g.headers })).json(),
+    );
+    // ref: 原版 activitys.json id=8 击败天神 note='击败巡游天神' 属 DivinityUI 巡游天神；兑泽寺（lakeTemple）不触发 id=8
+    expect(actAfter.tasks.find((task) => task.id === '8')?.dailyCount ?? 0).toBe(
+      actBefore.tasks.find((task) => task.id === '8')?.dailyCount ?? 0,
+    );
+    expect(actAfter.score).toBe(actBefore.score);
   });
 });
 

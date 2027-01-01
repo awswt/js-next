@@ -1,7 +1,7 @@
 # 服务端技术债登记册
 
-- **登记日期**：2026-12-31
-- **代码基线**：`main` `14ffed2`（F-05 驰援、F-06 国战子系统已合入；F-01～F-04 仍在各自在研分支，未合入 `main`）
+- **最后更新**：2027-01-01（基线升级至 `main` `4316fdf`，`PARITY-F01`～`F12` 已全部合入；补登五层穿透审计新增项 `TD-SRV-054`～`TD-SRV-066`；**Wave M0 后端止血落地**：`TD-SRV-017/038/052/054`～`060` 转 `VERIFIED_CLOSED`，新增遗留项 `TD-SRV-067`～`072`，详见 [JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md) 与 [ADR-20261231-07/08](./memory/DECISIONS.md)）
+- **权威声明**：本册与实际代码仓库为服务端技术债的**唯一权威真源**；`docs/archive/` 下历史任务单与旧差异总账已归档禁读，凡冲突一律以本册及实际代码为准。
 - **范围**：所有待定、暂缓、未证实、推断实现、未接入公式、未消费数据、未实测迁移或与产品口径不一致的**服务端 / 共享权威逻辑**问题，覆盖玩法-功能、奖励发放、扣费/次数、解锁门禁、资源账本、数据表与迁移。
 - **维护规则**：新增发现必须登记编号；关闭时更新状态与关闭证据，**不删除历史条目**。任务单、提交说明、审计报告须引用本册编号。
 
@@ -20,13 +20,15 @@
 | 模块 | 编号区间 | 条目数 | 主要状态 |
 | --- | --- | --- | --- |
 | F-05 驰援（已合入） | TD-SRV-001～007 | 7 | OPEN 6 / ACCEPTED 1 |
-| F-06 国战子系统（已合入） | TD-SRV-008～017 | 10 | OPEN 2 / DEFERRED 3 / ACCEPTED 5 |
+| F-06 国战子系统（已合入） | TD-SRV-008～017 | 10 | OPEN 1 / DEFERRED 4 / ACCEPTED 4 / VERIFIED_CLOSED 1 |
 | F-01 练功/试炼（在研） | TD-SRV-018～022 | 5 | OPEN 5 |
 | F-02 活跃活动任务（在研） | TD-SRV-023～028 | 6 | OPEN 6 |
 | F-03 强袭商店（在研） | TD-SRV-029～034 | 6 | OPEN 6 |
-| F-04 珍宝阁/英雄帖（在研） | TD-SRV-035～040 | 6 | OPEN 6 |
-| 跨域数据/产品口径/尾项 | TD-SRV-041～053 | 13 | OPEN 6 / ACCEPTED 1 / DEFERRED 1 / PENDING_IMPL 5 |
-| **合计** |  | **53** |  |
+| F-04 珍宝阁/英雄帖（在研） | TD-SRV-035～040 | 6 | OPEN 5 / VERIFIED_CLOSED 1 |
+| 跨域数据/产品口径/尾项 | TD-SRV-041～053 | 13 | CLOSED 6 / OPEN 4 / ACCEPTED 1 / DEFERRED 1 / VERIFIED_CLOSED 1 |
+| 五层穿透审计新增（Wave M0–M3） | TD-SRV-054～066 | 13 | OPEN 4 / PENDING_IMPL 2 / VERIFIED_CLOSED 7（按 ADR-20261231-07 分波次清零） |
+| Wave M0 遗留项 | TD-SRV-067～072 | 6 | OPEN 6 |
+| **合计** |  | **72** |  |
 
 ---
 
@@ -57,7 +59,7 @@
 | TD-SRV-014 | 幻影部队响应接口 | 玩法/协议 | 服务端只实现己方召唤，未实现 `respond`（响应/协防）接口；用户已拍板幻影不做 `respond`、仅己方召唤。 | `apps/server/src/services/wp13-nation-subsystems.ts:536-664` | `ACCEPTED`：如需响应玩法另立任务单；当前按拍板无接口。 |
 | TD-SRV-015 | 幻影有效期 1 小时 | 玩法/时间 | `PHANTOM_LIFETIME_MS = 60*60*1000` 为推断值（原版未逐行证实）；用户已拍板保留 1 小时。 | `apps/server/src/services/wp13-nation-subsystems.ts:53,630` | `ACCEPTED`：保留 1 小时；如原版证据更新再评估。 |
 | TD-SRV-016 | 幻影部队战斗效果 | 玩法/数值 | 幻影仅写入 `p9_wp13_nation_phantoms` 状态表，无战斗效果/无战斗接入；用户已拍板保留现状。 | `apps/server/src/services/wp13-nation-subsystems.ts:536-664` | `ACCEPTED`：当前仅召唤记录；若后续接入战斗另立任务单。 |
-| TD-SRV-017 | F-06 双栈迁移未实测 | 迁移 | F-06 新增 SQLite `0031_wave_f06_nation_subsystems.sql` 与 PG `0029_wave_f06_nation_subsystems.sql`（5 表 2 索引），仅 SQLite e2e 已跑，PG 迁移未在 PG16 实测。 | `apps/server/drizzle/0031_wave_f06_nation_subsystems.sql`；`apps/server/drizzle-pg/0029_wave_f06_nation_subsystems.sql` | `OPEN`：在 PG16 执行迁移并跑受影响 e2e/迁移校验；通过后转 `VERIFIED_CLOSED`。 |
+| TD-SRV-017 | F-06 双栈迁移未实测 | 迁移 | F-06 新增 SQLite `0031_wave_f06_nation_subsystems.sql` 与 PG `0029_wave_f06_nation_subsystems.sql`（5 表 2 索引），仅 SQLite e2e 已跑，PG 迁移未在 PG16 实测。 | `apps/server/drizzle/0031_wave_f06_nation_subsystems.sql`；`apps/server/drizzle-pg/0029_wave_f06_nation_subsystems.sql` | `VERIFIED_CLOSED`（2027-01-01，Wave M0）：PG16 实库新库 `jsnext_wave_m0_mig` 执行 drizzle-pg 全量迁移（含 `0029_wave_f06_nation_subsystems.sql` 5 表 2 索引）并跑 `postgres.integration.test.ts` 4/4、`wave7-pg-dialect.test.ts` 6/6、`wave-m0-pg-integration.test.ts` 5/5（含 ensure*Schema 多 handle 重复幂等）、`wave-m0-wp13-idempotency.e2e.test.ts` 7/7 全绿（提交 `4b57b11` / `541bbb2`）。 |
 
 ---
 
@@ -106,7 +108,7 @@
 | TD-SRV-035 | `craft_match` 对应赛季轮次 | 玩法/门禁 | `hero_shop` 商品开放条件 `craft_match` 与赛季轮次的对应关系未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版 `Global.character_.craft_match` 与开服天数/赛季判定。 |
 | TD-SRV-036 | `twomonth_time` 服务端校验 | 门禁/时间 | `twomonth_time` 是否由服务端校验、以及按什么时间口径校验未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版并补服务端拒绝用例，禁止仅前端隐藏。 |
 | TD-SRV-037 | 宝石槽位上限 | 门禁/资源 | 珍宝阁商品涉及的宝石槽位上限口径（`wp10 gem_sockets/gem_slot_opens` vs 珍宝阁 `gem_slot_count/max`）未确定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：确认槽位上限归属与超限拒绝。 |
-| TD-SRV-038 | 英雄帖 `hero_token` 产出路径 | 资源/奖励 | 英雄帖的产出路径（掉落/任务/其他）未接入或未确认。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对原版产出源并接入权威发奖。 |
+| TD-SRV-038 | 英雄帖 `hero_token` 产出路径 | 资源/奖励 | 英雄帖的产出路径（掉落/任务/其他）未接入或未确认。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `c51c873`）：原版 `treasure_types#56=hero_token`（英雄帖）无产出表；已在强袭关卡/日常、大乱斗胜/连胜/排名、争霸竞猜排名礼包、争霸助威接入 `hero_token`，统一走 `grantOriginalTreasureTriples→resolveOriginalTreasureReward→applyRewards`；`wave-m0-hero-token.test.ts` 3/3 通过（红→绿）。产出数量为设计值，另见 TD-SRV-068。 |
 | TD-SRV-039 | 珍宝阁 `quality`/`icon` 映射 | 数据/展示 | 商品 `quality`/`icon` 与原版字段的映射未完全确认。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md:54-59,156-161` | `OPEN`：核对表值与客户端图标映射。 |
 | TD-SRV-040 | `craft_shop_items` 9 行 | 数据 | 该表 9 行在 F-04 任务中并入评估，是否接入/清理未定。 | `docs/plans/PARITY-F04-HERO-SHOP-TASK-LIST.md`；F-08 清单 | `OPEN`：随 F-04 评估后决定接入或清理。 |
 
@@ -127,7 +129,7 @@
 | TD-SRV-049 | F-10 节日关卡/幻境归档 | 数据/玩法 | 已按 D-F10 归档清理 `campaign_festivals`（77 行），节日幻境（63 部）暂不排期。 | `scripts/extract/build-wp11-pve.py`；`data/tables/seed/wp11-pve.json`（提交 `619b070`） | `CLOSED`（P2 收口）：全仓 0 残留引用。 |
 | TD-SRV-050 | F-11 战役掉落表 | 数据 | 已扫描 72 个 seed 确认无未消费 `campaign_troop_drops` / `campaign_drops` 副本；保留 `build-orange-fairy.py` / `build-anecdote-elite.py` 在用提取脚本。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`（提交 `619b070`） | `CLOSED`（P2 收口）：无误删风险，保持现状。 |
 | TD-SRV-051 | F-12 答题结算 S1 最小落地 | 奖励/玩法 | 已完成 S1 前后端落地（`p9_quiz_session` 双栈迁移、三档映射、单领幂等、VIP≥3 全领扣 50 金币发 3×），并完成两轮审计修复（`POST /p7/quiz/round` 显式开局锁 10 题且每日 1 轮正式结算、`GET /p7/quiz/questions` 纯只读且排除当日已答题、`POST /p7/quiz/answer` 单事务先锁玩家行、跨日 `pending` 可见、待领态禁重抽；补修 `ensureQuizDailyTable` `WeakMap + serializeWrite` 防 PG16 冷并发建表 `23505`、`AdventurePanel` 练习清旧会话/零题配额文案/待领态隐藏换一组/领奖后同步 `dailyBonusClaimed`）。 | `docs/plans/PARITY-P2-PRODUCT-DECISIONS.md`；`docs/plans/PARITY-F12-QUIZ-BONUS-TASK-LIST.md`；`apps/server/src/routes/p7-quiz.ts`；`apps/client/src/ui/panels/AdventurePanel.tsx` | `CLOSED`（P2 收口，2026-12-31）：PG16 实库 `0030` 迁移、PG16 冷/热并发全链路探针、双栈单测与二次复审均已通过。 |
-| TD-SRV-052 | F-05/F-06 写接口缺请求级幂等 | 资源账本/门禁 | 驰援 `refresh`/`quests/buy`/`one-click`/`refight`/`shop/buy`/`exchange` 与国战 `fame/start`/`fame/draw`/`phantoms/summon` 均未接收 `requestId` 幂等键；有状态门槛的接口可依赖唯一约束防重（fame 活动局、召唤冷却、一键全通），但超时重试可能重复消耗免费次数/金币或重复兑换（不限购商店与信物兑换无业务幂等键）。 | `apps/server/src/routes/wp13-guild-nation.ts`（新增 POST 路由）；`apps/server/src/services/wp13-guild-nation.ts`；`apps/server/src/services/wp13-nation-subsystems.ts` | `OPEN`：按 P0 试炼的 `p9_trial_requests` 方案补请求级幂等缓存与重放 e2e。 |
+| TD-SRV-052 | F-05/F-06 写接口缺请求级幂等 | 资源账本/门禁 | 驰援 `refresh`/`quests/buy`/`one-click`/`refight`/`shop/buy`/`exchange` 与国战 `fame/start`/`fame/draw`/`phantoms/summon` 均未接收 `requestId` 幂等键；有状态门槛的接口可依赖唯一约束防重（fame 活动局、召唤冷却、一键全通），但超时重试可能重复消耗免费次数/金币或重复兑换（不限购商店与信物兑换无业务幂等键）。 | `apps/server/src/routes/wp13-guild-nation.ts`（新增 POST 路由）；`apps/server/src/services/wp13-guild-nation.ts`；`apps/server/src/services/wp13-nation-subsystems.ts` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `541bbb2` + `4b57b11`）：新增事务级幂等表 `p9_wp13_write_requests`（`ensureWp13RequestSchema`/`readWp13Request`/`saveWp13Request`），覆盖驰援 challenge/refight/refresh/quests-buy/one-click/claim-daily/shop-buy/exchange 与国战 fame-start/fame-draw/phantom-summon/settle；均在玩家行锁后读缓存、完成后写响应；`settleNationCity` 补玩家行锁修复 PG 并发重放 409。测试 `wave-m0-wp13-idempotency.e2e.test.ts` SQLite 7/7 + PG16 7/7（红测：`ad7bae1` 旧代码 7/7 失败 `Unrecognized key: requestId`）。 |
 | TD-SRV-053 | 国家荣耀抽卡槽位与碎片收藏口径 | 玩法/数据 | 原版 `cs_nation_fame_lottery_draw(removecards, n)` 的 `n` 是 `CardItems` 下标，回包 `iddraw` 可被客户端换位展示（FameHallUI.cs:856-863,1228-1253），当前服务端把 `n` 当 1..9 槽位 id 并直接发放所选候选；另碎片/收藏按 `season_key` 隔离，而原版 `character.nationrankitems` 是角色持久数据。 | `apps/server/src/services/wp13-nation-subsystems.ts` `drawNationFameLottery`；`FameHallUI.cs:1194-1255` | `OPEN`：抓包/原版服务端确认随机抽取目标、`iddraw` 语义与收藏跨赛季保留口径。 |
 
 ### 7.1 F-08 剩余 21 张未消费表（TD-SRV-046 明细）
@@ -154,7 +156,42 @@
 | `guild_classs`(5) | `EQUIVALENT` | 已由 `guildMemberCan()` 硬编码权限矩阵等价覆盖 |
 | `guild_message_types`(8) | `ADOPT` | 另开 `PARITY-F08b-GUILD-MESSAGE-TYPES-TASK-LIST.md`，不在 P2 实现 |
 | `bonus_templates`(6) | `DEFER` | 保留不删；含 40/60 级奖励数值，疑似服务端/下线配置 |
-| `bonuslists`(77) | `ADOPT` | 另开 `PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md`，不在 P2 实现 |
+| `bonuslists`(77) | `ADOPT` | 另开 `PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md`（已归档并并入 Wave M2） |
+
+---
+
+## 七之二、2026-12-31 五层穿透审计新增服务端债务（`TD-SRV-054`～`TD-SRV-066`）
+
+> 以下条目由原版 `js-origin` 与 `js-next`（`main` `4316fdf`）五层穿透审计实证发现，完整上下文与分波次消债路线见 [`JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md`](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md) 与 [`memory/DECISIONS.md`](./memory/DECISIONS.md)（`ADR-20261231-07` / `08`）。
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-054 | 主城建筑加速扣费漏洞 | 扣费/安全 | `accelerate: true` 直接秒完工建筑升级且未扣元宝；前端未放加速按钮（`GAP-001`）。 | `apps/server/src/routes/capital.ts:144`；`BuildingModal.tsx` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `1da85e8`）：shared 新增 `calcBuildingAccelerateGoldCost(timeSec)=ceil(timeSec/1800)`（原版 `Building.cs:122-141`，timeSec=0→0）；`capital.ts` 加速校验 `player.gold` 不足抛 `INSUFFICIENT_RESOURCES resource:'gold'` 并同事务扣 copper+gold。测试 `economy.test.ts` 2/2、`wave-m0-capital-accelerate.test.ts` 4/4（正向扣 copper800+gold1、差 1 金拒绝且状态不变、timeSec=0 不扣金、普通升级不扣金）、PG16 `wave-m0-pg-integration.test.ts` 2 例。 |
+| TD-SRV-055 | 灵兽技能购买 2 倍价格差 | 扣费/数值 | 服务端扣 `skill.price * 30`（挪用 `spirit_exchanges.price=30`），前端硬编码展示 `price * 60`（`GAP-002`）。 | `apps/server/src/services/spirits.ts:825`；`SpiritPanel.tsx:480` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `ad7bae1`）：原版 `SpiritBuySkillUI.cs:233-241/424-444` 价格即 `spirit_skill.price` 原价、扣 `spirit.skill_money`（`spirit_exchange.price=30` 仅用于龙珠兑换）；shared 导出唯一 `calcSpiritSkillBuyCost(skill, parity)`，`spirits.ts` 与 `SpiritPanel.tsx:480` 共同调用；`wave-m0-spirit-skill-cost.e2e.test.ts` 正向 skillId=4 price=20 扣 20 铜钱（1500→1480）、负向 19 铜钱拒绝且重复购买幂等拒绝；`spirits.e2e.test.ts` 同步断言。残留口径差异（未建模 skill_money 钱包，暂以铜钱 1:1 收取）登记 TD-SRV-072。 |
+| TD-SRV-056 | 主线战役任务 `ct=3` 跳关 | 玩法/门禁 | 47 条 `condition_type=3` 主线任务忽略 `condition_param0` 指定战役 ID，仅按总通关数结算（`GAP-003`）。 | `apps/server/src/services/quests.ts:370-372` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `d1e30a5`）：`deriveQuestProgress` case 3 按 `condition_param0` 指定原版战役→章节节点精确校验（`condition_param1` 为 `campaign_troops.idtroop` 节点），`recordQuestEvent` 跳过 ct=3；`wave-m0-quest-conditions.test.ts` 10/10（负向刷第1章第1关 20 次后高章 ct=3 任务 5019 进度 0 不可领；正向通关目标关后达标可领奖一次、重复领奖幂等拒绝）+ `wave-m0-quest-coverage.test.ts` 2/2。 |
+| TD-SRV-057 | 14 条死任务与 5 项活跃度断链 | 玩法/奖励 | `ct=2,5,6,7,66` 共 14 条任务 0 快照 0 埋点；活跃度 `4/19/24` 0 埋点、`7/8` 错挂路由、宝箱奖励硬编码（`GAP-004/005`）。 | `apps/server/src/services/quests.ts:280-286`；`wp10/wp11` 错挂点 | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `d1e30a5` + `4c23798`）：ct=2/5/6/7 新增 `POST /quests/:id/donate` 按原版资源扣减并埋点；ct=66 六项埋点 5003/5007/5008/5010/5015/5016；守卫测试遍历 `quests-parity.json` 全部 159 条；活跃度 4/19/24 真实事务埋点、7/8 迁至 `divinity-mine.ts` 并移除 `wp10` 符石路由与 `wp11-pve` 兑泽寺错挂；宝箱奖励改由 quests id=69-72 + quest_rewards(reward_type=11,param1=1) 原表驱动（`activityChestRewards`，`quests.ts:287`）。测试 `wave-m0-quest-conditions` 10/10、`wave-m0-quest-coverage` 2/2、活跃度受影响回归全绿。 |
+| TD-SRV-058 | 英雄宝库 `hero_token` 0 产出与届次锁死 | 经济/门禁 | 游戏中无 `hero_token` 常规产出，且默认 `craftMatch=1 < 3` 锁死全部商品（`GAP-006`）。 | `apps/server/src/services/hero-treasure.ts:116-146` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `c51c873`）：`hero_token` 接入大乱斗/强袭/争霸竞猜/助威产出；`heroTreasureCraftMatchForOpen(nowMs, serverOpenTimeSec)=floor((now-open)/(7d))`，`readSnapshot` 取 max(1, 开服周数, MAX(idcraft), COUNT(DISTINCT season_key)) 解除锁死；新增 `advanceHeroTreasureCraftSeason` 与 `POST /api/v1/admin/wp13/craft-season/advance`（`requireAdminAccess`）；`wave-m0-hero-token.test.ts` 3/3（红→绿）+ `parity-f04-hero-treasure.test.ts` 12/12 通过。 |
+| TD-SRV-059 | 铁匠铺强化属性僵尸化 | 数值/清理 | `EQUIP_ENHANCE_CAP` 全服 0 消费；`EQUIP_ENHANCE_PCT` 仅作用于退役 404 旧装备，对 WP10 装备 0 生效（`GAP-007`）。 | `apps/server/src/domain/player-modifiers.ts:338-341` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `4c23798`）：`resolveForgeEnhanceCap(tables, forgeLevel)=forgeLevel×maxEnhancePerForgeLevel` 接入 `enchantEquipment` 上限校验（超限 `CONFLICT '强化等级不能超过铁匠铺强化上限'` 且不扣资源）；`computeWp10Bonuses` 按 `equipEnhancePct` 放大强化成长（full+(full-base)×pct/100）并接入 `battle-context/player-state/arena/wp15-social/hero-switch`；删除 `itemBonuses`/`collectHeroEquipmentBonuses` 旧 `equipmentJson` 死喂入。测试 `wave-m0-forge-equip-enhance.test.ts` 3/3 + `wp10-equipment-tech.test.ts` 28/28（红→绿）。 |
+| TD-SRV-060 | 限时限购部分 `treasure_type` 未入账 | 奖励 | `shop_limit_items`（15,096 行）中部分原版奖励枚举尚未映射入账（`GAP-008`）。 | `apps/server/src/services/p97-limited-shops.ts:223` | `VERIFIED_CLOSED`（2027-01-01，Wave M0，提交 `c51c873`）：`shop_limit_items` 15,096 行唯一 `treasure_type` 9 种 `{4,8,10,40,45,54,55,60,92}` 在基线 `ORIGINAL_TREASURE_REWARD_SPECS` 已 100% 命中（0 未映射），无需改生产映射；新增 `wave-m0-p97-treasure-mapping.test.ts` 2/2 全表守卫 + 9 类枚举逐类真实购买入账、同 requestId 幂等重放、新 requestId 重复购买 `409 SHOP_LIMIT_REACHED`、余额不足 `400` 不落已购（该测试在旧实现直接绿，无红，已如实记录）。细分模板保真另见 TD-SRV-067。 |
+| TD-SRV-061 | 5 套系统多轨并存与科技树双重叠加 | 架构/数据 | 通天塔/八卦图、木人巷、名将试炼、打坐各存在 2~3 套独立存档；旧简版科技与 WP10 1200 节点在战力中双重叠加（`GAP-201/202`）。 | `apps/server/src/services/battle-context.ts:162,178`；`p7/wave7/wp11` | `PENDING_IMPL`（Wave M1）：随新 UI 重构收口唯一数据源并物理删除旧轨。 |
+| TD-SRV-062 | 背包使用/开箱/合成/分解与私信发信缺失 | 玩法/接口 | 后端仅查/排/卖，缺物品使用/开箱/合成/分解与 `material_types` 过滤；邮件缺 `POST /mails/send`；`craft_shop_items` 缺购买接口；聊天硬编码只开 4/10 频道（`GAP-101/102/104/108`）。 | `routes/phase5.ts:129-149`；`routes/mail.ts:30-75`；`wp14b-social-events.ts:608` | `PENDING_IMPL`（Wave M1）：随 110 屏 UI 重构一并补齐接口并接通新面板。 |
+| TD-SRV-063 | 军团四大件与国战 8 子系统空白 | 玩法 | 缺军团战/军团商店/俸禄/徽章、国战每日任务/指令/事件/在线队列/情报结算/击杀榜、外传幻境 37 部与 `campaign_fk_bonuss`（`GAP-302/303/304`）。 | `js-origin` `GuildWar`/`Nation*UI`/`type=12` | `OPEN`（Wave M2）：单服版本分模块补齐并直挂新 UI 原型。 |
+| TD-SRV-064 | 战斗被动特技仅覆盖 45/84 与 `battle_buffers` 死索引 | 战斗/数据 | `passive_effect_types` 39 种未实现；`battle_buffers`(19)+`battle_buffer_effects`(48) 0 消费；`cooldowns#5` 0 调用；主角未切形态回退旧技能组（`GAP-203`）。 | `packages/shared/src/battle/parity-effects.ts:40-84`；`parity.ts:259-361` | `OPEN`（Wave M3）：补齐特技覆盖 ≥95% 并激活 `battle_buffers`。 |
+| TD-SRV-065 | 主线 2100 星上限与天赋/灵兽节点裁剪 | 玩法/数值 | 主线 450 关满星 1350 致 >1350~2100 星奖不可达（按 `ADR-20261231-08` 并入外传星数）；天赋 300 节点与灵兽飞升 125 节点缩为每阶 1 场（`GAP-204/205`）。 | `campaign-parity.ts:138`；`hero-systems.ts:482`；`spirits-ascend-enemies.ts:34` | `OPEN`（Wave M3）：并入外传星数统计并还原多节点敌阵。 |
+| TD-SRV-066 | 炼器阁 7 张死表与灵兽子功能缺口 | 数据/玩法 | `artifact_upgrade_advanced*`(3)、`artifact_forge_info/growup/requirement`(3)、`gem_slot_opens`(1) 进 catalog 0 消费；缺 `SpiritExchangeUI`、龙仙界独立体力/金币聚灵、二代批量上供（`GAP-206/207`）。 | `wp10-equipment-tech.ts:200-216`；`spirits.ts:917-1074` | `OPEN`（Wave M3）：核对原版协议补齐消费逻辑或清理死加载。 |
+
+## 七之三、Wave M0 后端止血新增遗留债务（`TD-SRV-067`～`TD-SRV-072`，2027-01-01）
+
+> 以下条目为 Wave M0（分支 `fix/wave-m0-backend-hotfix`）实施过程中发现的残留口径差异与设计值，已按 `ADR-20261231-08` 先保证权威扣费/发奖与测试闭环，残留项登记待后续波次处理。
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-067 | 限时商店 `special_gem`/`rune` 模板细分 | 奖励 | `shop_limit_items` 的 `treasure_type=54 special_gem` 与 `60 rune` 现折叠为通用 `instance:gem`/`instance:rune`（数量=param1），未按 `param0` 细分 `gem_type`/`gem_template`/`rune_type`。 | `apps/server/src/services/p97-limited-shops.ts:179-182`；原版 `_Treasure.cs:225/353/519`、`Gem.cs:108`、`Character.cs:1106-1128` | `OPEN`（Wave M1+）：按原版模板字段拆分实例入账并补逐类测试；当前数量与类型大类已可入账。 |
+| TD-SRV-068 | 英雄帖 `hero_token` 产出数量为设计值 | 数值/口径 | 原版全表无 `treasure_type=56` 产出表，M0-06 新增的产出数量（大乱斗胜/连胜各 1、排名 2；强袭关卡/日常各 1；争霸竞猜排名礼包 1；争霸助威每份 1）为按玩法接入的设计值，未经原表证实。 | `packages/shared/src/formulas/wp13-guild-nation.ts:586-619,742-752`；`apps/server/src/services/wave7-craft-bet.ts:908`；`wave7-craft-support-reward.ts:405-406`；提交 `c51c873` | `OPEN`：待产品/数值确认后固化或调整，并同步测试断言。 |
+| TD-SRV-069 | 英雄宝库 `craft_match` 届次推进口径 | 门禁/数据 | 原版 `craft_match` 由服务端下发（`LoginUI.cs:1148`），客户端无推进逻辑；当前以开服周数 `floor(openDays/7)` 与 DB 赛季数/`idcraft` 取 max 兜底，管理员推进写入合成行 `season_key='hero-treasure-craft-override'`。 | `packages/shared/src/formulas/hero-treasure.ts:123`；`apps/server/src/services/hero-treasure.ts:145,245`；`ChestRoomUI.cs:145-155,175` | `OPEN`：待正式争霸赛季引擎产出权威 `craft_match` 后以其为准，并评估移除开服周数兜底与合成行。 |
+| TD-SRV-070 | 主线任务 ct=2/5/6/7 捐献与 ct=3 战役映射精度 | 玩法/口径 | 原版师门/国家捐献服务端实现不可见，新增 `POST /quests/:id/donate` 一次性扣满 `condition_param1`（不支持分次累计）；原版战役 2/3/7 在 parity 报告均映射到 js-next 第 27 章（ct=3 任务 12 等共用 `stage_27_1` 语义重叠），战役 57/58 的 12 节点按序数均分 6 关有精度折损；ct=66 的 5016 仅计地宫自动探索（`0x345`）未覆盖洞天派遣/驻守；5003 以 `enchant` 路由作为装备强化消费点。 | `apps/server/src/services/quests.ts`（`deriveQuestProgress` case 3 / `donateQuest` / ct=66 埋点）；提交 `d1e30a5` | `OPEN`（Wave M1+）：补原版分次捐献协议与战役节点精确映射，并复核 5016/5003 消费点口径。 |
+| TD-SRV-071 | 活跃度 id=24 暂挂主城魔王与宝箱文案不一致 | 玩法/数据 | 活跃度 id=24「击败复仇魔王」暂挂主城魔王/变异魔王清剿（typeId 2/3），原版为家园 DemonScript 复仇魔王玩法与 `campaigns id=122` 逆袭的魔王（M2 未落地）；活跃度宝箱 `quest_rewards` 为 `STAMINA×1` 而 `activity_ranks.desc` 写「大量钱币/金币/强化石/5点体力」，按表值结算；`game-config.equipment.maxEnhanceLevel=20` 已无服务端消费（旧 P5 四槽装备遗留）。 | `apps/server/src/services/wave6c-capital-monsters.ts:730`；`apps/server/src/services/quests.ts:287`；`data/tables/seed/game-config.json:198-199`；提交 `4c23798` | `OPEN`（Wave M1/M2）：M2 复仇魔王/逆袭的魔王落地后切回 id=24 埋点；清理 `maxEnhanceLevel` 旧字段并核对宝箱文案。 |
+| TD-SRV-072 | 灵兽技能购买未建模 `spirit.skill_money` 钱包 | 资源/口径 | 原版 `SpiritBuySkillUI.cs:233-241/424-444` 扣 `spirit.skill_money`（技能碎片/英雄帖类专用钱包），价格取 `spirit_skill.price` 原价；js-next `player_spirit_state` 无 `skill_money` 列，M0-02 按 1:1 原价以铜钱收取（`calcSpiritSkillBuyCost`），资源类型与原版不一致。 | `apps/server/src/services/spirits.ts:824-825`；`apps/client/src/ui/panels/spirit/SpiritPanel.tsx:480`；`packages/shared/src/formulas/spirits.ts`；提交 `ad7bae1` | `OPEN`（Wave M1+）：建模 `spirit_skill_money` 钱包与产出（龙珠果实等）后切换扣费资源类型并更新前后端文案与测试。 |
 
 ---
 

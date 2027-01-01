@@ -278,15 +278,47 @@ function activityTrackRewards(
   return mapped ? [mapped] : [];
 }
 
-export const ACTIVITY_CHEST_REWARDS: Readonly<Record<number, readonly Reward[]>> = Object.freeze({
-  1: Object.freeze<Reward[]>([{ type: 'COPPER', amount: 10000 }]),
-  2: Object.freeze<Reward[]>([{ type: 'GOLD', amount: 50 }]),
-  3: Object.freeze<Reward[]>([{ type: 'ITEM', itemId: 'item_mat_xuantie', amount: 5 }]),
-  4: Object.freeze<Reward[]>([{ type: 'STAMINA', amount: 5 }]),
-});
+/**
+ * 原版活跃度宝箱奖励（原表驱动，替换旧硬编码 ACTIVITY_CHEST_REWARDS）。
+ * ref: js-origin/extracted/tables/device/quests.json id=69/70/71/72 活跃奖励一~四
+ *   condition_type=62（quest_condition_types id=62 activity_bonus）、condition_param0=宝箱档位 1..4、condition_param1=1；
+ *   quest_rewards.json idquest=69..72 reward_type=11(STAMINA) param1=1 → 每档 STAMINA×1。
+ */
+export function activityChestRewards(tables: LoadedTables, index: QuestIndex, rankId: number): Reward[] {
+  const questRows = index.parity.quests.filter(
+    (row) => isActivityChestQuestRow(row) && row.condition_param0 === rankId,
+  );
+  const rewards: Reward[] = [];
+  for (const row of questRows) {
+    rewards.push(...questRewards(tables, index.parity, String(row.id)));
+  }
+  return mergeRewards(rewards).map((reward) => ({ ...reward }));
+}
 
-function claimActivityChestRewards(rankId: number): Reward[] {
-  return (ACTIVITY_CHEST_REWARDS[rankId] ?? []).map((reward) => ({ ...reward }));
+/**
+ * 判断是否为原版活跃度宝箱奖励任务（quests.json id=69..72：condition_type=62、condition_param1=1）。
+ * 这类行只作为活跃宝箱（activity_ranks.req 门槛 + player_activity_claims 幂等）的奖励来源，
+ * 不得进入主任务列表与 /quests/:id/claim，否则同一份宝箱奖励可被双领。
+ * ref: 审计 R2-P2-02 + js-origin device/quests.json id=69..72 + quest_condition_types.json#62
+ */
+function isActivityChestQuestRow(row: Pick<QuestTableRow, 'condition_type' | 'condition_param1'>): boolean {
+  return row.condition_type === 62 && row.condition_param1 === 1;
+}
+
+/**
+ * condition_type=62 activity_bonus：condition_param0=level（activity_ranks.id），
+ * 门槛取原版 activity_ranks.req（10/50/80/100），达标即完成（1），不得用 floor(activityScore/10) 近似。
+ * ref: js-origin device/activity_ranks.json + device/quest_condition_types.json#62（param0_name=level）
+ */
+export function activityBonusProgress(
+  activityScore: number,
+  level: number,
+  activityRanks: readonly { id: number; req: number }[],
+): number {
+  const rank = activityRanks.find((row) => row.id === level);
+  if (!rank) return 0;
+  const score = Number.isFinite(activityScore) ? Math.max(0, Math.floor(activityScore)) : 0;
+  return score >= rank.req ? 1 : 0;
 }
 
 function clearedCampaignCount(snapshot: PlayerGameplaySnapshot): number {
@@ -295,6 +327,70 @@ function clearedCampaignCount(snapshot: PlayerGameplaySnapshot): number {
       sum + (row.clearedAt !== null ? Math.max(1, row.clears) : 0),
     0,
   );
+}
+
+/**
+ * M0-03 (TD-SRV-056): 原版 campaign_battle_win（condition_type=3）的 condition_param0 是原版战役 ID，
+ * condition_param1 是战役内节点（campaign_troops.idtroop）而非通关次数。
+ * 战役→js-next 章节映射来自 data/tables/seed/campaign-parity-report.json 的 chestAndBountyCampaigns，
+ * 主线战役（57/58/60/70/71）按原版 campaigns.name 与 stages.json chapterName 同名章节对应。
+ */
+const ORIGINAL_CAMPAIGN_CHAPTER: Readonly<Record<number, number>> = Object.freeze({
+  1: 1,
+  2: 27,
+  3: 27,
+  7: 27,
+  8: 29,
+  11: 32,
+  12: 33,
+  13: 35,
+  30: 34,
+  48: 36,
+  50: 28,
+  51: 31,
+  52: 35,
+  53: 36,
+  57: 4,
+  58: 5,
+  60: 6,
+  70: 3,
+  71: 7,
+});
+
+/** 原版 campaign_troops.idtroop 序列（57/58 为 12 节点稀疏 ID，70 为 5 节点；其余战役 1..20）。 */
+const ORIGINAL_CAMPAIGN_TROOP_IDS: Readonly<Record<number, readonly number[]>> = Object.freeze({
+  57: Object.freeze([1, 3, 5, 6, 7, 10, 11, 12, 15, 16, 17, 20]),
+  58: Object.freeze([1, 2, 5, 6, 7, 10, 11, 12, 15, 16, 17, 20]),
+  70: Object.freeze([1, 2, 3, 4, 5]),
+});
+const ORIGINAL_CAMPAIGN_DEFAULT_TROOPS: readonly number[] = Object.freeze(
+  Array.from({ length: 20 }, (_, index) => index + 1),
+);
+const STAGES_PER_CHAPTER = 6;
+
+function clearedOriginalCampaignProgress(
+  snapshot: PlayerGameplaySnapshot,
+  campaignId: number | null | undefined,
+  troopParam: number | null | undefined,
+): number {
+  if (campaignId == null || campaignId <= 0) return 0;
+  const chapter = ORIGINAL_CAMPAIGN_CHAPTER[campaignId];
+  if (!chapter) return 0;
+  const troopIds = ORIGINAL_CAMPAIGN_TROOP_IDS[campaignId] ?? ORIGINAL_CAMPAIGN_DEFAULT_TROOPS;
+  const target = questTargetFromCondition(troopParam ?? undefined);
+  const troopId = Math.max(1, Math.floor(troopParam ?? 1));
+  const ordinalIndex = troopIds.indexOf(troopId);
+  // 超过战役最大节点 ID（如主线东吴霸王 p1=40 对 campaign 71 的 20 节点）视为通关整个战役末节点。
+  const ordinal = ordinalIndex >= 0 ? ordinalIndex + 1 : troopIds.length;
+  const stageIndex = Math.min(
+    STAGES_PER_CHAPTER,
+    Math.max(1, Math.ceil((ordinal * STAGES_PER_CHAPTER) / troopIds.length)),
+  );
+  const stageId = `stage_${chapter}_${stageIndex}`;
+  const cleared = snapshot.campaign.some(
+    (row) => row.stageId === stageId && row.clearedAt !== null,
+  );
+  return cleared ? target : 0;
 }
 
 function maxTechLevel(snapshot: PlayerGameplaySnapshot): number {
@@ -359,6 +455,7 @@ function ownedEquipmentCount(tables: LoadedTables, snapshot: PlayerGameplaySnaps
  */
 function deriveQuestProgress(
   tables: LoadedTables,
+  index: QuestIndex,
   snapshot: PlayerGameplaySnapshot,
   row: QuestTableRow,
   activityScore: number,
@@ -368,8 +465,15 @@ function deriveQuestProgress(
     case 26:
       return snapshot.player.level;
     case 3:
+      // ref: quest_condition_types.id=3 campaign_battle_win param0=campaign param1=troop
+      return clearedOriginalCampaignProgress(
+        snapshot,
+        row.condition_param0,
+        row.condition_param1,
+      );
     case 27:
-      return clearedCampaignCount(snapshot);
+      // ref: quest_condition_types.id=27 campaign_battle（count 事件计数，由 routes/campaign.ts 埋点驱动）
+      return 0;
     case 28:
       return ownedEquipmentCount(tables, snapshot);
     case 40:
@@ -397,7 +501,8 @@ function deriveQuestProgress(
       return rank >= 1 && rank <= targetRank ? targetRank : 0;
     }
     case 62:
-      return Math.floor(activityScore / 10);
+      // ref: 审计 R2-P2-02 — 按 activity_ranks.req（10/50/80/100）判定宝箱档位门槛
+      return activityBonusProgress(activityScore, row.condition_param0 ?? 0, index.parity.activityRanks);
     default:
       return 0;
   }
@@ -503,12 +608,15 @@ function toQuestView(
 
 function questProgressOnRow(
   tables: LoadedTables,
+  index: QuestIndex,
   snapshot: PlayerGameplaySnapshot,
   quest: QuestTableRow,
   stored: PlayerQuestRow | undefined,
   activityScore: number,
 ): number {
-  const derived = deriveQuestProgress(tables, snapshot, quest, activityScore);
+  const derived = deriveQuestProgress(tables, index, snapshot, quest, activityScore);
+  // ref: quest_condition_types.id=3 为快照权威条件，历史事件累加的脏进度不得计入。
+  if (quest.condition_type === 3) return derived;
   return Math.max(stored?.progress ?? 0, derived);
 }
 
@@ -529,13 +637,15 @@ export async function getQuests(
   );
   const quests: QuestView[] = [];
   for (const def of index.parity.quests) {
+    // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务由 /activity/chests 专用接口发放，主任务列表不暴露。
+    if (isActivityChestQuestRow(def)) continue;
     const periodKey = questPeriodKey(
       def.refresh_type,
       index.refreshTypesById.get(def.refresh_type),
       now,
     );
     const stored = storedByKey.get(`${def.id}:${periodKey}`);
-    const progress = questProgressOnRow(tables, snapshot, def, stored, activityScore);
+    const progress = questProgressOnRow(tables, index, snapshot, def, stored, activityScore);
     quests.push(toQuestView(tables, index, def, periodKey, stored, progress));
   }
   const emergency = emergencyWindow(now);
@@ -560,6 +670,8 @@ export async function claimQuest(
   const index = getQuestIndex(tables);
   const def = index.questsById.get(questId);
   if (!def) throw appError('NOT_FOUND', `任务不存在: ${questId}`, { questId });
+  // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务不可通过主任务领取入口领取，防止与活跃宝箱双领。
+  if (isActivityChestQuestRow(def)) throw appError('NOT_FOUND', `任务不存在: ${questId}`, { questId });
   await settlePlayerState(repos, tables, playerId, now);
   await repos.players.findByIdForUpdate(playerId);
   const periodKey = questPeriodKey(
@@ -574,7 +686,7 @@ export async function claimQuest(
   const snapshot = await loadSnapshot(repos, playerId);
   const activityScore = await dailyActivityScore(repos, tables, playerId, now);
   const target = questTargetFromCondition(def.condition_param1);
-  const rawProgress = questProgressOnRow(tables, snapshot, def, stored, activityScore);
+  const rawProgress = questProgressOnRow(tables, index, snapshot, def, stored, activityScore);
   const progress = Math.min(target, rawProgress);
   if (progress < target) {
     throw appError('PREREQUISITE_NOT_MET', `任务尚未完成（${progress}/${target}）`, {
@@ -598,6 +710,137 @@ export async function claimQuest(
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   const quest = toQuestView(tables, index, def, periodKey, claimed, progress);
   return { quest, rewards, playerState };
+}
+
+export interface QuestDonateResponse {
+  questId: string;
+  conditionType: number;
+  resource: string;
+  amount: number;
+  progress: number;
+  target: number;
+}
+
+const DONATE_ITEM_BY_CONDITION: Readonly<Record<number, string>> = Object.freeze({
+  // ref: 原版 quest_condition_types id=5 cost_relic(relic)/id=6 cost_gem(gem)；seed p7-items-codex.json item_treasure_orig_13=文物古籍, item_treasure_orig_14=珠宝
+  5: 'item_treasure_orig_13',
+  6: 'item_treasure_orig_14',
+});
+
+/**
+ * M0-04 (TD-SRV-057): 师门/国家捐献任务（ct=2 钱币 / 5 古籍 / 6 珠宝 / 7 灵气）显式捐献入口。
+ * 原版 quests 2001/2002/2004/2005（idquest_type=3 师门任务）与 3001/3002/3004/3005（idquest_type=5 国家任务）
+ * 的 condition_param1 即需捐献数量；本函数在事务内校验余额并扣减后写入任务进度。
+ */
+export async function donateQuest(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  questId: string,
+  now: number,
+): Promise<QuestDonateResponse> {
+  const index = getQuestIndex(tables);
+  const def = index.questsById.get(questId);
+  if (!def) throw appError('NOT_FOUND', `任务不存在: ${questId}`, { questId });
+  const conditionType = def.condition_type;
+  if (conditionType !== 2 && conditionType !== 5 && conditionType !== 6 && conditionType !== 7) {
+    throw appError('VALIDATION_ERROR', '该任务不支持捐献', { questId, conditionType });
+  }
+  await settlePlayerState(repos, tables, playerId, now);
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', `玩家不存在: ${playerId}`, { playerId });
+  const periodKey = questPeriodKey(
+    def.refresh_type,
+    index.refreshTypesById.get(def.refresh_type),
+    now,
+  );
+  const stored = await repos.quests.find(playerId, questId, periodKey);
+  if (stored?.claimedAt != null) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该任务奖励已领取', { questId, periodKey });
+  }
+  const target = questTargetFromCondition(def.condition_param1);
+  if ((stored?.progress ?? 0) >= target) {
+    throw appError('VALIDATION_ERROR', '该任务捐献进度已达成', { questId, target });
+  }
+  let resource: string;
+  if (conditionType === 2) {
+    // ref: quest_condition_types.id=2 cost_money param1_name=money；quests.id=2001/3001 condition_param1=5000
+    resource = 'copper';
+    if (player.copper < target) {
+      throw appError('INSUFFICIENT_RESOURCES', `铜钱不足，需要 ${target}`, {
+        resource,
+        required: target,
+        available: player.copper,
+      });
+    }
+    await repos.players.update(playerId, { copper: player.copper - target, updatedAt: now });
+    await recordQuestEvent(repos, tables, playerId, {
+      conditionType: 2,
+      questIds: [def.id],
+      delta: target,
+      now,
+    });
+  } else if (conditionType === 7) {
+    // ref: quest_condition_types.id=7 cost_mana param1_name=mana；quests.id=2002/3002 condition_param1=5000
+    resource = 'spirit';
+    if (player.spirit < target) {
+      throw appError('INSUFFICIENT_RESOURCES', `灵气不足，需要 ${target}`, {
+        resource,
+        required: target,
+        available: player.spirit,
+      });
+    }
+    await repos.players.update(playerId, { spirit: player.spirit - target, updatedAt: now });
+    await recordQuestEvent(repos, tables, playerId, {
+      conditionType: 7,
+      questIds: [def.id],
+      delta: target,
+      now,
+    });
+  } else {
+    const itemId = DONATE_ITEM_BY_CONDITION[conditionType]!;
+    resource = itemId;
+    const row = await repos.inventory.findByPlayerItem(playerId, itemId, 0);
+    const available = row?.quantity ?? 0;
+    if (!row || available < target) {
+      throw appError('INSUFFICIENT_RESOURCES', `捐献道具不足，需要 ${target}`, {
+        resource,
+        required: target,
+        available,
+      });
+    }
+    const remaining = available - target;
+    if (remaining <= 0) {
+      await repos.p5.growth.deleteInventoryRow(playerId, row.id);
+    } else {
+      await repos.p5.growth.updateInventoryQuantity(playerId, row.id, remaining, now);
+    }
+    if (conditionType === 6) {
+      // ref: quest_condition_types.id=6 cost_gem param1_name=gem；quests.id=2004/3004 condition_param1=1
+      await recordQuestEvent(repos, tables, playerId, {
+        conditionType: 6,
+        questIds: [def.id],
+        delta: target,
+        now,
+      });
+    } else {
+      // ref: quest_condition_types.id=5 cost_relic param1_name=relic；quests.id=2005/3005 condition_param1=1
+      await recordQuestEvent(repos, tables, playerId, {
+        conditionType: 5,
+        questIds: [def.id],
+        delta: target,
+        now,
+      });
+    }
+  }
+  return {
+    questId: def.id ? String(def.id) : questId,
+    conditionType,
+    resource,
+    amount: target,
+    progress: target,
+    target,
+  };
 }
 
 function toNewbieView(
@@ -1114,7 +1357,7 @@ function buildActivityResponse(
       description: row.desc,
       claimed,
       claimable: !claimed && score >= row.req,
-      rewards: claimActivityChestRewards(row.id),
+      rewards: activityChestRewards(tables, index, row.id),
     };
   });
 
@@ -1261,6 +1504,10 @@ export async function recordQuestEvent(
   for (const conditionType of conditionTypes) {
     for (const def of index.parity.quests) {
       if (def.condition_type !== conditionType) continue;
+      // ref: quest_condition_types.id=3 为快照权威条件（见 deriveQuestProgress），禁止事件累加绕过指定战役节点。
+      if (def.condition_type === 3) continue;
+      // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务进度由活跃度推导，不接受事件累加写入 player_quests。
+      if (isActivityChestQuestRow(def)) continue;
       if (input.questIds && !input.questIds.includes(def.id)) continue;
       const periodKey = questPeriodKey(
         def.refresh_type,

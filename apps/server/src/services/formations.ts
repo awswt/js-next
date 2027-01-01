@@ -46,6 +46,7 @@ import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-m
 import { loadGodListPersistedState } from '../domain/wp14a-godlist.js';
 import { AppError, appError } from '../lib/errors.js';
 import { settlePlayerState } from './player-state.js';
+import { recordQuestEvent } from './quests.js';
 import { getWp14aConfig } from './wp14a-config.js';
 
 const LUOSHU_RESERVED_NOTE = '洛书阵核已开放，可在阵容面板「洛书·阵核」页签摆放与升级棋子激活战斗加成。';
@@ -266,6 +267,12 @@ export async function updateFormation(
   await repos.formations.upsert(playerId, slots, now, { formationTemplateId: templateId, luoshuLevel });
   // 手动改阵后不再与旧预设一致：清除激活标记，避免伪造“当前正在使用某预设”。
   await repos.formationSets.setActive(playerId, null, now);
+  // ref: quests.id=5010 condition_type=66 condition_param0=1 desc_detail=把将领配置到阵上
+  await recordQuestEvent(repos, tables, playerId, {
+    conditionType: 66,
+    questIds: [5010],
+    now,
+  });
 
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   return {

@@ -41,7 +41,6 @@ import type {
 } from '../db/schema.js';
 import { syntheticFormationRow } from '../db/phase5-repos.js';
 import {
-  collectHeroEquipmentBonuses,
   buildPlayerModifierSet,
   computeHeroStatsForRow,
   emptyTechSpiritState,

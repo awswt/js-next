@@ -38,7 +38,7 @@ import {
   computeRoster,
   type ComputedPlayerRoster,
 } from './player-state.js';
-import type { TechSpiritState } from '../domain/player-modifiers.js';
+import { summarizeBuildingEffects, type TechSpiritState } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 
 export interface PlayerBattleContext {
@@ -159,7 +159,10 @@ export async function loadPlayerBattleContext(
   const parity = await loadSpiritsParity(tables.dir);
   const wp8ModifierSummary = await loadWp8ModifierSummary(repos, tables, playerId);
   const wp9Modifiers = await loadWp9ModifierSet(repos, tables, playerId);
-  const wp10BonusesByHeroId = await loadWp10HeroBonusesMap(repos, tables.dir, playerId);
+  // ref: data/tables/seed/buildings.json bld_forge effects EQUIP_ENHANCE_PCT（铁匠铺强化收益进入战前属性）
+  const wp10BonusesByHeroId = await loadWp10HeroBonusesMap(repos, tables.dir, playerId, {
+    equipEnhancePct: summarizeBuildingEffects(tables, buildings).equipEnhancePct,
+  });
   const godListBonuses = await loadWp14aGodListBonuses(repos, tables, playerId);
   const mainHeroProgressionConfig = await loadMainHeroProgressionConfig(tables.dir);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;

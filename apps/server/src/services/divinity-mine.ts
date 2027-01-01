@@ -40,6 +40,7 @@ import {
   type DivinityMineConfig,
 } from './divinity-config.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
+import { recordQuestEvent } from './quests.js';
 
 export const DIVINITY_FULL_MASK = 0b11111;
 
@@ -299,6 +300,8 @@ export async function divinityBattle(
           currencyLabel: config.currencyLabel,
         });
       }
+      // ref: 原版 activitys.json id=8 击败天神 note='击败巡游天神'（DivinityUI.cs:238 texts 20234）
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 8, now });
     } else {
       cooldownUntil = now + config.cooldownMs;
     }
@@ -403,6 +406,8 @@ export async function divinityHarvest(
       stoneOutput > 0
         ? await repos.wp7.currencies.add(playerId, config.currencyId, stoneOutput, now)
         : await repos.wp7.currencies.get(playerId, config.currencyId);
+    // ref: 原版 activitys.json id=7 收获铭石（神格采矿 harvest）
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 7, now });
 
     const nextRow: MineRowState = {
       ...row,

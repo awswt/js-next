@@ -28,9 +28,11 @@ import {
   Wp13NationGarrisonRequestSchema,
   Wp13NationMarchRequestSchema,
   Wp13NationPhantomSummonRequestSchema,
+  Wp13NationSettleRequestSchema,
   Wp13PointRaceChallengeRequestSchema,
   Wp13RescueQuestBuyRequestSchema,
   Wp13RescueRefreshRequestSchema,
+  Wp13RescueRequestIdBodySchema,
   Wp13RescueResourceExchangeRequestSchema,
   Wp13RescueShopBuyRequestSchema,
   Wp13TeamfightCommandRequestSchema,
@@ -260,8 +262,8 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   app.post('/wp13/nation/cities/:cityId/settle', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(CityParamsSchema, request.params);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return settleNationCity(ctx, auth.playerId, params.cityId);
+    const body = parseInput(Wp13NationSettleRequestSchema, request.body ?? {});
+    return settleNationCity(ctx, auth.playerId, params.cityId, body.requestId);
   });
   app.get('/wp13/nation/fame/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
@@ -270,12 +272,12 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   app.post('/wp13/nation/fame/start', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(Wp13NationFameStartRequestSchema, request.body ?? {});
-    return startNationFameLottery(ctx, auth.playerId, body.chestId);
+    return startNationFameLottery(ctx, auth.playerId, body.chestId, body.requestId);
   });
   app.post('/wp13/nation/fame/draw', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(Wp13NationFameDrawRequestSchema, request.body ?? {});
-    return drawNationFameLottery(ctx, auth.playerId, body.removecards, body.n);
+    return drawNationFameLottery(ctx, auth.playerId, body.removecards, body.n, body.requestId);
   });
   app.get('/wp13/nation/phantoms', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
@@ -284,7 +286,7 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   app.post('/wp13/nation/phantoms/summon', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(Wp13NationPhantomSummonRequestSchema, request.body ?? {});
-    return summonNationPhantom(ctx, auth.playerId, body.cityId);
+    return summonNationPhantom(ctx, auth.playerId, body.cityId, body.requestId);
   });
 
   /* ------------------------------ 天梯 ----------------------------------- */
@@ -408,14 +410,14 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   app.post('/wp13/rescue/quests/:questId/challenge', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(QuestParamsSchema, request.params);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return challengeRescueQuest(ctx, auth.playerId, params.questId);
+    const body = parseInput(Wp13RescueRequestIdBodySchema, request.body ?? {});
+    return challengeRescueQuest(ctx, auth.playerId, params.questId, body.requestId);
   });
   app.post('/wp13/rescue/quests/:questId/refight', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(QuestParamsSchema, request.params);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return refightRescueQuest(ctx, auth.playerId, params.questId);
+    const body = parseInput(Wp13RescueRequestIdBodySchema, request.body ?? {});
+    return refightRescueQuest(ctx, auth.playerId, params.questId, body.requestId);
   });
   app.post('/wp13/rescue/refresh', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
@@ -429,8 +431,8 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   });
   app.post('/wp13/rescue/one-click', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return oneClickRescue(ctx, auth.playerId);
+    const body = parseInput(Wp13RescueRequestIdBodySchema, request.body ?? {});
+    return oneClickRescue(ctx, auth.playerId, body.requestId);
   });
   app.post('/wp13/rescue/shop/buy', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
@@ -444,8 +446,8 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   });
   app.post('/wp13/rescue/claim-daily', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return claimRescueDaily(ctx, auth.playerId);
+    const body = parseInput(Wp13RescueRequestIdBodySchema, request.body ?? {});
+    return claimRescueDaily(ctx, auth.playerId, body.requestId);
   });
   app.get('/wp13/teamfight/state', { preHandler: authGuard }, async (request) =>
     getTeamfightState(ctx, getAuth(request).playerId),

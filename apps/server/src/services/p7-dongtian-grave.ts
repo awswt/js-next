@@ -1080,6 +1080,12 @@ export async function exploreDongtian(
     conditionType: 36,
     now,
   });
+  // ref: quests.id=5007 condition_type=66 condition_param0=1 desc_detail=挑战1次洞天探宝
+  await recordQuestEvent(repos, tables, playerId, {
+    conditionType: 66,
+    questIds: [5007],
+    now,
+  });
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   return {
     kind: 'dongtian',

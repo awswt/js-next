@@ -32,11 +32,13 @@ import {
   claimNewbieQuest,
   claimQuest,
   claimTitle,
+  donateQuest,
   equipTitle,
   getActivity,
   getNewbieQuests,
   getQuests,
   getTitles,
+  type QuestDonateResponse,
 } from '../services/quests.js';
 
 export const questsRoutes: FastifyPluginAsync = async (app) => {
@@ -66,6 +68,17 @@ export const questsRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       return claimQuest(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+
+  // M0-04 (TD-SRV-057): 师门/国家捐献任务显式捐献入口（ct=2/5/6/7，事务内校验并扣减资源后计入进度）
+  app.post('/quests/:id/donate', { preHandler: guard }, async (request): Promise<QuestDonateResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(QuestIdParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return donateQuest(repos, ctx.tables, auth.playerId, params.id, now);
     });
   });
 

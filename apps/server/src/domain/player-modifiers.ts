@@ -96,6 +96,19 @@ export function getBuildingLevelDefinition(
   return building.levels[level - 1] ?? null;
 }
 
+/**
+ * 铁匠铺强化等级上限：铁匠铺等级 × maxEnhancePerForgeLevel。
+ * ref: data/tables/seed/game-config.json:197-199（maxEnhancePerForgeLevel=2）
+ * 说明：game-config.equipment.maxEnhanceLevel=20 是旧 P5 四槽装备链路的遗留常量，与 WP10 原版附魔价格表
+ * enchant_prices 110 档（原版 EquipmentReinforceUI 上限=玩家等级）及 activity_quest_templates id=11
+ * 「强化两件装备至40级」冲突，故 WP10 强化上限只由铁匠铺等级解锁（quote 无价格档时由 getEnchantEquipmentQuote 拒绝）。
+ */
+export function resolveForgeEnhanceCap(tables: LoadedTables, forgeLevel: number): number {
+  const cfg = tables.gameConfig.equipment;
+  const level = Number.isFinite(forgeLevel) ? Math.max(0, Math.floor(forgeLevel)) : 0;
+  return level * cfg.maxEnhancePerForgeLevel;
+}
+
 export function summarizeBuildingEffects(
   tables: LoadedTables,
   buildings: readonly PlayerBuildingRow[],
@@ -278,29 +291,6 @@ export function applyGodListModifiers(
   return mods;
 }
 
-function itemBonuses(
-  tables: LoadedTables,
-  itemId: string,
-  enhanceLevel = 0,
-  equipEnhancePct = 0,
-): StatBonus[] {
-  const item = tables.itemsById.get(itemId);
-  if (!item) return [];
-  const level = Number.isFinite(enhanceLevel) ? Math.max(0, Math.floor(enhanceLevel)) : 0;
-  const enhanceBonusMultiplier = 1 + Math.max(0, equipEnhancePct) / 100;
-  const factor = 1 + (item.enhanceGrowthPct / 100) * level * enhanceBonusMultiplier;
-  return item.bonuses.map((bonus) => ({ stat: bonus.stat, value: bonus.value * factor }));
-}
-
-export function collectHeroEquipmentBonuses(
-  _heroRow: PlayerHeroRow,
-  _tables: LoadedTables,
-  _equipEnhancePct = 0,
-): StatBonus[] {
-  // 旧 P5 装备/护符已下线；属性只由 WP10 统一管道贡献，历史 JSON 字段不再参与计算。
-  return [];
-}
-
 export function collectStarSpiritBonuses(
   heroRow: PlayerHeroRow,
   tables: LoadedTables,
@@ -324,7 +314,6 @@ export function computeHeroStatsForRow(
   heroRow: PlayerHeroRow,
   tables: LoadedTables,
   mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & {
-    buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
     teamBonuses?: StatBonus[];
     mainHeroTalentBonuses?: MainHeroTalentBonus;
     wp8?: Wp8ModifierSummary;
@@ -335,11 +324,9 @@ export function computeHeroStatsForRow(
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
-  const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
   const wp9HeroBonus = mods.wp9?.heroBonuses.get(heroRow.id);
   const wp10Bonus = mods.wp10BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
-    ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
     ...(mods.wp8?.flatBonuses ?? []),
