@@ -1,7 +1,7 @@
 # 服务端技术债登记册
 
-- **登记日期**：2026-12-31
-- **代码基线**：`main` `14ffed2`（F-05 驰援、F-06 国战子系统已合入；F-01～F-04 仍在各自在研分支，未合入 `main`）
+- **最后更新**：2027-01-01（基线升级至 `main` `4316fdf`，`PARITY-F01`～`F12` 已全部合入；补登五层穿透审计新增项 `TD-SRV-054`～`TD-SRV-066`，详见 [JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md) 与 [ADR-20261231-07/08](./memory/DECISIONS.md)）
+- **权威声明**：本册与实际代码仓库为服务端技术债的**唯一权威真源**；`docs/archive/` 下历史任务单与旧差异总账已归档禁读，凡冲突一律以本册及实际代码为准。
 - **范围**：所有待定、暂缓、未证实、推断实现、未接入公式、未消费数据、未实测迁移或与产品口径不一致的**服务端 / 共享权威逻辑**问题，覆盖玩法-功能、奖励发放、扣费/次数、解锁门禁、资源账本、数据表与迁移。
 - **维护规则**：新增发现必须登记编号；关闭时更新状态与关闭证据，**不删除历史条目**。任务单、提交说明、审计报告须引用本册编号。
 
@@ -26,7 +26,8 @@
 | F-03 强袭商店（在研） | TD-SRV-029～034 | 6 | OPEN 6 |
 | F-04 珍宝阁/英雄帖（在研） | TD-SRV-035～040 | 6 | OPEN 6 |
 | 跨域数据/产品口径/尾项 | TD-SRV-041～053 | 13 | OPEN 6 / ACCEPTED 1 / DEFERRED 1 / PENDING_IMPL 5 |
-| **合计** |  | **53** |  |
+| 五层穿透审计新增（Wave M0–M3） | TD-SRV-054～066 | 13 | OPEN 11 / PENDING_IMPL 2（按 ADR-20261231-07 分波次清零） |
+| **合计** |  | **66** |  |
 
 ---
 
@@ -154,7 +155,29 @@
 | `guild_classs`(5) | `EQUIVALENT` | 已由 `guildMemberCan()` 硬编码权限矩阵等价覆盖 |
 | `guild_message_types`(8) | `ADOPT` | 另开 `PARITY-F08b-GUILD-MESSAGE-TYPES-TASK-LIST.md`，不在 P2 实现 |
 | `bonus_templates`(6) | `DEFER` | 保留不删；含 40/60 级奖励数值，疑似服务端/下线配置 |
-| `bonuslists`(77) | `ADOPT` | 另开 `PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md`，不在 P2 实现 |
+| `bonuslists`(77) | `ADOPT` | 另开 `PARITY-F08c-BONUSLISTS-UI-TASK-LIST.md`（已归档并并入 Wave M2） |
+
+---
+
+## 七之二、2026-12-31 五层穿透审计新增服务端债务（`TD-SRV-054`～`TD-SRV-066`）
+
+> 以下条目由原版 `js-origin` 与 `js-next`（`main` `4316fdf`）五层穿透审计实证发现，完整上下文与分波次消债路线见 [`JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md`](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md) 与 [`memory/DECISIONS.md`](./memory/DECISIONS.md)（`ADR-20261231-07` / `08`）。
+
+| 编号 | 玩法/功能 | 类型 | 问题与现状 | 证据 | 状态 / 关闭条件 |
+| --- | --- | --- | --- | --- | --- |
+| TD-SRV-054 | 主城建筑加速扣费漏洞 | 扣费/安全 | `accelerate: true` 直接秒完工建筑升级且未扣元宝；前端未放加速按钮（`GAP-001`）。 | `apps/server/src/routes/capital.ts:144`；`BuildingModal.tsx` | `OPEN`（Wave M0）：补元宝扣费校验与幂等，加正反回归单测。 |
+| TD-SRV-055 | 灵兽技能购买 2 倍价格差 | 扣费/数值 | 服务端扣 `skill.price * 30`（挪用 `spirit_exchanges.price=30`），前端硬编码展示 `price * 60`（`GAP-002`）。 | `apps/server/src/services/spirits.ts:825`；`SpiritPanel.tsx:480` | `OPEN`（Wave M0）：核对原版 `SpiritUI` 公式，统一共享常量与单测。 |
+| TD-SRV-056 | 主线战役任务 `ct=3` 跳关 | 玩法/门禁 | 47 条 `condition_type=3` 主线任务忽略 `condition_param0` 指定战役 ID，仅按总通关数结算（`GAP-003`）。 | `apps/server/src/services/quests.ts:370-372` | `OPEN`（Wave M0）：按指定战役 ID 精确校验，补反作弊单测。 |
+| TD-SRV-057 | 14 条死任务与 5 项活跃度断链 | 玩法/奖励 | `ct=2,5,6,7,66` 共 14 条任务 0 快照 0 埋点；活跃度 `4/19/24` 0 埋点、`7/8` 错挂路由、宝箱奖励硬编码（`GAP-004/005`）。 | `apps/server/src/services/quests.ts:280-286`；`wp10/wp11` 错挂点 | `OPEN`（Wave M0）：全部补齐真实埋点并按原表结算。 |
+| TD-SRV-058 | 英雄宝库 `hero_token` 0 产出与届次锁死 | 经济/门禁 | 游戏中无 `hero_token` 常规产出，且默认 `craftMatch=1 < 3` 锁死全部商品（`GAP-006`）。 | `apps/server/src/services/hero-treasure.ts:116-146` | `OPEN`（Wave M0）：接入争霸/竞猜/强袭产出并校正门槛。 |
+| TD-SRV-059 | 铁匠铺强化属性僵尸化 | 数值/清理 | `EQUIP_ENHANCE_CAP` 全服 0 消费；`EQUIP_ENHANCE_PCT` 仅作用于退役 404 旧装备，对 WP10 装备 0 生效（`GAP-007`）。 | `apps/server/src/domain/player-modifiers.ts:338-341` | `OPEN`（Wave M0/M1）：接入 WP10 强化增益或彻底移除僵尸展示。 |
+| TD-SRV-060 | 限时限购部分 `treasure_type` 未入账 | 奖励 | `shop_limit_items`（15,096 行）中部分原版奖励枚举尚未映射入账（`GAP-008`）。 | `apps/server/src/services/p97-limited-shops.ts:223` | `OPEN`（Wave M0）：补全剩余 `treasure_type` 统一发奖映射。 |
+| TD-SRV-061 | 5 套系统多轨并存与科技树双重叠加 | 架构/数据 | 通天塔/八卦图、木人巷、名将试炼、打坐各存在 2~3 套独立存档；旧简版科技与 WP10 1200 节点在战力中双重叠加（`GAP-201/202`）。 | `apps/server/src/services/battle-context.ts:162,178`；`p7/wave7/wp11` | `PENDING_IMPL`（Wave M1）：随新 UI 重构收口唯一数据源并物理删除旧轨。 |
+| TD-SRV-062 | 背包使用/开箱/合成/分解与私信发信缺失 | 玩法/接口 | 后端仅查/排/卖，缺物品使用/开箱/合成/分解与 `material_types` 过滤；邮件缺 `POST /mails/send`；`craft_shop_items` 缺购买接口；聊天硬编码只开 4/10 频道（`GAP-101/102/104/108`）。 | `routes/phase5.ts:129-149`；`routes/mail.ts:30-75`；`wp14b-social-events.ts:608` | `PENDING_IMPL`（Wave M1）：随 110 屏 UI 重构一并补齐接口并接通新面板。 |
+| TD-SRV-063 | 军团四大件与国战 8 子系统空白 | 玩法 | 缺军团战/军团商店/俸禄/徽章、国战每日任务/指令/事件/在线队列/情报结算/击杀榜、外传幻境 37 部与 `campaign_fk_bonuss`（`GAP-302/303/304`）。 | `js-origin` `GuildWar`/`Nation*UI`/`type=12` | `OPEN`（Wave M2）：单服版本分模块补齐并直挂新 UI 原型。 |
+| TD-SRV-064 | 战斗被动特技仅覆盖 45/84 与 `battle_buffers` 死索引 | 战斗/数据 | `passive_effect_types` 39 种未实现；`battle_buffers`(19)+`battle_buffer_effects`(48) 0 消费；`cooldowns#5` 0 调用；主角未切形态回退旧技能组（`GAP-203`）。 | `packages/shared/src/battle/parity-effects.ts:40-84`；`parity.ts:259-361` | `OPEN`（Wave M3）：补齐特技覆盖 ≥95% 并激活 `battle_buffers`。 |
+| TD-SRV-065 | 主线 2100 星上限与天赋/灵兽节点裁剪 | 玩法/数值 | 主线 450 关满星 1350 致 >1350~2100 星奖不可达（按 `ADR-20261231-08` 并入外传星数）；天赋 300 节点与灵兽飞升 125 节点缩为每阶 1 场（`GAP-204/205`）。 | `campaign-parity.ts:138`；`hero-systems.ts:482`；`spirits-ascend-enemies.ts:34` | `OPEN`（Wave M3）：并入外传星数统计并还原多节点敌阵。 |
+| TD-SRV-066 | 炼器阁 7 张死表与灵兽子功能缺口 | 数据/玩法 | `artifact_upgrade_advanced*`(3)、`artifact_forge_info/growup/requirement`(3)、`gem_slot_opens`(1) 进 catalog 0 消费；缺 `SpiritExchangeUI`、龙仙界独立体力/金币聚灵、二代批量上供（`GAP-206/207`）。 | `wp10-equipment-tech.ts:200-216`；`spirits.ts:917-1074` | `OPEN`（Wave M3）：核对原版协议补齐消费逻辑或清理死加载。 |
 
 ---
 

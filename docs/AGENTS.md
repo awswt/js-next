@@ -38,7 +38,7 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 > **开工硬门槛（无单不开工）**：任何功能波次或专项重构在切出开发分支前，必须在 `docs/plans/` 下具备经确认的**详细计划任务单**（写清目标范围、原版表/协议真源、现有代码基线、精确文件边界、并行隔离约束与可验证验收标准）。
 > **任务单产生机制（阶段接力）**：除由 Antigravity / 用户提前专项起草外，**当前波次完成审计并向用户交付收尾时，必须同步提交一份下一阶段的推进计划任务单**（落盘至 `docs/plans/` 并链接到 `ROADMAP.md`），作为下一波次 DSH 或 Codex 开工的唯一输入契约。
 
-1. **Plan & Assign（任务单确认与派单）**：基于 [`ROADMAP.md`](./ROADMAP.md)、[`REMAINING-PARITY-AND-BACKLOG.md`](./REMAINING-PARITY-AND-BACKLOG.md) 与 `docs/plans/` 下对应波次任务单，确认范围、产品前置决策、验收标准与分支/文件隔离边界后，指派给 DSH 或 Codex 执行。严禁未核对任务单直接盲写代码。
+1. **Plan & Assign（任务单确认与派单）**：基于 [`ROADMAP.md`](./ROADMAP.md)、[`JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md`](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md)、[`TECHNICAL-DEBT.md`](./TECHNICAL-DEBT.md)、[`memory/DECISIONS.md`](./memory/DECISIONS.md) 与 `docs/plans/` 下对应活跃波次任务单，确认范围、既有 ADR 拍板口径、验收标准与分支/文件隔离边界后，指派给 DSH 或 Codex 执行。严禁未核对任务单直接盲写代码，**严禁读取 `docs/archive/` 中的过期文档**。
 2. **Develop & Isolate（隔离开发）**：在独立功能分支或 worktree 内按任务单完成共享契约、服务端权威逻辑、双端迁移与前端交互实现；多人/多 Agent 并行时严禁跨目录互踩。
 3. **Self-Check（开发侧自检）**：交付审计前必须按 §5.6 串行限流要求通过受影响范围及全仓 `typecheck`、`test`、`build`。
 4. **Audit（Antigravity 独立任务审计）**：独立执行下方「审计清单」核验；若发现阻塞问题则退回原分支修复（附精确文件与行号）；全部关闭后再合入 `main` 并更新路线图与记忆文档。
@@ -70,6 +70,15 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 - 每条登记至少包含：编号、玩法/模块、类型（玩法/奖励/门禁/数据/迁移/口径）、问题描述、当前实现现状、权威证据（原版表/文件行号或代码 `file:line`）、影响、状态（`OPEN` / `DEFERRED` / `ACCEPTED` / `PENDING_IMPL` / `VERIFIED_CLOSED`）与关闭条件。
 - 派发/更新任务单、提交说明、审计报告必须引用对应 `TD-SRV-NNN`；新增发现须在当次提交前补登记；关闭时更新状态与关闭证据，**禁止删除历史条目**。
 - 纯前端视觉/美术/真机截图/发版打包类问题不强制进本册（另按对应文档跟踪）；一旦涉及服务端结算、发奖、扣费、解锁、库存/次数、迁移或数据一致性，即属本册范围。
+
+### 3.3 文档权威真源与 `docs/archive/` 禁读铁律（强制，2027-01-01 生效）
+
+- **禁止读取归档目录**：`docs/archive/`（含 `archive/plans/`、`archive/backlog/` 等）仅用于为人类保留已完成与已过期文档的历史痕迹。**严禁任何 AI Agent 或子代理主动搜索、读取、总结或引用 `docs/archive/` 内的任何文件**；同时 `audit/bugs/` 中已合入波次的历史审计报告仅供人类溯源，不得作为当前未修复缺陷的依据。
+- **唯一权威真相源优先级**：当任何文档描述与代码现状或相互之间发生冲突时，按以下绝对优先级裁决：
+  1. **实际代码仓库**（`packages/shared`、`apps/server`、`apps/client`、`apps/admin`）与原版只读真源 `E:\google\workspace\js\js-origin`（经 `origin_query.py` 实证）；
+  2. **服务端技术债登记册**（[`docs/TECHNICAL-DEBT.md`](./TECHNICAL-DEBT.md)）与**全量迁移缺失及 Wave M0–M5 总计划**（[`docs/JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md`](./JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md)）；
+  3. **架构与产品决策档案**（[`docs/memory/DECISIONS.md`](./memory/DECISIONS.md)，含 `ADR-20261231-06/07/08` 默认决策宪章与 5 项已锁定产品边界）及 **110+8 屏 UI 原型总图**（[`docs/JS_ORIGIN_UI_ARCHITECTURE_MAP.md`](./JS_ORIGIN_UI_ARCHITECTURE_MAP.md)）。
+- **防遗忘约定**：所有已拍板于 `DECISIONS.md` 与 `JS_ORIGIN_MIGRATION_GAP_AND_PLAN.md` 第四章的规则直接生效，后续 Agent 不得就已拍板项反复向用户追问。
 
 ---
 
