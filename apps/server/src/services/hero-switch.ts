@@ -60,7 +60,7 @@ import type {
   Wp10GemRow,
   Wp10RuneRow,
 } from '../db/wp10-equipment-tech.schema.js';
-import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { buildWp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { appError } from '../lib/errors.js';
@@ -570,6 +570,7 @@ export function computeSwitchPlan(
       gems: rosterContext.wp10Gems,
       runes: [...runes],
       techLevels: rosterContext.wp10TechLevels,
+      equipEnhancePct: summarizeBuildingEffects(tables, buildingRows).equipEnhancePct,
     }).bonusesByHeroId;
   };
 

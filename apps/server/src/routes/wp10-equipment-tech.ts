@@ -44,6 +44,7 @@ import {
 } from '@js/shared';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
+import { resolveForgeEnhanceCap, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { getAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
@@ -178,7 +179,9 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
       // double-spend currency or mutate the same row from stale snapshots.
       await params.repos.players.findByIdForUpdate(params.playerId);
       const outcome = await fn(params);
-      return buildWp10MutationResponse(params.repos, params.tables, params.playerId, outcome, params.now);
+      // ref: data/tables/seed/buildings.json bld_forge effects EQUIP_ENHANCE_PCT（铁匠铺强化收益）
+      const equipEnhancePct = summarizeBuildingEffects(ctx.tables, await params.repos.buildings.listByPlayer(params.playerId)).equipEnhancePct;
+      return buildWp10MutationResponse(params.repos, params.tables, params.playerId, outcome, params.now, { equipEnhancePct });
     });
 
   /* ------------------------------ 配置与状态 ------------------------------ */
@@ -187,7 +190,9 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/wp10/state', { preHandler: auth }, async (request): Promise<Wp10StateResponse> => {
     const { state } = await runAuth(request, async ({ repos, tables, playerId, now }) => ({
-      state: await buildWp10PlayerState(repos, tables, playerId, now),
+      state: await buildWp10PlayerState(repos, tables, playerId, now, {
+        equipEnhancePct: summarizeBuildingEffects(ctx.tables, await repos.buildings.listByPlayer(playerId)).equipEnhancePct,
+      }),
     }));
     return { state };
   });
@@ -199,7 +204,9 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: auth },
     async (request): Promise<Wp10EquipmentSetsResponse> =>
       runAuth(request, async ({ repos, tables, playerId, now }) => {
-        const state = await buildWp10PlayerState(repos, tables, playerId, now);
+        const state = await buildWp10PlayerState(repos, tables, playerId, now, {
+          equipEnhancePct: summarizeBuildingEffects(ctx.tables, await repos.buildings.listByPlayer(playerId)).equipEnhancePct,
+        });
         return buildEquipmentSetsResponse(tables, state);
       }),
   );
@@ -249,7 +256,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
     return mutate(request, async ({ repos, tables, playerId, now, tx }) => {
       await assertWave7CooldownReady(tx, playerId, 2, cdCfg, now);
-      const outcome = await enchantEquipment(repos, tables, playerId, id, now);
+      // ref: data/tables/seed/game-config.json:198 maxEnhancePerForgeLevel=2 → 强化上限 = 铁匠铺等级 × maxEnhancePerForgeLevel
+      const forgeRow = await repos.buildings.findByPlayerAndType(playerId, 'FORGE');
+      const enhanceCap = resolveForgeEnhanceCap(ctx.tables, forgeRow?.level ?? 0);
+      const outcome = await enchantEquipment(repos, tables, playerId, id, now, { enhanceCap });
       await recordWave7CooldownOutcome(tx, playerId, 2, { kind: 'SUCCESS_OP' }, cdCfg, now);
       await recordQuestEvent(repos, ctx.tables, playerId, {
         conditionType: 41,
@@ -482,11 +492,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/runes/:id/fuse', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneFuseRequestSchema, request.body ?? {});
-    return mutate(request, async ({ repos, tables, playerId, now }) => {
-      const outcome = await fuseRunes(repos, tables, playerId, id, body, now);
-      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 7, now });
-      return outcome;
-    });
+    // ref: 原版 activitys.json id=7 收获铭石 属神格采矿 divinityHarvest；符石合成不触发 id=7
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      fuseRunes(repos, tables, playerId, id, body, now),
+    );
   });
 
   app.post('/runes/:id/equip', { preHandler: auth }, async (request) => {
@@ -509,11 +518,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   // R3-B · 10 符石兑换：消耗符石碎片 + 铜钱，产出指定类型的 1 阶符石
   app.post('/runes/exchange', { preHandler: auth }, async (request) => {
     const body = parseInput(Wp10RuneExchangeRequestSchema, request.body ?? {});
-    return mutate(request, async ({ repos, tables, playerId, now }) => {
-      const outcome = await exchangeRune(repos, tables, playerId, body, now);
-      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 7, now });
-      return outcome;
-    });
+    // ref: 原版 activitys.json id=7 收获铭石 属神格采矿 divinityHarvest；符石兑换不触发 id=7
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      exchangeRune(repos, tables, playerId, body, now),
+    );
   });
 
   // R3-B · 10 符石开孔：按 rune_slot_rules 解锁基础槽位之外的扩展槽位
@@ -580,7 +588,9 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/tech-tree/state', { preHandler: auth }, async (request): Promise<Wp10StateResponse> => {
     const { state } = await runAuth(request, async ({ repos, tables, playerId, now }) => ({
-      state: await buildWp10PlayerState(repos, tables, playerId, now),
+      state: await buildWp10PlayerState(repos, tables, playerId, now, {
+        equipEnhancePct: summarizeBuildingEffects(ctx.tables, await repos.buildings.listByPlayer(playerId)).equipEnhancePct,
+      }),
     }));
     return { state };
   });

@@ -12,6 +12,7 @@ import { getTableConfig as getPgTableConfig } from 'drizzle-orm/pg-core';
 import { getTableConfig as getSqliteTableConfig } from 'drizzle-orm/sqlite-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   Wp10CatalogResponseSchema,
   Wp10EquipmentSetsResponseSchema,
@@ -706,6 +707,9 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     expect(unequipA.state.runes.find((row) => row.id === runeA!.id)?.equippedHeroId).toBeNull();
     await expectMutation(`/api/v1/runes/${runeB!.id}/unequip`, guest.headers);
 
+    const actBeforeFuse = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
     const before = await balances(guest.playerId);
     const fused = await expectMutation(`/api/v1/runes/${runeA!.id}/fuse`, guest.headers, {
       materialRuneIds: [runeB!.id],
@@ -715,6 +719,14 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     expect(before.spirit - after.spirit).toBe(100);
     const newRuneId = String(fused.result?.runeId);
     expect(fused.result).toMatchObject({ runeType: 1, rank: 2 });
+    // ref: 原版 activitys.json id=7 收获铭石 属神格采矿 divinityHarvest；符石合成不触发 id=7
+    const actAfterFuse = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
+    expect(actAfterFuse.tasks.find((task) => task.id === '7')?.dailyCount ?? 0).toBe(
+      actBeforeFuse.tasks.find((task) => task.id === '7')?.dailyCount ?? 0,
+    );
+    expect(actAfterFuse.score).toBe(actBeforeFuse.score);
     expect(fused.state.runes).toHaveLength(1);
     expect(fused.state.runes.find((row) => row.id === newRuneId)).toMatchObject({
       rank: 2,
@@ -1355,15 +1367,19 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     });
     expect(before1.copper - (await balances(guest.playerId)).copper).toBe(600);
     expect(w1.state.equipment.find((row) => row.id === weapon.id)?.enhanceLevel).toBe(1);
-    expect(flatOf(w1.state.bonusesByHeroId[heroId]!).ATK ?? 0).toBe(
-      atkBefore - oldMainAtk + mainAtk(w1.state.equipment),
+    // ref: data/tables/seed/buildings.json bld_forge level1 effects EQUIP_ENHANCE_PCT=5 → 强化成长部分 ×1.05
+    expect(flatOf(w1.state.bonusesByHeroId[heroId]!).ATK ?? 0).toBeCloseTo(
+      atkBefore + (mainAtk(w1.state.equipment) - oldMainAtk) * 1.05,
+      6,
     );
 
     // 武器 +2：价格档升到 level 2 → 1200 铜钱，ATK 词条值 18（enchant_prices[level=2].weapon_value）
     const w2 = await expectMutation('/api/v1/equipment/' + weapon.id + '/enchant', guest.headers);
     expect(w2.result).toMatchObject({ kind: 'equipment-enchant', enhanceLevel: 2, statGain: 18, copperCost: 1200, stoneCost: 0 });
-    expect(flatOf(w2.state.bonusesByHeroId[heroId]!).ATK ?? 0).toBe(
-      atkBefore - oldMainAtk + mainAtk(w2.state.equipment),
+    // ref: data/tables/seed/buildings.json bld_forge level1 effects EQUIP_ENHANCE_PCT=5 → 强化成长部分 ×1.05
+    expect(flatOf(w2.state.bonusesByHeroId[heroId]!).ATK ?? 0).toBeCloseTo(
+      atkBefore + (mainAtk(w2.state.equipment) - oldMainAtk) * 1.05,
+      6,
     );
 
     // 盔甲 +1：400 铜钱 → DEF +4
@@ -1402,6 +1418,12 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     expect(capped.json()).toMatchObject({ code: 'CONFLICT', message: '附魔等级不能超过玩家等级' });
     await app.context.db.client.execute({ sql: 'UPDATE players SET level = 200 WHERE id = ?', args: [guest.playerId] });
 
+    // 铁匠铺强化上限 = 铁匠铺等级 × maxEnhancePerForgeLevel(2)：+10→+11 需上限≥11，故 FORGE 升至 6 级（上限 12）
+    // ref: data/tables/seed/game-config.json:198 maxEnhancePerForgeLevel=2；原版 enchant_prices level=11 为 up=1 升阶档
+    await app.context.db.client.execute({
+      sql: "UPDATE player_buildings SET level = 6 WHERE player_id = ? AND building_type = 'FORGE'",
+      args: [guest.playerId],
+    });
     // up=1 升阶档（level 11）：enchant_prices 行 weapon 9000 / enchant 50 / weapon_value 420，主模板由真实 main_1 升到 main_2
     await app.context.db.client.execute({
       sql: 'UPDATE p9_wp10_player_equipment SET enhance_level = 10, template_id = ? WHERE id = ? AND player_id = ?',
@@ -1461,6 +1483,12 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     const guest = await createGuest();
     await unlockClean(guest.playerId);
     await seedMaterials(guest.playerId, { item_mat_enhance_stone: 500 });
+    // 铁匠铺强化上限 = 铁匠铺等级 × maxEnhancePerForgeLevel(2)：本用例需强化至 40/41 级 → FORGE 21 级（上限 42）
+    // ref: data/tables/seed/game-config.json:198 maxEnhancePerForgeLevel=2；原版 activity_quest_templates id=11 tips='强化两件装备至40级'
+    await app.context.db.client.execute({
+      sql: "UPDATE player_buildings SET level = 21 WHERE player_id = ? AND building_type = 'FORGE'",
+      args: [guest.playerId],
+    });
     const state = await getState(guest.headers);
     const weapon = state.equipment.find((row) => row.equipmentType === 1)!;
     const armor = state.equipment.find((row) => row.equipmentType === 2)!;
@@ -1882,6 +1910,9 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
 
     // 符石兑换：10 碎片 + 2000 铜钱 → 1 枚 type1 1 阶符石
     const beforeEx = await balances(guest.playerId);
+    const actBeforeExchange = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
     const ex = await expectMutation('/api/v1/runes/exchange', guest.headers, { runeType: 1 });
     expect(ex.result).toMatchObject({
       kind: 'rune-exchange',
@@ -1895,6 +1926,14 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     expect((await balances(guest.playerId)).copper).toBe(beforeEx.copper - 2000);
     expect(await materialQuantity(guest.playerId, 'rune1')).toBe(35);
     const exchangedRuneId = (ex.result as { runeIds: string[] }).runeIds[0]!;
+    // ref: 原版 activitys.json id=7 收获铭石 属神格采矿 divinityHarvest；符石兑换不触发 id=7
+    const actAfterExchange = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
+    expect(actAfterExchange.tasks.find((task) => task.id === '7')?.dailyCount ?? 0).toBe(
+      actBeforeExchange.tasks.find((task) => task.id === '7')?.dailyCount ?? 0,
+    );
+    expect(actAfterExchange.score).toBe(actBeforeExchange.score);
 
     // 开孔下一槽位（slotIndex 6）：20 碎片 + 5000 铜钱
     const beforeOpen = await balances(guest.playerId);
@@ -1924,6 +1963,9 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     await expectMutation(`/api/v1/runes/${runeA!.id}/unequip`, guest.headers);
     await expectMutation(`/api/v1/runes/${runeB!.id}/unequip`, guest.headers);
     const beforeFuse = await balances(guest.playerId);
+    const actBeforeFuse2 = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
     const fused = await expectMutation(`/api/v1/runes/${runeA!.id}/fuse`, guest.headers, {
       materialRuneIds: [runeB!.id],
     });
@@ -1939,6 +1981,14 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     expect(beforeFuse.copper - (await balances(guest.playerId)).copper).toBe(1000);
     expect(beforeFuse.spirit - (await balances(guest.playerId)).spirit).toBe(100);
     expect(await materialQuantity(guest.playerId, 'rune1')).toBe(10);
+    const actAfterFuse2 = ActivityResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: guest.headers })).json(),
+    );
+    // ref: 原版 activitys.json id=7 收获铭石 属神格采矿 divinityHarvest；符石合成不触发 id=7
+    expect(actAfterFuse2.tasks.find((task) => task.id === '7')?.dailyCount ?? 0).toBe(
+      actBeforeFuse2.tasks.find((task) => task.id === '7')?.dailyCount ?? 0,
+    );
+    expect(actAfterFuse2.score).toBe(actBeforeFuse2.score);
 
     // 一键升级到 4 阶：10 碎片 + 铜钱 3500 + 灵石 350
     const fusedId = (fused.result as { runeId: string }).runeId;

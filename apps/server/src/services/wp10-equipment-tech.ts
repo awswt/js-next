@@ -779,6 +779,12 @@ export interface Wp10BonusInput {
   gems: readonly Wp10GemRow[];
   runes: readonly Wp10RuneRow[];
   techLevels: Record<string, number>;
+  /** 铁匠铺 EQUIP_ENHANCE_PCT（seed buildings bld_forge effects，百分数）：放大装备主属性的强化成长部分 */
+  equipEnhancePct?: number;
+}
+
+export interface Wp10EnhanceBonusOptions {
+  equipEnhancePct?: number;
 }
 
 export interface Wp10BonusResult {
@@ -812,12 +818,26 @@ export function computeWp10Bonuses(tables: Wp10Tables, input: Wp10BonusInput): W
 
     const equipped = input.equipment.filter((row) => row.equippedHeroId === heroId);
     // 装备属性：主属性（随附魔等级成长）+ 强化阶位词条；附魔价格表只用于战力展示/扣费。
+    const equipEnhancePct = Number.isFinite(input.equipEnhancePct)
+      ? Math.max(0, input.equipEnhancePct ?? 0)
+      : 0;
     for (const row of equipped) {
-      for (const bonus of getEquipmentMainStatBonuses(tables, {
+      const enhanced = getEquipmentMainStatBonuses(tables, {
         templateId: row.templateId,
         enhanceLevel: row.enhanceLevel,
-      })) {
-        addFlat(bonus.stat, bonus.value);
+      });
+      // ref: data/tables/seed/buildings.json bld_forge level1/2 effects EQUIP_ENHANCE_PCT=5/10（铁匠铺强化收益）
+      // 仅放大强化成长部分（enhanceLevel>0 时相对 enhanceLevel=0 主属性基础值的增量），基础值不放大
+      const baseMap = equipEnhancePct > 0 && row.enhanceLevel > 0
+        ? new Map(getEquipmentMainStatBonuses(tables, { templateId: row.templateId, enhanceLevel: 0 }).map((entry) => [entry.stat, entry.value]))
+        : null;
+      for (const bonus of enhanced) {
+        let value = bonus.value;
+        if (baseMap) {
+          const growth = bonus.value - (baseMap.get(bonus.stat) ?? 0);
+          if (growth > 0) value = bonus.value + growth * (equipEnhancePct / 100);
+        }
+        addFlat(bonus.stat, value);
       }
       const forgeRank = getEquipmentForgeRankBonuses(tables, {
         equipmentType: row.equipmentType,
@@ -916,6 +936,7 @@ export async function loadWp10HeroBonusesMap(
   repos: Repositories,
   tablesDir: string,
   playerId: string,
+  options?: Wp10EnhanceBonusOptions,
 ): Promise<Map<string, Wp10ComputedBonusSummary>> {
   try {
     const tables = await loadWp10Tables(tablesDir);
@@ -946,6 +967,7 @@ export async function loadWp10HeroBonusesMap(
       gems,
       runes,
       techLevels,
+      equipEnhancePct: options?.equipEnhancePct,
     });
     return result.bonusesByHeroId;
   } catch {
@@ -958,6 +980,7 @@ export async function buildWp10PlayerState(
   tables: Wp10Tables,
   playerId: string,
   now: number,
+  options?: Wp10EnhanceBonusOptions,
 ): Promise<Wp10PlayerState> {
   await ensureWp10Starter(repos, tables, playerId, now);
   const techSettled = await settleTechQueue(repos, tables, playerId, now);
@@ -994,6 +1017,7 @@ export async function buildWp10PlayerState(
     gems,
     runes,
     techLevels,
+    equipEnhancePct: options?.equipEnhancePct,
   });
   const techBonus = computeTechTreeBonuses(tables, techLevels);
   const bonusesByHeroId: Record<string, Wp10ComputedBonusSummary> = {};
@@ -2311,6 +2335,7 @@ export async function enchantEquipment(
   playerId: string,
   equipmentId: string,
   now: number,
+  options?: { enhanceCap?: number },
 ): Promise<Wp10ActionOutcome> {
   const row = await repos.wp10.equipment.findById(playerId, equipmentId);
   if (!row) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
@@ -2333,6 +2358,15 @@ export async function enchantEquipment(
       enhanceLevel: row.enhanceLevel,
       playerLevel,
       targetLevel: quote.targetLevel,
+    });
+  }
+  // ref: data/tables/seed/game-config.json:198 maxEnhancePerForgeLevel=2 → 强化上限 = 铁匠铺等级 × maxEnhancePerForgeLevel
+  // ref: data/tables/seed/buildings.json bld_forge level1/2 → 上限 2/4（铁匠铺等级解锁更高强化等级）
+  if (options?.enhanceCap !== undefined && quote.targetLevel > options.enhanceCap) {
+    throw appError('CONFLICT', '强化等级不能超过铁匠铺强化上限', {
+      enhanceLevel: row.enhanceLevel,
+      targetLevel: quote.targetLevel,
+      enhanceCap: options.enhanceCap,
     });
   }
   if (quote.stoneCost > 0) {
@@ -2937,8 +2971,9 @@ export async function buildWp10MutationResponse(
   playerId: string,
   outcome: Wp10ActionOutcome,
   now: number,
+  options?: Wp10EnhanceBonusOptions,
 ): Promise<Wp10MutationResponse> {
-  const state = await buildWp10PlayerState(repos, tables, playerId, now);
+  const state = await buildWp10PlayerState(repos, tables, playerId, now, options);
   return {
     state,
     message: outcome.message,

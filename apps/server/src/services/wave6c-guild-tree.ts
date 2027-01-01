@@ -31,6 +31,7 @@ import { createRepositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
+import { recordQuestEvent } from './quests.js';
 
 const TREE_PACK_FILENAME = 'wave6c-guild-tree.json';
 const packCache = new Map<string, Promise<Wave6cGuildTreePack>>();
@@ -561,6 +562,8 @@ export async function waterWave6cGuildTree(
     );
 
     const applied = await applyRewards(repos, ctx.tables, playerId, pack.water.reward, now);
+    // ref: 原版 activitys.json id=19 浇灌仙树（军团仙树首次浇水成功计 1 次）
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 19, now });
     await insertNotice(tx, {
       guildId: guild.id,
       kind: 'tree_water',

@@ -11,6 +11,7 @@ import {
   MailListResponseSchema,
   NewbieQuestClaimResponseSchema,
   NewbieQuestsResponseSchema,
+  PlayerStateResponseSchema,
   QuestClaimResponseSchema,
   QuestsResponseSchema,
   TitleClaimResponseSchema,
@@ -227,6 +228,10 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       expect(empty.questTemplates).toHaveLength(21);
       // ref: js-origin/extracted/tables/device/activity_ranks.json req = 10/50/80/100
       expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([10, 50, 80, 100]);
+      // ref: js-origin/extracted/tables/device/quests.json id=69/70/71/72 condition_type=62(param0=1..4,param1=1) + quest_rewards.json idquest=69..72 reward_type=11(STAMINA) param1=1
+      for (const chest of empty.chests) {
+        expect(chest.rewards).toEqual([{ type: 'STAMINA', amount: 1 }]);
+      }
 
       // Ch.67: the front-end self-report endpoint is retired; activity must
       // come from server-side gameplay accounting only.
@@ -278,6 +283,9 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       expect(recorded.rewardTracks.find((track) => track.id === '4')?.claimable).toBe(true);
       expect(recorded.chests.find((chest) => chest.id === '1')?.claimable).toBe(true);
 
+      const staminaBefore = PlayerStateResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
+      ).player.stamina;
       const chestRes = await app.inject({
         method: 'POST',
         url: '/api/v1/quests/activity-chest/1/claim',
@@ -286,7 +294,9 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       });
       expect(chestRes.statusCode).toBe(200);
       const chestClaimed = ActivityClaimResponseSchema.parse(chestRes.json());
-      expect(chestClaimed.rewards).toEqual([{ type: 'COPPER', amount: 10000 }]);
+      // 原断言出处：硬编码 ACTIVITY_CHEST_REWARDS（COPPER 10000）→ 新断言出处：原版 quests.json id=69 + quest_rewards.json idquest=69 reward_type=11 param1=1（STAMINA×1）
+      expect(chestClaimed.rewards).toEqual([{ type: 'STAMINA', amount: 1 }]);
+      expect(chestClaimed.playerState.player.stamina).toBe(staminaBefore + 1);
       expect(chestClaimed.activity.chests.find((chest) => chest.id === '1')?.claimed).toBe(true);
 
       const duplicateChest = await app.inject({

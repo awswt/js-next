@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   GuildBossStateResponseSchema,
   Wave6cGuildTreeInviteResponseSchema,
@@ -277,6 +278,33 @@ describe('T6C-6 同盟许愿树', () => {
     expect(afterDup.copper).toBe(after.copper);
     expect(afterDup.spirit).toBe(after.spirit);
     expect(await countNotices(app, guildId, 'tree_water')).toBe(1);
+  });
+
+  it('浇灌仙树接入每日活跃度 id=19：首次浇水 +1 分，重复浇水幂等不加分', async () => {
+    const app = await openApp();
+    const leader = await guest(app);
+    await createGuild(app, leader);
+    const readActivity = async () =>
+      ActivityResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: leader.headers })).json(),
+      );
+    const before = await readActivity();
+    const first = await water(app, leader);
+    expect(first.statusCode, first.body).toBe(200);
+    expect(Wave6cGuildTreeWaterResponseSchema.parse(first.json()).rewarded).toBe(true);
+    const after = await readActivity();
+    // ref: js-origin/extracted/tables/device/activitys.json id=19 浇灌仙树 idreward=5 cond_param=1
+    const t19Before = before.tasks.find((task) => task.id === '19')?.dailyCount ?? 0;
+    const t19After = after.tasks.find((task) => task.id === '19')!.dailyCount;
+    expect(t19After - t19Before).toBe(1);
+    expect(after.score - before.score).toBe(1);
+    // 重复浇水（幂等 duplicate=true）不重复计活跃度
+    const dup = await water(app, leader);
+    expect(dup.statusCode, dup.body).toBe(200);
+    expect(Wave6cGuildTreeWaterResponseSchema.parse(dup.json()).duplicate).toBe(true);
+    const afterDup = await readActivity();
+    expect(afterDup.tasks.find((task) => task.id === '19')!.dailyCount).toBe(t19After);
+    expect(afterDup.score).toBe(after.score);
   });
 
   it('浇水负向：未加入许愿树的同盟成员不可浇水（PREREQUISITE_NOT_MET）', async () => {

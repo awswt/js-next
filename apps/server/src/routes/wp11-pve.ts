@@ -56,7 +56,8 @@ function wp11QuestEventForMode(mode: Wp11PveMode, won: boolean, now: number) {
     case 'sealMonster':
       return won ? { activityId: 23, now } : null;
     case 'lakeTemple':
-      return won ? { activityId: 8, now } : null;
+      // ref: 原版 activitys.json id=8 击败天神 note='击败巡游天神' 属神格采矿 divinityBattle；兑泽寺不触发 id=8
+      return null;
     default:
       return { conditionType: 63, now };
   }

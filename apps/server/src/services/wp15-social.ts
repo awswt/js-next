@@ -1870,7 +1870,6 @@ async function computeCombatPowerBreakdownInternal(
     skills,
     wp8ModifierSummary,
     wp9Modifiers,
-    wp10BonusesByHeroId,
     godListBonuses,
     spiritRow,
     spiritsParity,
@@ -1884,13 +1883,16 @@ async function computeCombatPowerBreakdownInternal(
     repos.mainHero.listSkills(playerId),
     loadWp8ModifierSummary(repos, tables, playerId),
     loadWp9ModifierSet(repos, tables, playerId),
-    loadWp10HeroBonusesMap(repos, tables.dir, playerId),
     loadWp14aGodListBonuses(repos, tables, playerId),
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
   const effects = summarizeBuildingEffects(tables, buildings);
+  // ref: data/tables/seed/buildings.json bld_forge effects EQUIP_ENHANCE_PCT（铁匠铺强化收益进入战力拆分）
+  const wp10BonusesByHeroId = await loadWp10HeroBonusesMap(repos, tables.dir, playerId, {
+    equipEnhancePct: effects.equipEnhancePct,
+  });
   const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, {
     spiritsParity,
     spiritRow,

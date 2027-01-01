@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
+  ActivityResponseSchema,
   AuthResponseSchema,
   BattleReportSchema,
   DivinityBattleResponseSchema,
@@ -436,5 +437,74 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(win.won).toBe(true);
     expect(win.cooldownUntil).toBe(0);
     expect(win.state.cooldownRemainingMs).toBe(0);
+  });
+
+  it('收获铭石接入每日活跃度 id=7、击败天神接入 id=8；战败与超限不增加', async () => {
+    const startMs = Date.UTC(2026, 11, 28, 15, 0, 0);
+    let clockMs = startMs;
+    const app = await openApp(() => clockMs, () => 42);
+    const auth = await login(app);
+    const token = auth.token;
+    await setPlayerLevel(app, auth.playerId, 100);
+    await setHeroLevels(app, auth.playerId, 1, 1);
+    await setGold(app, auth.playerId, 100);
+    const readActivity = async () =>
+      ActivityResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/activity', headers: headers(token) })).json(),
+      );
+    const before = await readActivity();
+    const countOf = (res: Awaited<ReturnType<typeof readActivity>>, id: string) =>
+      res.tasks.find((task) => task.id === id)?.dailyCount ?? 0;
+    // 战败不增加 id=8
+    const loseRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/divinity/battle',
+      headers: headers(token),
+      payload: { idtroop: 0 },
+    });
+    expect(loseRes.statusCode).toBe(200);
+    expect(DivinityBattleResponseSchema.parse(loseRes.json()).won).toBe(false);
+    const afterLose = await readActivity();
+    expect(countOf(afterLose, '8')).toBe(countOf(before, '8'));
+    expect(afterLose.score).toBe(before.score);
+    // 过冷却后胜利 → id=8 击败天神 +1
+    clockMs += 24 * 60 * 60 * 1000;
+    await setPlayerLevel(app, auth.playerId, 60);
+    await setHeroLevels(app, auth.playerId, 180, 5);
+    const winRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/divinity/battle',
+      headers: headers(token),
+      payload: { idtroop: 0 },
+    });
+    expect(winRes.statusCode).toBe(200);
+    expect(DivinityBattleResponseSchema.parse(winRes.json()).won).toBe(true);
+    const afterWin = await readActivity();
+    // ref: js-origin/extracted/tables/device/activitys.json id=8 击败天神 idreward=2 cond_param=1 note='击败巡游天神'
+    expect(countOf(afterWin, '8') - countOf(afterLose, '8')).toBe(1);
+    expect(afterWin.score - afterLose.score).toBe(1);
+    // 收获铭石 → id=7 +1
+    const harvestRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/divinity/harvest',
+      headers: headers(token),
+      payload: { harvestTimes: 1 },
+    });
+    expect(harvestRes.statusCode).toBe(200);
+    const afterHarvest = await readActivity();
+    // ref: js-origin/extracted/tables/device/activitys.json id=7 收获铭石 idreward=2 cond_param=1
+    expect(countOf(afterHarvest, '7') - countOf(afterWin, '7')).toBe(1);
+    expect(afterHarvest.score - afterWin.score).toBe(1);
+    // 超日限拒绝不重复计分
+    const limited = await app.inject({
+      method: 'POST',
+      url: '/api/v1/divinity/harvest',
+      headers: headers(token),
+      payload: { harvestTimes: 1 },
+    });
+    expect(limited.statusCode).toBe(409);
+    const afterLimited = await readActivity();
+    expect(countOf(afterLimited, '7')).toBe(countOf(afterHarvest, '7'));
+    expect(afterLimited.score).toBe(afterHarvest.score);
   });
 });

@@ -34,7 +34,7 @@ import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadSpiritsParity } from './spirits-config.js';
-import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
@@ -267,7 +267,9 @@ export async function buildOwnRosterSummary(
     loadWp9ModifierSet(repos, tables, player.id),
     repos.spiritStates.findByPlayerId(player.id),
     loadSpiritsParity(tables.dir),
-    loadWp10HeroBonusesMap(repos, tables.dir, player.id),
+    loadWp10HeroBonusesMap(repos, tables.dir, player.id, {
+      equipEnhancePct: summarizeBuildingEffects(tables, buildingRows).equipEnhancePct,
+    }),
     loadWp14aGodListBonuses(repos, tables, player.id),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);

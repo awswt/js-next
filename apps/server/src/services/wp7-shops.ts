@@ -84,6 +84,7 @@ import type { PlayerRow, Wp7ShopPurchaseRow } from '../db/schema.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { loadWave6cPatrolConfig } from './wp12-content.js';
+import { recordQuestEvent } from './quests.js';
 
 type MysteryTemplateRow = Wp7MysteryShopItemTemplate;
 type MysterySpecialTemplateRow = Wp7MysteryShopSpecialItemTemplate;
@@ -2120,6 +2121,8 @@ export async function exchangeWealth(
       now,
     });
     const attempt = await repos.wp7.counters.increment(playerId, dateKey, 'wealth', 1, now);
+    // ref: 原版 activitys.json id=4 招财进宝 note='消耗金币获得钱币'
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 4, now });
     const wallet = await buildWalletSnapshot(ctx, repos, playerId);
     const response: Wp7WealthExchangeResponse = {
       requestId,
