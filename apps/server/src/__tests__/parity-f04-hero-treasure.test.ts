@@ -104,7 +104,9 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     expect(body.items[0]).toMatchObject({
       id: 1, quality: 5, cost: 1, openTime: 3, gemType: 7, gemTemplate: 43,
       treasureType: 54, param0: 7, param1: 43, rewardLabel: '煌彩太一宝石', // ref: Gem.cs:26 gem_type#7 煌彩 + gem_socket#0 太一 + 宝石
-      purchased: false, unlocked: false, state: 'LOCKED_CRAFT',
+      // ref: ChestRoomUI.cs:175 craft_match(开服 100 天 = floor(100/7)=14 届) >= open_time(3) → 解锁；
+      // 玩家 heroToken=0 < cost=1 → 投影状态 NO_TOKEN（M0-06 解锁与余额分离）
+      purchased: false, unlocked: true, state: 'NO_TOKEN',
     });
     expect(body.items[1]).toMatchObject({ id: 2, param0: 263, param1: 43, openTime: 4, twomonthTime: 1371225600, cost: 1, quality: 5, rewardLabel: '煌彩两仪宝石' });
     expect(body.items[2]).toMatchObject({ id: 3, param0: 519, param1: 43, openTime: 5, twomonthTime: 1373817600, cost: 1, quality: 5 });
@@ -112,7 +114,8 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     expect(body.heroToken).toBe(0);
     // ref: Character.gem_slot_max() = 16 + gem_slot*4，默认扩容 0 → 16；gem_slot_count 仅算未镶嵌宝石 → 2
     expect(body.gemSlot).toEqual({ used: 2, max: 16 });
-    expect(body.craftMatch).toBe(1);
+    // ref: M0-06 craft_match 随开服周数推进：floor(100 天 / 7)=14 届（wp13 每赛季 7 天，teamfightSeasonKey 按 ISO 周）
+    expect(body.craftMatch).toBe(14);
     expect(body.serverOpenDays).toBe(100);
     // lead 契约别名路径 GET /wp13/hero-treasure 同样可用
     const alias = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure', headers });
@@ -146,16 +149,16 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     const nowMs = SERVER_OPEN_SEC * 1000 + 100 * DAY_MS;
     const { app, headers, playerId } = await makeApp({ nowMs });
     await setHeroToken(app, playerId, 5, nowMs);
-    // id=1 open_time=3，craftMatch=2 < 3
-    await setCraftMatch(app, 2, nowMs);
-    const res = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload: { id: 1 } });
+    // ref: hero_shops id=20 open_time=22；开服 100 天届次=14 < 22
+    await setCraftMatch(app, 14, nowMs);
+    const res = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload: { id: 20 } });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('PREREQUISITE_NOT_MET');
     expect(await getHeroToken(app, playerId)).toBe(5);
     expect(await listGems(app, playerId)).toHaveLength(0);
   });
 
-  it('真实跨服赛季入口累计三届后解锁最低门槛商品（craftMatch 不再永久为 1）', async () => {
+  it('真实跨服赛季入口累计三届后按开服周数解锁最低门槛商品（craftMatch 不再永久为 1）', async () => {
     const { app, playerId: seedPlayerId, setNow } = await makeApp({ nowMs: Date.UTC(2013, 5, 15, 12, 0, 0) });
     for (const month of [5, 6, 7]) {
       const now = Date.UTC(2013, month, 15, 12, 0, 0);
@@ -170,7 +173,8 @@ describe('PARITY-F04 珍宝阁 / 英雄帖商店契约', () => {
     // ref: hero_shops id=1 open_time=3（js-origin device/hero_shops.json）
     const stateRes = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
     expect(stateRes.statusCode).toBe(200);
-    expect(stateRes.json().craftMatch).toBe(3);
+    // ref: M0-06 2013-05-01 开服至 2013-08-15 12:00 共 106.5 天 → floor(106.5/7)=15 届 >= open_time(3)
+    expect(stateRes.json().craftMatch).toBe(15);
     expect(stateRes.json().items[0]).toMatchObject({ id: 1, openTime: 3, unlocked: true, state: 'BUYABLE' });
     const bought = await app.inject({ method: 'POST', url: '/api/v1/wp13/hero-treasure/buy', headers, payload: { id: 1 } });
     expect(bought.statusCode).toBe(200);

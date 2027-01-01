@@ -9,6 +9,7 @@ import {
   HERO_TREASURE_TREASURE_TYPE,
   HeroShopsSeedSchema,
   decodeHeroTreasureShopRow,
+  heroTreasureCraftMatchForOpen,
   heroTreasureServerOpenDays,
   resolveHeroTreasureAvailability,
   resolveHeroTreasureBuy,
@@ -119,8 +120,9 @@ function loadGemNames(tablesDir: string): Promise<HeroTreasureGemNameMeta> {
 
 /**
  * 英雄帖（hero_token）产出说明（PARITY-F04 §4.3.4 / §七）：
- * 当前 wp13 跨服争霸 / 竞猜 / 神赐奖励与 seed 均无内置 hero_token 产出，本模块只负责消费；
- * 由 LiveOps 通过 POST /api/v1/admin/grant 发放 { type:'CURRENCY', currencyId:'hero_token', amount:n } 补足。
+ * M0-06 起由游戏内玩法产出：强袭日常/层数奖励、大乱斗胜场/连胜/排名奖励（shared wp13 公式）、
+ * 争霸助威参与奖励与争霸竞猜排名礼包（grantOriginalTreasureTriples treasureType=56），
+ * 全部走 applyRewards 统一账本入账；管理员可用 POST /api/v1/admin/wp13/craft-season/advance 确定性推进届次。
  */
 interface PlayerSnapshot {
   heroToken: number;
@@ -137,7 +139,10 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
   const heroToken = await repos.wp7.currencies.get(playerId, HERO_TREASURE_HERO_TOKEN);
   const gemRows = await dbQuery(exec, 'SELECT COUNT(*) AS c FROM p9_wp10_player_gems WHERE player_id = ? AND equipped_amulet_id IS NULL', [playerId]);
   const gemSlotUsed = Math.max(0, Math.floor(num(gemRows[0], 'c', 0)));
-  let craftMatch = 1;
+  const rawOpen = ctx.serverOpenTime;
+  const serverOpenTimeSec = typeof rawOpen === 'number' && Number.isFinite(rawOpen) && rawOpen > 0 ? (rawOpen > 10_000_000_000 ? Math.floor(rawOpen / 1000) : Math.floor(rawOpen)) : null;
+  // ref: M0-06 / ChestRoomUI.cs:175 craft_match 由服务端下发；wp13 每 7 天一届，开服后按周推进。
+  let craftMatch = Math.max(1, heroTreasureCraftMatchForOpen(nowMs, serverOpenTimeSec ?? 0));
   try {
     // ref: ChestRoomUI.cs:175 使用 character.craft_match 与 hero_shop.open_time 比较；
     // SCPlayerInfo.craft_match 是跨服争霸届次。wp13 的 idcraft 由 ensureCraftSeasonTx 固定初始化为 1，
@@ -148,17 +153,15 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
       [],
     );
     craftMatch = Math.max(
-      1,
+      craftMatch,
       Math.floor(num(craftRows[0], 'm', 1)),
       Math.floor(num(craftRows[0], 'seasons', 0)),
     );
   } catch {
-    craftMatch = 1;
+    // 保留开服周数推导的届次回退，避免读表异常时退回 1 永久锁死。
   }
   const purchasedRows = await dbQuery(exec, 'SELECT shop_id FROM p9_wp13_hero_treasure_purchases WHERE player_id = ?', [playerId]);
   const purchasedIds = new Set(purchasedRows.map((r) => Math.floor(num(r, 'shop_id', 0))).filter((id) => id > 0));
-  const rawOpen = ctx.serverOpenTime;
-  const serverOpenTimeSec = typeof rawOpen === 'number' && Number.isFinite(rawOpen) && rawOpen > 0 ? (rawOpen > 10_000_000_000 ? Math.floor(rawOpen / 1000) : Math.floor(rawOpen)) : null;
   return {
     heroToken,
     gemSlotUsed,
@@ -226,6 +229,45 @@ export async function getHeroTreasureState(ctx: AppContext, playerId: string): P
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const snap = await readSnapshot(exec, ctx, repos, playerId);
   return buildState(rows, snap, gemNames);
+}
+
+export interface AdvanceHeroTreasureCraftSeasonResponse {
+  operate: 'OK';
+  previousCraftMatch: number;
+  craftMatch: number;
+}
+
+/**
+ * 管理员/测试确定性推进跨服争霸届次：写入 p9_wp13_craft_contexts 的专用覆盖行（season_key='hero-treasure-craft-override'），
+ * readSnapshot 的 MAX(idcraft) 会采纳；届次只进不退。
+ * ref: 任务单 M0-06 / ChestRoomUI.cs:175 / Character.cs:73
+ */
+export async function advanceHeroTreasureCraftSeason(
+  ctx: AppContext,
+  targetCraftMatch: number,
+  nowMsOverride?: number,
+): Promise<AdvanceHeroTreasureCraftSeasonResponse> {
+  await ensureHeroTreasureSchema(ctx.db);
+  await ensureCraftRuntimeSchema(ctx.db);
+  const nowMs = nowMsOverride ?? ctx.now();
+  const target = Math.floor(targetCraftMatch);
+  if (!Number.isFinite(target) || target < 1) throw appError('VALIDATION_ERROR', '目标争霸届次必须为正整数');
+  return ctx.db.withTransaction(async (tx) => {
+    const rawOpen = ctx.serverOpenTime;
+    const serverOpenTimeSec = typeof rawOpen === 'number' && Number.isFinite(rawOpen) && rawOpen > 0 ? (rawOpen > 10_000_000_000 ? Math.floor(rawOpen / 1000) : Math.floor(rawOpen)) : null;
+    const rows = await dbQuery(tx, 'SELECT COALESCE(MAX(idcraft), 1) AS m FROM p9_wp13_craft_contexts', []);
+    const calendarCraftMatch = heroTreasureCraftMatchForOpen(nowMs, serverOpenTimeSec ?? 0);
+    const previousCraftMatch = Math.max(1, calendarCraftMatch, Math.floor(num(rows[0], 'm', 1)));
+    const next = Math.max(target, previousCraftMatch);
+    await dbQuery(
+      tx,
+      `INSERT INTO p9_wp13_craft_contexts (season_key, match_type, status, turn, round, idcraft, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (season_key, match_type) DO UPDATE SET idcraft = excluded.idcraft, updated_at = excluded.updated_at`,
+      ['hero-treasure-craft-override', 1, 6, 0, 0, next, nowMs],
+    );
+    return { operate: 'OK' as const, previousCraftMatch, craftMatch: next };
+  });
 }
 
 export interface HeroTreasureBuyResponse {

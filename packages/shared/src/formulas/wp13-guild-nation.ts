@@ -75,6 +75,14 @@ function reward(type: Reward['type'], amount: number, itemId?: string): Reward |
   return itemId ? { type, itemId, amount: value } : { type, amount: value };
 }
 
+// ref: js-origin device/treasure_types.json#56 {id:56,name:'hero_token',desc:'英雄帖'}；
+// 任务单 M0-06：强袭/大乱斗奖励接入英雄帖真实产出（走 applyRewards 账本入账）。
+function heroTokenReward(amount: number): Reward | null {
+  const value = Math.floor(amount);
+  if (value <= 0) return null;
+  return { type: 'CURRENCY', currencyId: 'hero_token', currencyLabel: '英雄帖', amount: value };
+}
+
 function compactRewards(values: Array<Reward | null>): Reward[] {
   return normalizeReward(values.filter((entry): entry is Reward => entry !== null));
 }
@@ -582,7 +590,7 @@ export function brawlWinRewards(wins: number, rows: readonly Row[]): Reward[] {
   );
   const money = row ? wp13Num(row, 'money', 0) : Math.max(300, safeWins * 120);
   const fame = row ? wp13Num(row, 'fame', 0) : Math.max(1, safeWins);
-  return compactRewards([reward('COPPER', money), reward('SPIRIT', Math.max(1, fame))]);
+  return compactRewards([reward('COPPER', money), reward('SPIRIT', Math.max(1, fame)), heroTokenReward(1)]);
 }
 
 export function brawlStreakRewards(streak: number, rows: readonly Row[]): Reward[] {
@@ -592,7 +600,7 @@ export function brawlStreakRewards(streak: number, rows: readonly Row[]): Reward
   );
   const money = row ? wp13Num(row, 'money', 0) : 400 + safeStreak * 150;
   const fame = row ? wp13Num(row, 'fame', 0) : safeStreak * 2;
-  return compactRewards([reward('COPPER', money), reward('SPIRIT', Math.max(1, fame))]);
+  return compactRewards([reward('COPPER', money), reward('SPIRIT', Math.max(1, fame)), heroTokenReward(1)]);
 }
 
 export function brawlRankForScore(score: number): number {
@@ -608,7 +616,7 @@ export function brawlRankRewards(rank: number, rows: readonly Row[]): Reward[] {
   });
   const money = row ? wp13Num(row, 'money', 0) : Math.max(1000, 12000 - safeRank * 100);
   const fame = row ? wp13Num(row, 'fame', 0) : Math.max(1, 30 - Math.floor(safeRank / 4));
-  return compactRewards([reward('COPPER', money), reward('SPIRIT', fame)]);
+  return compactRewards([reward('COPPER', money), reward('SPIRIT', fame), heroTokenReward(2)]);
 }
 
 /* ------------------------------ 要塞 ------------------------------------- */
@@ -733,7 +741,7 @@ export function assaultStaminaRegen(
 
 export function assaultLevelRewards(level: number): Reward[] {
   const lv = clampInt(level, 1, WP13_ASSAULT_MAX_LEVEL);
-  return compactRewards([reward('COPPER', 2500 * lv), reward('SPIRIT', 15 * lv)]);
+  return compactRewards([reward('COPPER', 2500 * lv), reward('SPIRIT', 15 * lv), heroTokenReward(1)]);
 }
 
 export function assaultDailyRewards(score: number): Reward[] {
@@ -741,6 +749,7 @@ export function assaultDailyRewards(score: number): Reward[] {
   return compactRewards([
     reward('COPPER', 3000 + Math.floor(safeScore / 10)),
     reward('SPIRIT', 20 + Math.floor(safeScore / 500)),
+    heroTokenReward(1),
   ]);
 }
 

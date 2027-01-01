@@ -113,6 +113,19 @@ export function heroTreasureServerOpenDays(nowMs: number, serverOpenTimeSec: num
   return Math.max(0, Math.floor((nowMs - openMs) / MS_PER_DAY));
 }
 
+const MS_PER_WEEK = 7 * MS_PER_DAY;
+
+/**
+ * 开服后已推进的跨服争霸届数：wp13 每个赛季以 ISO 周为键（teamfightSeasonKey，7 天一届），
+ * 原版 craft_match 由服务端 SCPlayerInfo 下发（LoginUI.cs:1148），客户端不自增。
+ * ref: 任务单 M0-06 / ChestRoomUI.cs:175 / Character.cs:73
+ */
+export function heroTreasureCraftMatchForOpen(nowMs: number, serverOpenTimeSec: number): number {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(serverOpenTimeSec) || serverOpenTimeSec <= 0) return 0;
+  const openMs = serverOpenTimeSec * 1000;
+  return Math.max(0, Math.floor((nowMs - openMs) / MS_PER_WEEK));
+}
+
 function hasPurchased(purchasedIds: ReadonlySet<number> | readonly number[], id: number): boolean {
   if (typeof (purchasedIds as ReadonlySet<number>).has === 'function') {
     return (purchasedIds as ReadonlySet<number>).has(id);
