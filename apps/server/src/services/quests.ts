@@ -286,16 +286,39 @@ function activityTrackRewards(
  */
 export function activityChestRewards(tables: LoadedTables, index: QuestIndex, rankId: number): Reward[] {
   const questRows = index.parity.quests.filter(
-    (row) =>
-      row.condition_type === 62 &&
-      row.condition_param1 === 1 &&
-      row.condition_param0 === rankId,
+    (row) => isActivityChestQuestRow(row) && row.condition_param0 === rankId,
   );
   const rewards: Reward[] = [];
   for (const row of questRows) {
     rewards.push(...questRewards(tables, index.parity, String(row.id)));
   }
   return mergeRewards(rewards).map((reward) => ({ ...reward }));
+}
+
+/**
+ * 判断是否为原版活跃度宝箱奖励任务（quests.json id=69..72：condition_type=62、condition_param1=1）。
+ * 这类行只作为活跃宝箱（activity_ranks.req 门槛 + player_activity_claims 幂等）的奖励来源，
+ * 不得进入主任务列表与 /quests/:id/claim，否则同一份宝箱奖励可被双领。
+ * ref: 审计 R2-P2-02 + js-origin device/quests.json id=69..72 + quest_condition_types.json#62
+ */
+function isActivityChestQuestRow(row: Pick<QuestTableRow, 'condition_type' | 'condition_param1'>): boolean {
+  return row.condition_type === 62 && row.condition_param1 === 1;
+}
+
+/**
+ * condition_type=62 activity_bonus：condition_param0=level（activity_ranks.id），
+ * 门槛取原版 activity_ranks.req（10/50/80/100），达标即完成（1），不得用 floor(activityScore/10) 近似。
+ * ref: js-origin device/activity_ranks.json + device/quest_condition_types.json#62（param0_name=level）
+ */
+export function activityBonusProgress(
+  activityScore: number,
+  level: number,
+  activityRanks: readonly { id: number; req: number }[],
+): number {
+  const rank = activityRanks.find((row) => row.id === level);
+  if (!rank) return 0;
+  const score = Number.isFinite(activityScore) ? Math.max(0, Math.floor(activityScore)) : 0;
+  return score >= rank.req ? 1 : 0;
 }
 
 function clearedCampaignCount(snapshot: PlayerGameplaySnapshot): number {
@@ -432,6 +455,7 @@ function ownedEquipmentCount(tables: LoadedTables, snapshot: PlayerGameplaySnaps
  */
 function deriveQuestProgress(
   tables: LoadedTables,
+  index: QuestIndex,
   snapshot: PlayerGameplaySnapshot,
   row: QuestTableRow,
   activityScore: number,
@@ -477,7 +501,8 @@ function deriveQuestProgress(
       return rank >= 1 && rank <= targetRank ? targetRank : 0;
     }
     case 62:
-      return Math.floor(activityScore / 10);
+      // ref: 审计 R2-P2-02 — 按 activity_ranks.req（10/50/80/100）判定宝箱档位门槛
+      return activityBonusProgress(activityScore, row.condition_param0 ?? 0, index.parity.activityRanks);
     default:
       return 0;
   }
@@ -583,12 +608,13 @@ function toQuestView(
 
 function questProgressOnRow(
   tables: LoadedTables,
+  index: QuestIndex,
   snapshot: PlayerGameplaySnapshot,
   quest: QuestTableRow,
   stored: PlayerQuestRow | undefined,
   activityScore: number,
 ): number {
-  const derived = deriveQuestProgress(tables, snapshot, quest, activityScore);
+  const derived = deriveQuestProgress(tables, index, snapshot, quest, activityScore);
   // ref: quest_condition_types.id=3 为快照权威条件，历史事件累加的脏进度不得计入。
   if (quest.condition_type === 3) return derived;
   return Math.max(stored?.progress ?? 0, derived);
@@ -611,13 +637,15 @@ export async function getQuests(
   );
   const quests: QuestView[] = [];
   for (const def of index.parity.quests) {
+    // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务由 /activity/chests 专用接口发放，主任务列表不暴露。
+    if (isActivityChestQuestRow(def)) continue;
     const periodKey = questPeriodKey(
       def.refresh_type,
       index.refreshTypesById.get(def.refresh_type),
       now,
     );
     const stored = storedByKey.get(`${def.id}:${periodKey}`);
-    const progress = questProgressOnRow(tables, snapshot, def, stored, activityScore);
+    const progress = questProgressOnRow(tables, index, snapshot, def, stored, activityScore);
     quests.push(toQuestView(tables, index, def, periodKey, stored, progress));
   }
   const emergency = emergencyWindow(now);
@@ -642,6 +670,8 @@ export async function claimQuest(
   const index = getQuestIndex(tables);
   const def = index.questsById.get(questId);
   if (!def) throw appError('NOT_FOUND', `任务不存在: ${questId}`, { questId });
+  // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务不可通过主任务领取入口领取，防止与活跃宝箱双领。
+  if (isActivityChestQuestRow(def)) throw appError('NOT_FOUND', `任务不存在: ${questId}`, { questId });
   await settlePlayerState(repos, tables, playerId, now);
   await repos.players.findByIdForUpdate(playerId);
   const periodKey = questPeriodKey(
@@ -656,7 +686,7 @@ export async function claimQuest(
   const snapshot = await loadSnapshot(repos, playerId);
   const activityScore = await dailyActivityScore(repos, tables, playerId, now);
   const target = questTargetFromCondition(def.condition_param1);
-  const rawProgress = questProgressOnRow(tables, snapshot, def, stored, activityScore);
+  const rawProgress = questProgressOnRow(tables, index, snapshot, def, stored, activityScore);
   const progress = Math.min(target, rawProgress);
   if (progress < target) {
     throw appError('PREREQUISITE_NOT_MET', `任务尚未完成（${progress}/${target}）`, {
@@ -1476,6 +1506,8 @@ export async function recordQuestEvent(
       if (def.condition_type !== conditionType) continue;
       // ref: quest_condition_types.id=3 为快照权威条件（见 deriveQuestProgress），禁止事件累加绕过指定战役节点。
       if (def.condition_type === 3) continue;
+      // ref: 审计 R2-P2-02 — 活跃宝箱奖励任务进度由活跃度推导，不接受事件累加写入 player_quests。
+      if (isActivityChestQuestRow(def)) continue;
       if (input.questIds && !input.questIds.includes(def.id)) continue;
       const periodKey = questPeriodKey(
         def.refresh_type,

@@ -60,6 +60,31 @@ function num(row: RawRow | undefined, key: string, fallback = 0): number {
 
 const shopRowsCache = new Map<string, Promise<readonly HeroTreasureShopRow[]>>();
 const gemNameCache = new Map<string, Promise<HeroTreasureGemNameMeta>>();
+const HERO_TREASURE_CRAFT_OVERRIDE_SEASON_KEY = 'hero-treasure-craft-override';
+
+interface CraftContextStats {
+  maxIdcraft: number;
+  realSeasons: number;
+}
+
+/**
+ * 统计 wp13 争霸上下文里的真实赛季信息。
+ * ref: 审计 R2-P2-01 — 管理员覆盖行（season_key='hero-treasure-craft-override'）是届次覆盖记录，不是真实赛季，
+ * 不得计入 COUNT(DISTINCT season_key)，否则幂等 advance 会凭空多推进 1 届。
+ */
+async function readCraftContextStats(exec: DbExecutor): Promise<CraftContextStats> {
+  const rows = await dbQuery(
+    exec,
+    `SELECT COALESCE(MAX(idcraft), 1) AS m,
+            COUNT(DISTINCT CASE WHEN season_key <> ? THEN season_key END) AS seasons
+       FROM p9_wp13_craft_contexts`,
+    [HERO_TREASURE_CRAFT_OVERRIDE_SEASON_KEY],
+  );
+  return {
+    maxIdcraft: Math.max(1, Math.floor(num(rows[0], 'm', 1))),
+    realSeasons: Math.max(0, Math.floor(num(rows[0], 'seasons', 0))),
+  };
+}
 
 function loadHeroShopRows(tablesDir: string): Promise<readonly HeroTreasureShopRow[]> {
   const key = path.resolve(tablesDir, 'wp13-guild-nation.json');
@@ -147,16 +172,8 @@ async function readSnapshot(exec: DbExecutor, ctx: AppContext, repos: Repositori
     // ref: ChestRoomUI.cs:175 使用 character.craft_match 与 hero_shop.open_time 比较；
     // SCPlayerInfo.craft_match 是跨服争霸届次。wp13 的 idcraft 由 ensureCraftSeasonTx 固定初始化为 1，
     // 因此同时以已记录的不同 season_key 数作为真实届次回退，避免最低门槛 3 永久锁死全部商品。
-    const craftRows = await dbQuery(
-      exec,
-      'SELECT COALESCE(MAX(idcraft), 1) AS m, COUNT(DISTINCT season_key) AS seasons FROM p9_wp13_craft_contexts',
-      [],
-    );
-    craftMatch = Math.max(
-      craftMatch,
-      Math.floor(num(craftRows[0], 'm', 1)),
-      Math.floor(num(craftRows[0], 'seasons', 0)),
-    );
+    const stats = await readCraftContextStats(exec);
+    craftMatch = Math.max(craftMatch, stats.maxIdcraft, stats.realSeasons);
   } catch {
     // 保留开服周数推导的届次回退，避免读表异常时退回 1 永久锁死。
   }
@@ -255,26 +272,21 @@ export async function advanceHeroTreasureCraftSeason(
   return ctx.db.withTransaction(async (tx) => {
     const rawOpen = ctx.serverOpenTime;
     const serverOpenTimeSec = typeof rawOpen === 'number' && Number.isFinite(rawOpen) && rawOpen > 0 ? (rawOpen > 10_000_000_000 ? Math.floor(rawOpen / 1000) : Math.floor(rawOpen)) : null;
-    const rows = await dbQuery(
-      tx,
-      'SELECT COALESCE(MAX(idcraft), 1) AS m, COUNT(DISTINCT season_key) AS seasons FROM p9_wp13_craft_contexts',
-      [],
-    );
+    const stats = await readCraftContextStats(tx);
     const calendarCraftMatch = heroTreasureCraftMatchForOpen(nowMs, serverOpenTimeSec ?? 0);
-    // 与 readSnapshot 的 craftMatch 推导保持同一口径（含 DISTINCT season_key 回退）。
-    const previousCraftMatch = Math.max(
-      1,
-      calendarCraftMatch,
-      Math.floor(num(rows[0], 'm', 1)),
-      Math.floor(num(rows[0], 'seasons', 0)),
-    );
-    const next = Math.max(target, previousCraftMatch);
+    // 与 readSnapshot 的 craftMatch 推导保持同一口径（真实赛季数排除合成覆盖键）。
+    const previousCraftMatch = Math.max(1, calendarCraftMatch, stats.maxIdcraft, stats.realSeasons);
+    // ref: 审计 R2-P2-01 — 目标不高于当前届次时幂等返回，不写入/更新合成覆盖键。
+    if (target <= previousCraftMatch) {
+      return { operate: 'OK' as const, previousCraftMatch, craftMatch: previousCraftMatch };
+    }
+    const next = target;
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_craft_contexts (season_key, match_type, status, turn, round, idcraft, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (season_key, match_type) DO UPDATE SET idcraft = excluded.idcraft, updated_at = excluded.updated_at`,
-      ['hero-treasure-craft-override', 1, 6, 0, 0, next, nowMs],
+      [HERO_TREASURE_CRAFT_OVERRIDE_SEASON_KEY, 1, 6, 0, 0, next, nowMs],
     );
     return { operate: 'OK' as const, previousCraftMatch, craftMatch: next };
   });

@@ -277,4 +277,57 @@ describe('M0-06 英雄帖产出与争霸届次门槛（TD-SRV-058）', () => {
       else process.env.ADMIN_CONSOLE_KEY = previousAdminKey;
     }
   });
+
+  it('已有 2 个真实赛季记录时幂等推进到 1 不得把届次抬到 3（合成覆盖键不计入赛季数）', async () => {
+    // ref: 审计 R2-P2-01（audit/bugs/2027-01-02-phase11-wave-m0-backend-hotfix-audit-round2.md）
+    // ref: hero-treasure.ts advanceHeroTreasureCraftSeason / readSnapshot 届次只进不退且合成键 'hero-treasure-craft-override' 不属于真实赛季
+    const previousAdminKey = process.env.ADMIN_CONSOLE_KEY;
+    process.env.ADMIN_CONSOLE_KEY = 'wave-m0-admin-secret-0123456789';
+    try {
+      resetAdminAuthRateLimitsForTests();
+      // 开服 1 天：开服周数届次 = floor(1/7) = 0 → 兜底 1
+      const { app, headers } = await makeApp({ nowMs: SERVER_OPEN_SEC * 1000 + DAY_MS });
+      // 首次读取确保 p9_wp13_craft_contexts 表已建立
+      const initial = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json().craftMatch).toBe(1);
+      for (const seasonKey of ['wave-m0-season-a', 'wave-m0-season-b']) {
+        await app.context.db.client.execute({
+          sql: 'INSERT INTO p9_wp13_craft_contexts (season_key, match_type, status, turn, round, idcraft, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          args: [seasonKey, 1, 6, 0, 0, 1, SERVER_OPEN_SEC * 1000 + DAY_MS],
+        });
+      }
+      // ref: 2 个真实 season_key（idcraft 均为 1、开服周数 0）→ 当前届次 = 2；目标 1 应幂等 no-op
+      const noop = await app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/wp13/craft-season/advance',
+        headers: { 'x-admin-key': process.env.ADMIN_CONSOLE_KEY },
+        payload: { targetCraftMatch: 1 },
+      });
+      expect(noop.statusCode).toBe(200);
+      expect(noop.json()).toMatchObject({ previousCraftMatch: 2, craftMatch: 2 });
+      // 不得写入合成覆盖键导致 COUNT(DISTINCT season_key) 变 3
+      const afterNoop = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
+      expect(afterNoop.json().craftMatch).toBe(2);
+      const overrideRows = await app.context.db.client.execute({
+        sql: 'SELECT COUNT(*) AS c FROM p9_wp13_craft_contexts WHERE season_key = ?',
+        args: ['hero-treasure-craft-override'],
+      });
+      expect(Number((overrideRows.rows[0] as Record<string, unknown>).c)).toBe(0);
+      // 真正前进到 5 时仍能推进并稳定读取 5
+      const advanced = await app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/wp13/craft-season/advance',
+        headers: { 'x-admin-key': process.env.ADMIN_CONSOLE_KEY },
+        payload: { targetCraftMatch: 5 },
+      });
+      expect(advanced.statusCode).toBe(200);
+      expect(advanced.json()).toMatchObject({ previousCraftMatch: 2, craftMatch: 5 });
+      const afterAdvance = await app.inject({ method: 'GET', url: '/api/v1/wp13/hero-treasure/state', headers });
+      expect(afterAdvance.json().craftMatch).toBe(5);
+    } finally {
+      if (previousAdminKey === undefined) delete process.env.ADMIN_CONSOLE_KEY;
+      else process.env.ADMIN_CONSOLE_KEY = previousAdminKey;
+    }
+  });
 });

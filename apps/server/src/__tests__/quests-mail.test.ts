@@ -78,7 +78,7 @@ async function registerPlayer(app: FastifyInstance, username: string) {
 }
 
 describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
-  it('serves all 159 quests, claims by server progress and blocks duplicate claims', async () => {
+  it('serves 155 main quests (excludes 4 activity chest reward quests), claims by server progress and blocks duplicate claims', async () => {
     const now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);
     try {
@@ -88,7 +88,9 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const initialRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers });
       expect(initialRes.statusCode).toBe(200);
       const initial = QuestsResponseSchema.parse(initialRes.json());
-      expect(initial.quests).toHaveLength(159);
+      // 原断言出处：quests-parity.json 159 条全部暴露 → 新断言出处：审计 R2-P2-02 + js-origin device/quests.json id=69..72
+      // （活跃奖励一~四，condition_type=62 param1=1，由活跃宝箱专用接口发放）不进入主任务列表，159-4=155。
+      expect(initial.quests).toHaveLength(155);
       expect(new Set(initial.quests.map((quest) => quest.questTypeId))).toEqual(
         new Set([1, 2, 3, 5, 7]),
       );
